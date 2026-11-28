@@ -13,7 +13,10 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
+import fr.descentecanyon.app.domain.model.CanyonPhoto
+import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonWeather
+import fr.descentecanyon.app.domain.model.HeroPhotoChoice
 import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.NearbyCanyon
 import fr.descentecanyon.app.domain.model.PlannedOuting
@@ -25,6 +28,7 @@ import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
+import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.usecase.GetCanyonDetailUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonPreviewUseCase
 import fr.descentecanyon.app.domain.usecase.GetNearbyCanyonsUseCase
@@ -83,6 +87,10 @@ data class CanyonDetailUiState(
     val knownCompanions: List<String> = emptyList(),
     /** The outing planned or under way that goes down this canyon, the soonest. */
     val plannedOuting: PlannedOuting? = null,
+    /** The photo at the top of the page: the user's choice, or the first one inside the canyon. */
+    val heroPhoto: CanyonPhoto? = null,
+    /** The months of the canyon computed in advance from every report of the site. */
+    val precomputedSeasonality: CanyonSeasonality? = null,
 )
 
 /** State owned by the view model itself: the canyon detail and the user's choices about it. */
@@ -101,6 +109,7 @@ private data class CanyonDetailState(
     val logbook: List<LogbookEntry> = emptyList(),
     val knownCompanions: List<String> = emptyList(),
     val plannedOuting: PlannedOuting? = null,
+    val precomputedSeasonality: CanyonSeasonality? = null,
 )
 
 /**
@@ -126,6 +135,7 @@ class CanyonDetailViewModel @Inject constructor(
     private val logbookRepository: LogbookRepository,
     private val outingRepository: OutingRepository,
     private val appServerRepository: AppServerRepository,
+    private val seasonalityRepository: SeasonalityRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -152,6 +162,7 @@ class CanyonDetailViewModel @Inject constructor(
         observeConnectivity()
         observePersonalNote()
         observeNearbyCanyons()
+        loadSeasonality()
         observeLogbook()
         observePlannedOuting()
         observeReports()
@@ -379,6 +390,14 @@ class CanyonDetailViewModel @Inject constructor(
         }
     }
 
+    /** The months of the canyon from the file shipped in the app: shown offline and before its reports are read. */
+    private fun loadSeasonality() {
+        viewModelScope.launch {
+            val seasonality = suspendRunCatching { seasonalityRepository.get(canyonId) }.getOrNull()
+            detailState.update { it.copy(precomputedSeasonality = seasonality) }
+        }
+    }
+
     private fun markPrimaryContentReady(id: Int, outcome: String) {
         if (hasLoggedPrimaryContentReady) return
         hasLoggedPrimaryContentReady = true
@@ -420,6 +439,8 @@ private fun toUiState(detail: CanyonDetailState, media: CanyonMediaState, condit
         plannedOuting = detail.plannedOuting,
         transientMessage = detail.transientMessage,
         personalNote = detail.personalNote,
+        precomputedSeasonality = detail.precomputedSeasonality,
+        heroPhoto = HeroPhotoChoice.choose(media.photos ?: detail.canyonDetail?.photos.orEmpty(), media.chosenHeroPhotoUrl),
     )
 
 internal fun mergeBaseCanyonDetail(newDetail: CanyonDetail, currentDetail: CanyonDetail?): CanyonDetail = if (currentDetail == null) {

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
+import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.AppLinks
 import fr.descentecanyon.app.domain.model.CanyonChain
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
@@ -12,6 +13,7 @@ import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonDuration
 import fr.descentecanyon.app.domain.model.CanyonLink
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
+import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonTimeZone
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
@@ -65,6 +67,7 @@ import fr.descentecanyon.app.domain.repository.DriveTimeRepository
 import fr.descentecanyon.app.domain.repository.OutingPreferencesRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.domain.repository.PlaceRepository
+import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
@@ -248,6 +251,7 @@ class OutingPlanViewModel @Inject constructor(
     private val connectivityObserver: ConnectivityObserver,
     private val shareRepository: ShareRepository,
     private val appLinks: AppLinks,
+    private val seasonalityRepository: SeasonalityRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -313,6 +317,11 @@ class OutingPlanViewModel @Inject constructor(
             debitRepository.getDebitsForCanyon(canyonId).collect { result ->
                 result.getOrNull()?.let { debits -> sources.update { it.copy(reports = debits) } }
             }
+        }
+        // Without them (a canyon never opened), the months computed in advance from every report of the site.
+        viewModelScope.launch {
+            val seasonality = suspendRunCatching { seasonalityRepository.get(canyonId) }.getOrNull()
+            sources.update { it.copy(precomputedSeasonality = seasonality) }
         }
         viewModelScope.launch { placeRepository.observeAll().collect { places -> sources.update { it.copy(places = places) } } }
         viewModelScope.launch { stayRepository.observeAll().collect { stays -> sources.update { it.copy(stays = stays) } } }
@@ -904,7 +913,8 @@ class OutingPlanViewModel @Inject constructor(
             choices = current,
             today = today,
             zone = zone,
-            season = SeasonCheck.of(sources.reports, current.date),
+            season =
+                CanyonSeasonality.best(sources.precomputedSeasonality, sources.reports)?.seasonCheck(current.date) ?: SeasonCheck.Unknown,
             settings = settings,
             pace = pace,
             personalPace = sources.personalPace,
@@ -1053,6 +1063,8 @@ class OutingPlanViewModel @Inject constructor(
         val lastReport: Debit? = null,
         /** The flow reports of the canyon kept on the phone. */
         val reports: List<Debit> = emptyList(),
+        /** The months of the canyon computed in advance (the app's file). */
+        val precomputedSeasonality: CanyonSeasonality? = null,
         val outings: List<PlannedOuting> = emptyList(),
         /** The outing as this screen last kept it: the base of the next write, whatever the database read says. */
         val saved: PlannedOuting? = null,

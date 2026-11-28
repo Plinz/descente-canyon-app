@@ -17,6 +17,7 @@ import fr.descentecanyon.app.data.repository.PersonalDataRepositoryImpl
 import fr.descentecanyon.app.data.repository.PlaceRepositoryImpl
 import fr.descentecanyon.app.data.repository.PreferencesRepositoryImpl
 import fr.descentecanyon.app.data.repository.RecentCanyonsRepositoryImpl
+import fr.descentecanyon.app.data.repository.SeasonalityRepositoryImpl
 import fr.descentecanyon.app.data.repository.StayRepositoryImpl
 import fr.descentecanyon.app.di.RepositoryModule
 import fr.descentecanyon.app.domain.repository.AccidentReportRepository
@@ -44,6 +45,7 @@ import fr.descentecanyon.app.domain.repository.PlaceRepository
 import fr.descentecanyon.app.domain.repository.PlaceSearchRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
+import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.SiteAccountRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
@@ -153,4 +155,8 @@ object TestRepositoryModule {
 
     @Provides @Singleton
     fun providePersonalDataRepository(impl: PersonalDataRepositoryImpl): PersonalDataRepository = impl
+
+    /** The real file shipped in the app: the months of a canyon do not depend on the network. */
+    @Provides @Singleton
+    fun provideSeasonalityRepository(impl: SeasonalityRepositoryImpl): SeasonalityRepository = impl
 }

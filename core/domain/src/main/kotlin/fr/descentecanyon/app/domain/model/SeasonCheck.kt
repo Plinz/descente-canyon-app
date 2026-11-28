@@ -29,33 +29,16 @@ sealed interface SeasonCheck {
         /** The months with at least this share of the reports make the usual season. */
         const val USUAL_SHARE = 0.05
 
-        fun of(debits: List<Debit>, date: LocalDate): SeasonCheck {
-            // Reports that do not say whether the canyon was descended (older ones) count as descents.
-            val profiles = debits.filter { it.isDescended != false }.monthlyProfiles()
-            val total = profiles.sumOf { it.reportCount }
-            if (total < MIN_REPORTS) return Unknown
-            val inMonth = profiles.first { it.month == date.month }.reportCount
-            if (inMonth.toDouble() / total >= OFF_SEASON_SHARE) return InSeason
-            val usual = longestRun(profiles.map { it.reportCount.toDouble() / total >= USUAL_SHARE }) ?: return Unknown
-            return OffSeason(date.month, inMonth, total, Month.of(usual.first + 1), Month.of(usual.last + 1))
-        }
+        fun of(debits: List<Debit>, date: LocalDate): SeasonCheck = ofDescents(debits.descentsByMonth(), date)
 
-        /**
-         * The longest run of months flagged in [usual] (January first), the year going round: a
-         * southern summer runs from December to March. Its first and last month indexes, null if none.
-         */
-        private fun longestRun(usual: List<Boolean>): IntRange? {
-            if (usual.none { it }) return null
-            if (usual.all { it }) return 0..11
-            var best: IntRange? = null
-            for (start in 0 until 12) {
-                // A run starts after a month out of season.
-                if (!usual[start] || usual[(start + 11) % 12]) continue
-                var length = 0
-                while (length < 12 && usual[(start + length) % 12]) length++
-                if (best == null || length > best.count()) best = start until start + length
-            }
-            return best?.let { it.first..(it.last % 12) }
+        /** From the descents of each month, January first (the reports of the canyon, or the precomputed ones). */
+        fun ofDescents(descentsByMonth: List<Int>, date: LocalDate): SeasonCheck {
+            val total = descentsByMonth.sum()
+            if (total < MIN_REPORTS || descentsByMonth.size != 12) return Unknown
+            val inMonth = descentsByMonth[date.monthValue - 1]
+            if (inMonth.toDouble() / total >= OFF_SEASON_SHARE) return InSeason
+            val usual = longestCircularRun(descentsByMonth.map { it.toDouble() / total >= USUAL_SHARE }) ?: return Unknown
+            return OffSeason(date.month, inMonth, total, Month.of(usual.first + 1), Month.of(usual.last + 1))
         }
     }
 }

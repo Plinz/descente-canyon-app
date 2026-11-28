@@ -39,6 +39,8 @@ fun RetryablePhoto(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale,
+    /** Behind the photo and around it when it does not fill the box (black in the full-screen gallery). */
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     onError: ((Throwable?) -> Unit)? = null,
     loadingContent: @Composable BoxScope.() -> Unit = {
         CircularProgressIndicator(
@@ -67,7 +69,7 @@ fun RetryablePhoto(
     }
 
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surface),
+        modifier = modifier.background(containerColor),
         contentAlignment = Alignment.Center,
     ) {
         Image(

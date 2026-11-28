@@ -29,6 +29,9 @@
     <string name="favorites_screen_subtitle">My favorite canyons and today\'s conditions.</string>
     <string name="downloading_offline">Downloading…</string>
     <string name="photo_download_action">Save photo</string>
+    <string name="photo_hero_set">Use as the cover photo</string>
+    <string name="photo_hero_reset">Back to the automatic choice</string>
+    <string name="photo_hero_badge">Cover photo</string>
     <string name="last_debits">Latest flow reports</string>
     <string name="home_feed_debits">Flow reports</string>
     <string name="home_feed_forum">Forum</string>
@@ -680,6 +683,28 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="other">%1$d reports</item>
     </plurals>
     <string name="seasonality_month_description">%1$s: %2$s</string>
+    <string name="season_title">Season</string>
+    <string name="season_usual">Usual season: %1$s – %2$s</string>
+    <string name="season_usual_one">Usual season: %1$s</string>
+    <string name="season_all_year">Descended all year round</string>
+    <string name="season_no_usual">No marked season</string>
+    <string name="season_peak">Busiest: %1$s</string>
+    <string name="season_now_peak">%1$s: peak season</string>
+    <string name="season_now_usual">%1$s: in season</string>
+    <string name="season_now_rare">%1$s: rarely descended (%2$d%% of descents)</string>
+    <string name="season_now_off">%1$s: off season (%2$d%% of descents)</string>
+    <string name="season_month_flow">Flow reported in %1$s: mostly %2$s (%3$d%% of %4$d reports)</string>
+    <string name="season_topo_period">Topo: %1$s</string>
+    <string name="season_monthly_flows">Reported flows by month</string>
+    <string name="season_month_description">%1$s: %2$d%% of descents</string>
+    <plurals name="season_from_descents">
+        <item quantity="one">Based on %1$,d descent reported on the site, all years together</item>
+        <item quantity="other">Based on %1$,d descents reported on the site, all years together</item>
+    </plurals>
+    <plurals name="season_from_neighbours">
+        <item quantity="one">Estimated from %1$d nearby canyon at a similar altitude: too few descents reported here</item>
+        <item quantity="other">Estimated from %1$d nearby canyons at a similar altitude: too few descents reported here</item>
+    </plurals>
     <string name="weather_storm_today_at">Thunderstorms forecast around %1$s: a flash flood can come even without rain where you are.</string>
     <string name="prediction_offline_cached">Offline: estimate computed on %1$s</string>
     <string name="outing_plan_action">Plan the outing</string>

@@ -29,6 +29,9 @@
     <string name="favorites_screen_subtitle">I tuoi canyon preferiti e le condizioni di oggi.</string>
     <string name="downloading_offline">Download…</string>
     <string name="photo_download_action">Salva la foto</string>
+    <string name="photo_hero_set">Usa come foto di copertina</string>
+    <string name="photo_hero_reset">Torna alla scelta automatica</string>
+    <string name="photo_hero_badge">Foto di copertina</string>
     <string name="last_debits">Ultime portate</string>
     <string name="home_feed_debits">Portate</string>
     <string name="home_feed_forum">Forum</string>
@@ -694,6 +697,30 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="other">%1$d segnalazioni</item>
     </plurals>
     <string name="seasonality_month_description">%1$s: %2$s</string>
+    <string name="season_title">Stagione</string>
+    <string name="season_usual">Stagione abituale: %1$s – %2$s</string>
+    <string name="season_usual_one">Stagione abituale: %1$s</string>
+    <string name="season_all_year">Percorso tutto l\'anno</string>
+    <string name="season_no_usual">Nessuna stagione marcata</string>
+    <string name="season_peak">Più frequentato: %1$s</string>
+    <string name="season_now_peak">%1$s: alta stagione</string>
+    <string name="season_now_usual">%1$s: in stagione</string>
+    <string name="season_now_rare">%1$s: percorso di rado (%2$d %% delle discese)</string>
+    <string name="season_now_off">%1$s: fuori stagione (%2$d %% delle discese)</string>
+    <string name="season_month_flow">Portata segnalata a %1$s: soprattutto %2$s (%3$d %% di %4$d segnalazioni)</string>
+    <string name="season_topo_period">Topo: %1$s</string>
+    <string name="season_monthly_flows">Portate segnalate per mese</string>
+    <string name="season_month_description">%1$s: %2$d %% delle discese</string>
+    <plurals name="season_from_descents">
+        <item quantity="one">Secondo %1$,d discesa segnalata sul sito, tutti gli anni insieme</item>
+        <item quantity="many">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
+        <item quantity="other">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
+    </plurals>
+    <plurals name="season_from_neighbours">
+        <item quantity="one">Stimata da %1$d forra vicina di altitudine simile: troppo poche discese segnalate qui</item>
+        <item quantity="many">Stimata da %1$d forre vicine di altitudine simile: troppo poche discese segnalate qui</item>
+        <item quantity="other">Stimata da %1$d forre vicine di altitudine simile: troppo poche discese segnalate qui</item>
+    </plurals>
     <string name="weather_storm_today_at">Temporali previsti verso le %1$s: una piena improvvisa può arrivare anche senza pioggia sul posto.</string>
     <string name="prediction_offline_cached">Offline: stima calcolata il %1$s</string>
     <string name="outing_plan_action">Preparare l\'uscita</string>

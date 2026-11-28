@@ -14,6 +14,7 @@ import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
+import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonWatershed
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
@@ -48,6 +49,7 @@ import fr.descentecanyon.app.domain.repository.ForumUserRepository
 import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
 import fr.descentecanyon.app.domain.repository.PhotoRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
+import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.domain.usecase.DownloadPhotoForOfflineUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonDebitPredictionsUseCase
@@ -544,6 +546,9 @@ class CanyonDetailViewModelTest {
         logbookRepository = logbookRepository,
         outingRepository = outingRepository,
         appServerRepository = appServerRepository,
+        seasonalityRepository = object : SeasonalityRepository {
+            override suspend fun get(canyonId: Int): CanyonSeasonality? = null
+        },
         clock = Clock.fixed(Instant.parse("2026-07-14T06:00:00Z"), ZoneOffset.UTC),
     )
 
@@ -554,6 +559,7 @@ class CanyonDetailViewModelTest {
         every { edfPracticabilityRepository.getReference(id) } returns null
         coEvery { debitPredictionRepository.getPredictions(any()) } returns Result.success(predictions())
         every { photoRepository.observePhotos(id) } returns flowOf(detail().photos)
+        every { photoRepository.observeChosenHeroPhoto(id) } returns flowOf(null)
         coEvery { photoRepository.refreshPhotos(id, any()) } returns Result.success(detail().photos)
         coEvery { photoRepository.downloadPhoto(8) } returns Result.success("/tmp/photo.jpg")
         every { debitRepository.getDebitsForCanyon(id) } returns flowOf(Result.success(detail().debits))

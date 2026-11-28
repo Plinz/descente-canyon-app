@@ -6,7 +6,9 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.dao.PhotoDao
+import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
 import fr.descentecanyon.app.data.local.user.entity.PhotoEntity
 import fr.descentecanyon.app.data.mapper.toDomain
 import fr.descentecanyon.app.data.mapper.toEntity
@@ -30,6 +32,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class PhotoRepositoryImpl @Inject constructor(
     private val photoDao: PhotoDao,
+    private val keyValueDao: KeyValueDao,
     private val scraper: CanyonScraper,
     private val siteClient: SiteHttpClient,
     private val publicPhotoStorage: PublicPhotoStorage,
@@ -113,6 +116,14 @@ class PhotoRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun observeChosenHeroPhoto(canyonId: Int): Flow<String?> = keyValueDao.observe(heroPhotoKey(canyonId))
+
+    override suspend fun setChosenHeroPhoto(canyonId: Int, url: String?) {
+        if (url == null) keyValueDao.delete(heroPhotoKey(canyonId)) else keyValueDao.put(KeyValueEntity(heroPhotoKey(canyonId), url))
+    }
+
+    private fun heroPhotoKey(canyonId: Int) = "$HERO_PHOTO_KEY_PREFIX$canyonId"
+
     private fun PhotoEntity.withoutLegacyLocalPath(): PhotoEntity = copy(
         localPath = localPath?.takeUnless {
             isLegacyPrivatePhotoPath(context, it)
@@ -166,5 +177,8 @@ class PhotoRepositoryImpl @Inject constructor(
 
     private companion object {
         const val REFRESH_TIMEOUT_MS = 15_000L
+
+        /** `key_values` key of the photo chosen for the top of a canyon page, followed by the canyon id. */
+        const val HERO_PHOTO_KEY_PREFIX = "hero_photo."
     }
 }

@@ -32,6 +32,8 @@ data class CanyonMediaState(
     val downloadingPhotoIds: Set<Long> = emptySet(),
     /** Report authors who are members of the site; the others typed a name without an account. */
     val memberAuthors: Set<String> = emptySet(),
+    /** URL of the photo the user put at the top of the page, null for the app's choice. */
+    val chosenHeroPhotoUrl: String? = null,
 )
 
 /**
@@ -59,6 +61,9 @@ class CanyonMediaController @Inject constructor(
         this.showMessage = showMessage
         scope.launch {
             photoRepository.observePhotos(canyonId).collect { photos -> _state.update { it.copy(photos = photos) } }
+        }
+        scope.launch {
+            photoRepository.observeChosenHeroPhoto(canyonId).collect { url -> _state.update { it.copy(chosenHeroPhotoUrl = url) } }
         }
         scope.launch {
             debitRepository.getDebitsForCanyon(canyonId).collect { result ->

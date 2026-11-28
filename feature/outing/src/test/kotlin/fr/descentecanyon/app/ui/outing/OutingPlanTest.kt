@@ -11,6 +11,7 @@ import fr.descentecanyon.app.domain.model.CanyonChain
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonLink
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
+import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Debit
@@ -50,6 +51,7 @@ import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
+import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
@@ -919,6 +921,9 @@ class OutingPlanTest {
             connectivityObserver = connectivity,
             shareRepository = shares,
             appLinks = AppLinks("dc-app.fr"),
+            seasonalityRepository = object : SeasonalityRepository {
+                override suspend fun get(canyonId: Int): CanyonSeasonality? = null
+            },
             clock = clock,
         )
     }

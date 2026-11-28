@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,12 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
-import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.MonthlyDebitProfile
 import fr.descentecanyon.app.domain.model.NearbyCanyon
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
-import fr.descentecanyon.app.domain.model.monthlyProfiles
 import fr.descentecanyon.app.domain.usecase.GetNearbyCanyonsUseCase
 import fr.descentecanyon.app.ui.components.DebitBadge
 import fr.descentecanyon.app.ui.components.debitLevelColor
@@ -167,8 +164,7 @@ private fun NearbyCanyonCard(canyon: NearbyCanyon, onClick: () -> Unit) {
  * water. Months with few reports are faded.
  */
 @Composable
-internal fun DebitSeasonalityCard(debits: List<Debit>, modifier: Modifier = Modifier) {
-    val profiles = remember(debits) { debits.monthlyProfiles() }
+internal fun DebitSeasonalityCard(profiles: List<MonthlyDebitProfile>, modifier: Modifier = Modifier) {
     val total = profiles.sumOf { it.reportCount }
     if (total < MIN_REPORTS_FOR_SEASONALITY) return
     val colors = LocalDcColors.current
@@ -300,7 +296,7 @@ internal fun formatDistanceKm(distanceKm: Double, locale: Locale): String = if (
 }
 
 /** Below this many reports, the monthly distribution says nothing useful. */
-private const val MIN_REPORTS_FOR_SEASONALITY = 12
+internal const val MIN_REPORTS_FOR_SEASONALITY = 12
 
 /** Months with fewer reports are faded. */
 private const val FEW_REPORTS = 5

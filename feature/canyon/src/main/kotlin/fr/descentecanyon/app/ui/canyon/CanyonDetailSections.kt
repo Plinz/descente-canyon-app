@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,8 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonDuration
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
+import fr.descentecanyon.app.domain.model.CanyonPhoto
+import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonSection
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.LogbookEntry
@@ -98,6 +101,10 @@ internal fun CanyonDetailContent(
     initialSection: CanyonSection?,
     modifier: Modifier = Modifier,
     personalNote: String? = null,
+    /** The photo at the top of the page; the first of the gallery when none was picked. */
+    heroPhoto: CanyonPhoto? = detail.photos.firstOrNull(),
+    /** The months of the canyon computed in advance, until its own reports are read. */
+    precomputedSeasonality: CanyonSeasonality? = null,
     nearbyCanyons: List<NearbyCanyon> = emptyList(),
     onNearbyCanyonClick: (Int) -> Unit = {},
     /** The map of the points, offered on the header photo and at the head of the topo. */
@@ -117,6 +124,7 @@ internal fun CanyonDetailContent(
         mutableIntStateOf(initialTab(initialSection, isAddedInApp))
     }
     val scope = rememberCoroutineScope()
+    val seasonality = remember(precomputedSeasonality, detail.debits) { CanyonSeasonality.best(precomputedSeasonality, detail.debits) }
     val tabs = listOf(
         stringResource(R.string.tab_topo),
         stringResource(R.string.tab_conditions),
@@ -156,6 +164,7 @@ internal fun CanyonDetailContent(
         item {
             SummaryCard(
                 detail = detail,
+                heroPhoto = heroPhoto,
                 onPersistedPhotoMissing = onPersistedPhotoMissing,
                 onShowMap = onShowMap,
             )
@@ -224,6 +233,7 @@ internal fun CanyonDetailContent(
                 predictionError = predictionError,
                 onOpenPredictionInfo = onOpenPredictionInfo,
                 onOpenDebits = { selectedTab = TAB_DEBITS },
+                seasonality = seasonality,
                 nearbyCanyons = nearbyCanyons,
                 onNearbyCanyonClick = onNearbyCanyonClick,
             )
@@ -257,8 +267,9 @@ internal fun CanyonDetailContent(
             )
 
             TAB_DEBITS -> {
-                if (detail.debits.isNotEmpty()) {
-                    item { DebitSeasonalityCard(debits = detail.debits) }
+                // Offline or before the reports are read, the months computed in advance.
+                seasonality?.profiles?.takeIf { profiles -> profiles.any { it.reportCount > 0 } }?.let { profiles ->
+                    item { DebitSeasonalityCard(profiles = profiles) }
                 }
                 debitItems(detail.debits, isLoadingDebits, debitError, memberAuthors, onUserClick)
             }
@@ -285,6 +296,7 @@ private fun LazyListScope.conditionsItems(
     predictionError: String?,
     onOpenPredictionInfo: () -> Unit,
     onOpenDebits: () -> Unit,
+    seasonality: CanyonSeasonality?,
     nearbyCanyons: List<NearbyCanyon>,
     onNearbyCanyonClick: (Int) -> Unit,
 ) {
@@ -312,6 +324,16 @@ private fun LazyListScope.conditionsItems(
         }
     } else {
         item(key = "unlocated") { UnlocatedConditionsCard() }
+    }
+    if (seasonality?.summary() != null) {
+        item(key = "season") {
+            CanyonSeasonCard(
+                seasonality = seasonality,
+                topoPeriod = detail.periode,
+                today = LocalDate.now(),
+                onOpenMonthlyFlows = onOpenDebits.takeIf { !isAddedInApp },
+            )
+        }
     }
     if (edfStatusSourceUrl != null) {
         item(key = "edf") {

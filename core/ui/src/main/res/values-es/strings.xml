@@ -29,6 +29,9 @@
     <string name="favorites_screen_subtitle">Tus barrancos favoritos y sus condiciones de hoy.</string>
     <string name="downloading_offline">Descargando…</string>
     <string name="photo_download_action">Guardar la foto</string>
+    <string name="photo_hero_set">Usar como foto de portada</string>
+    <string name="photo_hero_reset">Volver a la elección automática</string>
+    <string name="photo_hero_badge">Foto de portada</string>
     <string name="last_debits">Últimos caudales</string>
     <string name="home_feed_debits">Caudales</string>
     <string name="home_feed_forum">Foro</string>
@@ -694,6 +697,30 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="other">%1$d avisos</item>
     </plurals>
     <string name="seasonality_month_description">%1$s: %2$s</string>
+    <string name="season_title">Temporada</string>
+    <string name="season_usual">Temporada habitual: %1$s – %2$s</string>
+    <string name="season_usual_one">Temporada habitual: %1$s</string>
+    <string name="season_all_year">Se desciende todo el año</string>
+    <string name="season_no_usual">Sin temporada marcada</string>
+    <string name="season_peak">Más frecuentado: %1$s</string>
+    <string name="season_now_peak">%1$s: plena temporada</string>
+    <string name="season_now_usual">%1$s: en temporada</string>
+    <string name="season_now_rare">%1$s: se desciende poco (%2$d %% de los descensos)</string>
+    <string name="season_now_off">%1$s: fuera de temporada (%2$d %% de los descensos)</string>
+    <string name="season_month_flow">Caudal de los avisos de %1$s: sobre todo %2$s (%3$d %% de %4$d avisos)</string>
+    <string name="season_topo_period">Topo: %1$s</string>
+    <string name="season_monthly_flows">Caudales avisados por mes</string>
+    <string name="season_month_description">%1$s: %2$d %% de los descensos</string>
+    <plurals name="season_from_descents">
+        <item quantity="one">Según %1$,d descenso avisado en el sitio, todos los años juntos</item>
+        <item quantity="many">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
+        <item quantity="other">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
+    </plurals>
+    <plurals name="season_from_neighbours">
+        <item quantity="one">Estimada según %1$d barranco cercano de altitud parecida: muy pocos descensos avisados aquí</item>
+        <item quantity="many">Estimada según %1$d barrancos cercanos de altitud parecida: muy pocos descensos avisados aquí</item>
+        <item quantity="other">Estimada según %1$d barrancos cercanos de altitud parecida: muy pocos descensos avisados aquí</item>
+    </plurals>
     <string name="weather_storm_today_at">Tormentas previstas hacia las %1$s: puede llegar una crecida súbita aunque no llueva donde estás.</string>
     <string name="prediction_offline_cached">Sin conexión: estimación calculada el %1$s</string>
     <string name="outing_plan_action">Preparar la salida</string>

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonDetail
+import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.Regulation
 import fr.descentecanyon.app.ui.components.CotationBadge
 import fr.descentecanyon.app.ui.components.CotationGuideDialog
@@ -71,9 +72,9 @@ internal fun SummaryCard(
     onPersistedPhotoMissing: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
+    heroPhoto: CanyonPhoto? = detail.photos.firstOrNull(),
 ) {
     val canyon = detail.canyon
-    val heroPhoto = detail.photos.firstOrNull()
     val colors = LocalDcColors.current
     val shapes = LocalDcShapes.current
     val spacing = LocalDcSpacing.current

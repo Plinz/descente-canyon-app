@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.calculatePan
@@ -17,21 +19,35 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -205,44 +221,51 @@ fun PhotoGalleryScreen(
 
             AnimatedVisibility(
                 visible = showOverlay,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                enter = fadeIn(),
+                exit = fadeOut(),
             ) {
-                Surface(
+                // Edge to edge from the top of the screen, as the caption at the bottom: a shade over
+                // the photo rather than a box, the buttons on round chips that stay readable on a
+                // bright photo, clear of the camera cutout.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    color = Color.Black.copy(alpha = 0.34f),
-                    contentColor = Color.White,
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
+                        .windowInsetsPadding(GalleryTopInsets)
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 32.dp)
+                        .excludeFromBackGesture(),
                 ) {
+                    GalleryChipButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = GalleryChipColor,
+                        contentColor = Color.White,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            text = "${pagerState.currentPage + 1} / ${photos.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                            .excludeFromBackGesture(),
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                                tint = Color.White,
-                            )
-                        }
-                        Surface(
-                            color = Color.White.copy(alpha = 0.12f),
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            Text(
-                                text = "${pagerState.currentPage + 1}/${photos.size}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                        Box(modifier = Modifier.weight(1f))
                         if (currentPhoto.localPath == null) {
-                            IconButton(
+                            GalleryChipButton(
                                 onClick = {
                                     if (canWritePublicPhotos(context)) {
                                         viewModel.downloadPhoto(currentPhoto.id)
@@ -263,7 +286,39 @@ fun PhotoGalleryScreen(
                                     Icon(
                                         imageVector = Icons.Default.CloudDownload,
                                         contentDescription = stringResource(R.string.photo_download_action),
-                                        tint = Color.White,
+                                    )
+                                }
+                            }
+                        }
+                        Box {
+                            var menuOpen by remember { mutableStateOf(false) }
+                            GalleryChipButton(onClick = { menuOpen = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_actions),
+                                )
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                val isHero = currentPhoto.url == uiState.heroPhotoUrl
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.photo_hero_set)) },
+                                    leadingIcon = { Icon(Icons.Default.Wallpaper, contentDescription = null) },
+                                    // The app's own choice can still be pinned, so that a new photo
+                                    // with a better caption does not replace it.
+                                    enabled = !(isHero && uiState.isHeroChosenByUser),
+                                    onClick = {
+                                        menuOpen = false
+                                        viewModel.setHeroPhoto(currentPhoto.url)
+                                    },
+                                )
+                                if (uiState.isHeroChosenByUser) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.photo_hero_reset)) },
+                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            viewModel.setHeroPhoto(null)
+                                        },
                                     )
                                 }
                             }
@@ -285,6 +340,9 @@ fun PhotoGalleryScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (currentPhoto.url == uiState.heroPhotoUrl) {
+                            PhotoStatusBadge(text = stringResource(R.string.photo_hero_badge))
+                        }
                         if (currentPhoto.localPath != null) {
                             PhotoStatusBadge(text = stringResource(R.string.offline_available))
                         } else if (uiState.downloadingPhotoIds.contains(currentPhoto.id)) {
@@ -323,6 +381,39 @@ fun PhotoGalleryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The top of the screen the buttons keep clear of: the status bar (hidden here, swiped in over the photo) and the camera cutout. */
+@OptIn(ExperimentalLayoutApi::class)
+private val GalleryTopInsets: WindowInsets
+    @Composable get() = WindowInsets.statusBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+private val GalleryChipColor = Color.Black.copy(alpha = 0.42f)
+
+/** A round button of the gallery, white on a dark chip. */
+@Composable
+private fun GalleryChipButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.size(44.dp),
+        color = GalleryChipColor,
+        contentColor = Color.White,
+        shape = CircleShape,
+    ) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.5f)),
+        ) {
+            content()
         }
     }
 }
@@ -427,6 +518,8 @@ private fun ZoomablePhoto(
                     translationY = offset.y
                 },
             contentScale = ContentScale.Fit,
+            // A photo narrower or flatter than the screen sits on black, not on the theme's surface.
+            containerColor = Color.Black,
             onError = { onError() },
             loadingContent = {
                 CircularProgressIndicator(color = Color.White)

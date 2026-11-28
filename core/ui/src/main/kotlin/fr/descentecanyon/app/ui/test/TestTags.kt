@@ -25,6 +25,7 @@ object TestTags {
     const val PENDING_DEBIT_DELETE_CONFIRM = "pending_debit_delete_confirm"
     const val DETAIL_NEARBY_SECTION = "detail_nearby_section"
     const val DETAIL_SEASONALITY = "detail_seasonality"
+    const val DETAIL_SEASON = "detail_season"
     const val DETAIL_PLAN_OUTING = "detail_plan_outing"
     const val DETAIL_HERO_MAP = "detail_hero_map"
     const val DETAIL_TOPO_MAP = "detail_topo_map"

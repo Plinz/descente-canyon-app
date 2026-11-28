@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.CanyonPhoto
+import fr.descentecanyon.app.domain.model.HeroPhotoChoice
 import fr.descentecanyon.app.domain.repository.PhotoRepository
 import fr.descentecanyon.app.domain.usecase.DownloadPhotoForOfflineUseCase
 import javax.inject.Inject
@@ -22,6 +23,10 @@ data class PhotoGalleryUiState(
     val currentIndex: Int = 0,
     val isLoading: Boolean = true,
     val downloadingPhotoIds: Set<Long> = emptySet(),
+    /** The photo at the top of the canyon page: the user's choice or the app's. */
+    val heroPhotoUrl: String? = null,
+    /** The user picked [heroPhotoUrl]; otherwise the app chose it from the captions. */
+    val isHeroChosenByUser: Boolean = false,
 )
 
 @HiltViewModel
@@ -48,6 +53,10 @@ class PhotoGalleryViewModel @Inject constructor(
                 downloadingPhotoIds = downloadingIds,
             )
         }
+        .combine(photoRepository.observeChosenHeroPhoto(canyonId)) { state, chosenUrl ->
+            val hero = HeroPhotoChoice.choose(state.photos, chosenUrl)
+            state.copy(heroPhotoUrl = hero?.url, isHeroChosenByUser = chosenUrl != null && hero?.url == chosenUrl)
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -67,6 +76,13 @@ class PhotoGalleryViewModel @Inject constructor(
     fun onPageChanged(page: Int) {
         val photos = uiState.value.photos
         selectedPhotoId.value = photos.getOrNull(page)?.id ?: selectedPhotoId.value
+    }
+
+    /** Puts the photo of [url] at the top of the canyon page, or gives the choice back to the app (null). */
+    fun setHeroPhoto(url: String?) {
+        viewModelScope.launch {
+            suspendRunCatching { photoRepository.setChosenHeroPhoto(canyonId, url) }
+        }
     }
 
     fun onPersistedPhotoMissing(photoId: Long) {

@@ -359,6 +359,8 @@ fun CanyonDetailScreen(
                             onPersistedPhotoMissing = viewModel::onPersistedPhotoMissing,
                             initialSection = initialSection,
                             personalNote = uiState.personalNote,
+                            heroPhoto = uiState.heroPhoto,
+                            precomputedSeasonality = uiState.precomputedSeasonality,
                             nearbyCanyons = uiState.nearbyCanyons,
                             onShowMap = onShowMapClick,
                             logbook = uiState.logbook,

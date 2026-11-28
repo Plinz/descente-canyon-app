@@ -29,6 +29,9 @@
     <string name="favorites_screen_subtitle">Mes canyons favoris et leurs conditions du jour.</string>
     <string name="downloading_offline">Téléchargement…</string>
     <string name="photo_download_action">Enregistrer la photo</string>
+    <string name="photo_hero_set">Mettre en photo de présentation</string>
+    <string name="photo_hero_reset">Revenir au choix automatique</string>
+    <string name="photo_hero_badge">Photo de présentation</string>
     <string name="last_debits">Derniers débits</string>
     <string name="home_feed_debits">Débits</string>
     <string name="home_feed_forum">Forum</string>
@@ -694,6 +697,30 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="other">%1$d signalements</item>
     </plurals>
     <string name="seasonality_month_description">%1$s : %2$s</string>
+    <string name="season_title">Saison</string>
+    <string name="season_usual">Saison habituelle : %1$s – %2$s</string>
+    <string name="season_usual_one">Saison habituelle : %1$s</string>
+    <string name="season_all_year">Descendu toute l\'année</string>
+    <string name="season_no_usual">Pas de saison marquée</string>
+    <string name="season_peak">Le plus fréquenté : %1$s</string>
+    <string name="season_now_peak">%1$s : pleine saison</string>
+    <string name="season_now_usual">%1$s : en saison</string>
+    <string name="season_now_rare">%1$s : rarement descendu (%2$d %% des descentes)</string>
+    <string name="season_now_off">%1$s : hors saison (%2$d %% des descentes)</string>
+    <string name="season_month_flow">Débit signalé en %1$s : surtout %2$s (%3$d %% de %4$d signalements)</string>
+    <string name="season_topo_period">Topo : %1$s</string>
+    <string name="season_monthly_flows">Débits signalés par mois</string>
+    <string name="season_month_description">%1$s : %2$d %% des descentes</string>
+    <plurals name="season_from_descents">
+        <item quantity="one">D\'après %1$,d descente signalée sur le site, toutes années confondues</item>
+        <item quantity="many">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
+        <item quantity="other">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
+    </plurals>
+    <plurals name="season_from_neighbours">
+        <item quantity="one">Estimée d\'après %1$d canyon voisin d\'altitude proche : trop peu de descentes signalées ici</item>
+        <item quantity="many">Estimée d\'après %1$d canyons voisins d\'altitude proche : trop peu de descentes signalées ici</item>
+        <item quantity="other">Estimée d\'après %1$d canyons voisins d\'altitude proche : trop peu de descentes signalées ici</item>
+    </plurals>
     <string name="weather_storm_today_at">Orages prévus vers %1$s : une crue subite peut survenir même sans pluie sur place.</string>
     <string name="prediction_offline_cached">Hors connexion : estimation calculée le %1$s</string>
     <string name="outing_plan_action">Préparer la sortie</string>
