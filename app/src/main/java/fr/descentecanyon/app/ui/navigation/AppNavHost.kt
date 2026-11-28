@@ -180,7 +180,7 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
                 onRateInterestClick = dropUnlessResumed { navController.navigateSingleTop(Screen.InterestRatingForm(detail.canyonId)) },
                 onShowMapClick = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonPointsMap(detail.canyonId)) },
                 onOpenPredictionInfo = dropUnlessResumed {
-                    navController.navigateSingleTop(Screen.DebitPredictionInfo)
+                    navController.navigateSingleTop(Screen.DebitPredictionInfo(detail.canyonId))
                 },
                 onOpenPhotoGallery = dropUnlessResumedWith { photoId: Long ->
                     navController.navigateSingleTop(Screen.PhotoGallery(detail.canyonId, photoId))

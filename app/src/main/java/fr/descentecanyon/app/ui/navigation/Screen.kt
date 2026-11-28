@@ -67,8 +67,9 @@ sealed interface Screen {
     @Serializable
     data class CanyonPointsMap(val canyonId: Int, val focus: String? = null, val trackId: String? = null) : Screen
 
+    /** How the estimate works; opened from a canyon page ([canyonId]), it first says what that canyon's estimate stands on. */
     @Serializable
-    data object DebitPredictionInfo : Screen
+    data class DebitPredictionInfo(val canyonId: Int = 0) : Screen
 
     @Serializable
     data object PendingDebits : Screen

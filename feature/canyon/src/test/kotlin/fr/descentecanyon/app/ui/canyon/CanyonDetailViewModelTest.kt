@@ -529,6 +529,7 @@ class CanyonDetailViewModelTest {
             getCanyonEdfPracticabilityUseCase = getCanyonEdfPracticabilityUseCase,
             getCanyonDebitPredictionsUseCase = getCanyonDebitPredictionsUseCase,
             connectivityObserver = connectivityObserver,
+            shownPredictions = ShownPredictions(),
         ),
         media = CanyonMediaController(
             photoRepository = photoRepository,

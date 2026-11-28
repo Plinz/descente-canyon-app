@@ -21,6 +21,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,6 +49,7 @@ class CanyonConditionsController @Inject constructor(
     private val getCanyonEdfPracticabilityUseCase: GetCanyonEdfPracticabilityUseCase,
     private val getCanyonDebitPredictionsUseCase: GetCanyonDebitPredictionsUseCase,
     private val connectivityObserver: ConnectivityObserver,
+    private val shownPredictions: ShownPredictions,
 ) {
 
     private val _state = MutableStateFlow(CanyonConditionsState())
@@ -65,6 +69,9 @@ class CanyonConditionsController @Inject constructor(
         this.canyonId = canyonId
         this.scope = scope
         _state.update { it.copy(edfStatusSourceUrl = getCanyonEdfPracticabilityUseCase.getReference(canyonId)?.sourceUrl) }
+        scope.launch {
+            state.map { it.predictions }.filterNotNull().distinctUntilChanged().collect { shownPredictions.put(canyonId, it) }
+        }
     }
 
     /** The canyon is being (re)loaded: pending loads are dropped and reloaded with the new detail. */

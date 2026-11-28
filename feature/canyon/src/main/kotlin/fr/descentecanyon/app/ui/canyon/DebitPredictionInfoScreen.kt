@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.DebitLiveCheck
 import fr.descentecanyon.app.domain.model.DebitPredictionDriver
 import fr.descentecanyon.app.domain.model.DebitPredictionInfoSummary
@@ -78,6 +79,7 @@ fun DebitPredictionInfoScreen(
 
             uiState.summary != null -> DebitPredictionInfoContent(
                 summary = uiState.summary,
+                canyonPredictions = uiState.canyonPredictions,
                 modifier = Modifier.padding(innerPadding),
                 contentPadding = contentPadding,
             )
@@ -120,7 +122,12 @@ private fun ErrorContent(message: String, onBackClick: () -> Unit, modifier: Mod
 }
 
 @Composable
-private fun DebitPredictionInfoContent(summary: DebitPredictionInfoSummary, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
+private fun DebitPredictionInfoContent(
+    summary: DebitPredictionInfoSummary,
+    canyonPredictions: CanyonDebitPredictions?,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
     val locale = LocalLocale.current.platformLocale
     val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
 
@@ -134,6 +141,9 @@ private fun DebitPredictionInfoContent(summary: DebitPredictionInfoSummary, cont
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        canyonPredictions?.let { predictions ->
+            item { PredictionBasisCard(predictions) }
+        }
         item {
             InfoIntroCard(
                 title = stringResource(R.string.prediction_info_intro_title),

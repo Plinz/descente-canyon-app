@@ -39,6 +39,15 @@ class DebitPredictionRangeTest {
     }
 
     @Test
+    fun `a range takes the colour of its higher end`() {
+        // "Correct à gros" and "Gros à très gros" share the predicted level GROS: orange and red.
+        assertEquals(NiveauDebit.GROS, prediction(NiveauDebit.GROS, correct = 0.4, gros = 0.5, tresGros = 0.1).shownColorLevel())
+        assertEquals(NiveauDebit.TRES_GROS, prediction(NiveauDebit.GROS, correct = 0.1, gros = 0.5, tresGros = 0.4).shownColorLevel())
+        assertEquals(NiveauDebit.CRUE, prediction(NiveauDebit.TRES_GROS, gros = 0.1, tresGros = 0.5, crue = 0.4).shownColorLevel())
+        assertEquals(NiveauDebit.CORRECT, prediction(NiveauDebit.CORRECT, filet = 0.1, correct = 0.8, gros = 0.1).shownColorLevel())
+    }
+
+    @Test
     fun `no range without the level distribution`() {
         assertNull(prediction(NiveauDebit.CORRECT).copy(levelProbabilities = emptyMap()).likelyRange())
     }

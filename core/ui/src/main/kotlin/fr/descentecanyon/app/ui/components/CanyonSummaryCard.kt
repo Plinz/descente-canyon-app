@@ -238,15 +238,18 @@ private enum class EstimateText { Shown, Level, None }
 
 /**
  * The flow estimate of the day: what the canyon page shows (the level, or the range when the model
- * hesitates) after a chart mark, lighter than a reported flow so that the two are not mixed up.
+ * hesitates, in the colour of its higher end) after a chart mark, lighter than a reported flow so
+ * that the two are not mixed up.
  * A flood is the solid black pill of a reported one, its mark aside: black on black, the dark
  * theme would not show it.
  */
 @Composable
 private fun EstimateBadge(estimate: DailyDebitPrediction, text: EstimateText) {
     val level = estimate.ordinalLevel ?: return
-    val color = dcFlowColor(level)
-    val isFlood = level == NiveauDebit.CRUE
+    // A range takes the colour of its higher end, as on the canyon page.
+    val colorLevel = estimate.shownColorLevel() ?: level
+    val color = dcFlowColor(colorLevel)
+    val isFlood = colorLevel == NiveauDebit.CRUE
     val shown = estimate.likelyRange()?.let { debitRangeLabel(it) } ?: debitLevelShortLabel(level)
     val description = stringResource(R.string.outing_conditions_estimate, shown)
     Surface(

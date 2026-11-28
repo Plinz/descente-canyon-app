@@ -178,6 +178,13 @@ data class DailyDebitPrediction(
         }
     }
 
+    /**
+     * The level whose colour what is shown takes: the predicted level, or the higher end of
+     * [likelyRange]. A range reads as a warning of its worst case ("Gros à très gros" red, "Très
+     * gros à crue" black), and two ranges sharing their predicted level do not look the same.
+     */
+    fun shownColorLevel(): NiveauDebit? = likelyRange()?.high ?: ordinalLevel
+
     /** Probability that the flow is what is shown: the predicted level, or [likelyRange] when there is one. */
     fun shownProbability(): Double? {
         val level = ordinalLevel ?: return null
