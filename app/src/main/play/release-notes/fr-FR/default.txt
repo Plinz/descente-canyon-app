@@ -1,0 +1,9 @@
+Nouvelle version complète :
+• Navigation en 5 onglets : Accueil, Explorer, Sorties, Favoris, Moi
+• Carte du canyon : traces GPS partagées et bassin versant
+• Carte Saison : les mois où le débit est correct
+• Partage d'une sortie, d'un séjour ou d'une liste par lien
+• Proposer un canyon, boîte à idées
+• Estimation du débit plus fiable, sur toute la liste
+• Carte d'Explorer visible en paysage sur tablette
+• Le rappel « alarmes exactes » ne revient plus à chaque ouverture d'une sortie
