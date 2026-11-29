@@ -147,6 +147,14 @@ internal fun CanyonDetailContent(
             stringResource(R.string.tab_debits_with_count, detail.debits.size)
         },
     )
+    fun selectTab(index: Int) {
+        selectedTab = index
+        // With the tab row pinned, the tab opens at its top, not where the previous one was scrolled to.
+        val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == TABS_HEADER_KEY }
+        if (header != null && listState.firstVisibleItemIndex >= header.index) {
+            scope.launch { listState.scrollToItem(header.index) }
+        }
+    }
 
     LazyColumn(
         state = listState,
@@ -195,14 +203,7 @@ internal fun CanyonDetailContent(
                         selected = selectedTab == index,
                         modifier = Modifier.testTag(TestTags.detailTab(index)),
                         enabled = (index != TAB_PHOTOS && index != TAB_DEBITS) || !isAddedInApp,
-                        onClick = {
-                            selectedTab = index
-                            // With the tab row pinned, the tab opens at its top, not where the previous one was scrolled to.
-                            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == TABS_HEADER_KEY }
-                            if (header != null && listState.firstVisibleItemIndex >= header.index) {
-                                scope.launch { listState.scrollToItem(header.index) }
-                            }
-                        },
+                        onClick = { selectTab(index) },
                     ) {
                         val style = MaterialTheme.typography.titleSmall
                         Text(
@@ -232,7 +233,7 @@ internal fun CanyonDetailContent(
                 isLoadingPredictions = isLoadingPredictions,
                 predictionError = predictionError,
                 onOpenPredictionInfo = onOpenPredictionInfo,
-                onOpenDebits = { selectedTab = TAB_DEBITS },
+                onOpenDebits = { selectTab(TAB_DEBITS) },
                 seasonality = seasonality,
                 nearbyCanyons = nearbyCanyons,
                 onNearbyCanyonClick = onNearbyCanyonClick,
@@ -266,13 +267,8 @@ internal fun CanyonDetailContent(
                 onPersistedPhotoMissing = onPersistedPhotoMissing,
             )
 
-            TAB_DEBITS -> {
-                // Offline or before the reports are read, the months computed in advance.
-                seasonality?.profiles?.takeIf { profiles -> profiles.any { it.reportCount > 0 } }?.let { profiles ->
-                    item { DebitSeasonalityCard(profiles = profiles) }
-                }
-                debitItems(detail.debits, isLoadingDebits, debitError, memberAuthors, onUserClick)
-            }
+            // The flows of each month are in the Saison card of the Conditions tab.
+            TAB_DEBITS -> debitItems(detail.debits, isLoadingDebits, debitError, memberAuthors, onUserClick)
         }
     }
 }
@@ -331,8 +327,13 @@ private fun LazyListScope.conditionsItems(
                 seasonality = seasonality,
                 topoPeriod = detail.periode,
                 today = LocalDate.now(),
-                onOpenMonthlyFlows = onOpenDebits.takeIf { !isAddedInApp },
+                showFlows = !isAddedInApp,
             )
+        }
+    } else if (!isAddedInApp) {
+        // No season to tell, but enough reports for the flows of each month (offline, those computed in advance).
+        seasonality?.profiles?.takeIf { profiles -> profiles.sumOf { it.reportCount } >= MIN_REPORTS_FOR_SEASONALITY }?.let { profiles ->
+            item(key = "season_flows") { DebitSeasonalityCard(profiles = profiles) }
         }
     }
     if (edfStatusSourceUrl != null) {

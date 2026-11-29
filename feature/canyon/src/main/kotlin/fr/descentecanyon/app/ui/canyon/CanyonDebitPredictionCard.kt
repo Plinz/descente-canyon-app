@@ -502,14 +502,14 @@ private fun DebitOrdinalGauge(score: Double, ordinalCutpoints: List<Double>, sho
 }
 
 @Composable
-private fun confidenceLabel(confidence: PredictionConfidence): String = when (confidence) {
+internal fun confidenceLabel(confidence: PredictionConfidence): String = when (confidence) {
     PredictionConfidence.HIGH -> stringResource(R.string.prediction_confidence_high)
     PredictionConfidence.MEDIUM -> stringResource(R.string.prediction_confidence_medium)
     PredictionConfidence.LOW -> stringResource(R.string.prediction_confidence_low)
 }
 
 @Composable
-private fun confidenceColor(confidence: PredictionConfidence): Color = when (confidence) {
+internal fun confidenceColor(confidence: PredictionConfidence): Color = when (confidence) {
     PredictionConfidence.HIGH -> DebitCorrect
     PredictionConfidence.MEDIUM -> DebitGros
     PredictionConfidence.LOW -> MaterialTheme.colorScheme.error

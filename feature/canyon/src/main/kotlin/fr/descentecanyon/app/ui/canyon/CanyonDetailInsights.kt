@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.MonthlyDebitProfile
@@ -160,21 +161,19 @@ private fun NearbyCanyonCard(canyon: NearbyCanyon, onClick: () -> Unit) {
 }
 
 /**
- * Share of each flow level among the reports of every calendar month: when the canyon usually has
- * water. Months with few reports are faded.
+ * The flows of every month on their own, for a canyon whose season cannot be told (too few descents,
+ * no neighbours): otherwise the same chart is in the Saison card.
  */
 @Composable
 internal fun DebitSeasonalityCard(profiles: List<MonthlyDebitProfile>, modifier: Modifier = Modifier) {
     val total = profiles.sumOf { it.reportCount }
     if (total < MIN_REPORTS_FOR_SEASONALITY) return
     val colors = LocalDcColors.current
-    val locale = LocalLocale.current.platformLocale
 
     DcCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag(TestTags.DETAIL_SEASONALITY),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentPadding = 14.dp,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -190,24 +189,36 @@ internal fun DebitSeasonalityCard(profiles: List<MonthlyDebitProfile>, modifier:
                     color = colors.textMuted,
                 )
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(118.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                profiles.forEach { profile ->
-                    MonthColumn(profile = profile, locale = locale, modifier = Modifier.weight(1f))
-                }
+            MonthlyFlowsChart(profiles = profiles)
+        }
+    }
+}
+
+/**
+ * Share of each flow level among the reports of every calendar month: when the canyon usually has
+ * water. Months with few reports are faded, said under the legend.
+ */
+@Composable
+internal fun MonthlyFlowsChart(profiles: List<MonthlyDebitProfile>, modifier: Modifier = Modifier, height: Dp = 118.dp) {
+    val locale = LocalLocale.current.platformLocale
+    Column(modifier = modifier.testTag(TestTags.DETAIL_SEASONALITY), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            profiles.forEach { profile ->
+                MonthColumn(profile = profile, locale = locale, modifier = Modifier.weight(1f))
             }
-            SeasonalityLegend()
-            if (profiles.any { it.reportCount in 1 until FEW_REPORTS }) {
-                Text(
-                    text = stringResource(R.string.seasonality_few_reports),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted,
-                )
-            }
+        }
+        SeasonalityLegend()
+        if (profiles.any { it.reportCount in 1 until FEW_REPORTS }) {
+            Text(
+                text = stringResource(R.string.seasonality_few_reports),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalDcColors.current.textMuted,
+            )
         }
     }
 }
@@ -235,7 +246,7 @@ private fun MonthColumn(profile: MonthlyDebitProfile, locale: Locale, modifier: 
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
                 .alpha(if (profile.reportCount < FEW_REPORTS) 0.35f else 1f),
             verticalArrangement = Arrangement.Bottom,
         ) {

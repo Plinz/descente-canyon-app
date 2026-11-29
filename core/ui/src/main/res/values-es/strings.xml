@@ -359,13 +359,9 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_confidence_low">Confianza baja</string>
     <string name="prediction_info_title">Entender la estimación</string>
     <string name="prediction_info_error">No se puede cargar la información sobre la estimación.</string>
-    <string name="prediction_info_intro_title">Qué muestra esta estimación</string>
-    <string name="prediction_info_intro_body">Esta estimación da una indicación estadística del caudal probable del barranco para hoy, mañana y pasado mañana. Se calcula directamente en la aplicación a partir de un modelo incluido, pero no sustituye una observación reciente sobre el terreno.</string>
-    <string name="prediction_info_reading_title">Cómo leerla</string>
+    <string name="prediction_info_reading_title">Leer el indicador</string>
     <string name="prediction_info_reading_p1">Cada línea corresponde a un día: hoy, mañana y pasado mañana. El indicador muestra el caudal probable entre Seco y Crecida.</string>
     <string name="prediction_info_reading_p2">Cuanto más se acerque el cursor a Caudal alto, Caudal muy alto o Crecida, más estima el modelo que el caudal puede volverse cargado.</string>
-    <string name="prediction_info_reading_p3">Cuando el modelo duda entre dos niveles vecinos, la estimación muestra un intervalo (por ejemplo «hilo de agua a normal»), más fiable que un único nivel. La confianza indica lo seguro que es lo que se muestra: en temporadas pasadas, la estimación acertó unas 9 veces de cada 10 con confianza alta, 3 de cada 4 con confianza media y 2 de cada 3 con confianza baja.</string>
-    <string name="prediction_info_reading_p4">Esta estimación debe leerse como una ayuda para la preparación, no como una garantía de seguridad ni como una medición instantánea del caudal real.</string>
     <string name="prediction_info_data_title">Qué datos se utilizan</string>
     <string name="prediction_info_data_p1">El modelo simula el estado hidrológico de la cuenca durante los últimos 400 días a partir de datos meteorológicos (reanálisis ERA5 y luego previsiones ECMWF): manto de nieve por franja de altitud, fusión, humedad del suelo y depósitos rápidos a lentos (tormentas, acuíferos, karst).</string>
     <string name="prediction_info_data_p2">Combina este estado con las características físicas de la cuenca, los caudales señalados en los últimos días en el barranco y en los barrancos cercanos (a menos de 30 km) y la lluvia medida por los pluviómetros cercanos de Météo-France y MeteoSwiss. Mañana y pasado mañana usan un segundo modelo, entrenado con la información disponible el día anterior.</string>
@@ -380,10 +376,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_info_limits_title">Límites importantes</string>
     <string name="prediction_info_limits_p1">El modelo no lo ve todo: no observa directamente el estado real del barranco, las tomas de agua, las sueltas, las tormentas muy locales ni cambios recientes sobre el terreno.</string>
     <string name="prediction_info_limits_p2">La estimación puede ser menos pertinente si la meteorología es incompleta, si la cuenca vertiente es desconocida o si el barranco dispone de pocas observaciones pasadas y se basa en un contexto más general.</string>
-    <string name="prediction_info_limits_p3">Una observación reciente in situ, un comentario de practicantes o una lectura del terreno siguen siendo más fiables que la estimación por sí sola.</string>
-    <string name="prediction_info_good_use_title">Buen uso</string>
-    <string name="prediction_info_good_use_p1">Usa esta función para preparar una salida, comparar varios días o entender si un barranco parece más bien tranquilo, medio o cargado.</string>
-    <string name="prediction_info_good_use_p2">Antes de un descenso, cruza siempre esta estimación con la meteorología, los últimos caudales observados, la experiencia del grupo y las condiciones reales sobre el terreno.</string>
     <string name="geology">Geología</string>
     <string name="history">Historial</string>
     <string name="notes">Observaciones</string>
@@ -709,7 +701,8 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="season_now_off">%1$s: fuera de temporada (%2$d %% de los descensos)</string>
     <string name="season_month_flow">Caudal de los avisos de %1$s: sobre todo %2$s (%3$d %% de %4$d avisos)</string>
     <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_monthly_flows">Caudales avisados por mes</string>
+    <string name="season_chart_descents">Descensos</string>
+    <string name="season_chart_flows">Caudales</string>
     <string name="season_month_description">%1$s: %2$d %% de los descensos</string>
     <plurals name="season_from_descents">
         <item quantity="one">Según %1$,d descenso avisado en el sitio, todos los años juntos</item>
@@ -1237,8 +1230,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="outings_title">Salidas previstas</string>
     <string name="outings_underway">En curso</string>
     <string name="outings_upcoming">Previstas</string>
-    <string name="outings_empty_title">Ninguna salida prevista</string>
-    <string name="outings_empty_body">Una salida: un barranco, un día, sus horarios y la hora de alerta para un allegado. Una estancia: un lugar y unas fechas, un barranco por día.</string>
     <string name="outings_row_times">Salida %1$s · vuelta estimada %2$s</string>
     <string name="outings_row_alert">Alerta %1$s</string>
     <string name="places_title">Mis lugares</string>
@@ -1731,13 +1722,11 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="many">%1$d tracks</item>
         <item quantity="other">%1$d tracks</item>
     </plurals>
-    <string name="prediction_info_live_title">Verificación en directo</string>
-    <string name="prediction_info_live_intro">Cada día, la primera estimación de cada barranco se compara con los caudales señalados después (últimos %1$d días, desde el %2$s).</string>
+    <string name="prediction_info_live_title">Comparada cada día con los caudales señalados</string>
+    <string name="prediction_info_live_intro">Cada día se guarda la primera estimación de cada barranco y luego se compara con los caudales señalados después para ese día. En los últimos %1$d días, desde el %2$s:</string>
     <string name="prediction_info_live_same_day">El mismo día</string>
     <string name="prediction_info_live_day_before">La víspera</string>
     <string name="prediction_info_live_two_days_before">Dos días antes</string>
-    <string name="prediction_info_live_row">%1$s: %2$d caudales señalados, nivel exacto %3$d %%, a un nivel %4$d %%.</string>
-    <string name="prediction_info_live_high">Caudales altos anunciados: %1$d de %2$d.</string>
     <string name="prediction_info_live_empty">Todavía ningún caudal señalado desde la puesta en servicio.</string>
 
     <!-- Canyons proposed in the app -->
@@ -1967,4 +1956,35 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="settings_links_open">Abrir los enlaces en la aplicación</string>
     <string name="settings_links_all_here">Las páginas de barrancos de descente-canyon.com y los enlaces compartidos desde la aplicación se abren aquí.</string>
     <string name="settings_links_in_browser">Los enlaces de %1$s se abren en el navegador: toque para abrirlos aquí.</string>
+    <string name="outings_propose_outing_title">¿Un día de barranco?</string>
+    <string name="outings_propose_outing_body">Elige un barranco y la app prepara el día: horarios, material y el aviso a un allegado.</string>
+    <string name="outings_propose_favorites">Entre tus favoritos</string>
+    <string name="outings_propose_recent">Vistos recientemente</string>
+    <string name="outings_propose_search">Buscar un barranco</string>
+    <string name="outings_propose_stay_title">¿Unos días en la zona?</string>
+    <string name="outings_propose_stay_body">Indica tu camping o alojamiento y tus fechas: un barranco al día, con el trayecto y el tiempo de la zona.</string>
+    <string name="prediction_info_brief_title">En resumen</string>
+    <string name="prediction_info_brief_what">El caudal probable del barranco hoy, mañana y pasado mañana, según la meteorología y los caudales señalados por los barranquistas.</string>
+    <string name="prediction_info_brief_range">Un intervalo, como «hilo a normal», quiere decir que la estimación duda entre esos dos niveles.</string>
+    <string name="prediction_info_brief_aid">Es una ayuda para preparar, no una garantía: crúzala con la meteorología, los últimos caudales señalados, la experiencia del grupo y lo que veas sobre el terreno.</string>
+    <string name="prediction_info_trust_title">¿Es fiable?</string>
+    <string name="prediction_info_trust_intro">Cada día muestra una confianza. En temporadas pasadas, lo que se mostraba resultó correcto:</string>
+    <string name="prediction_info_trust_high">Confianza alta: unas 9 veces de cada 10</string>
+    <string name="prediction_info_trust_medium">Confianza media: unas 3 veces de cada 4</string>
+    <string name="prediction_info_trust_low">Confianza baja: unas 2 veces de cada 3</string>
+    <string name="prediction_info_more_title">Para saber más</string>
+    <string name="prediction_info_live_made">Estimación hecha</string>
+    <string name="prediction_info_live_exact">Nivel correcto</string>
+    <string name="prediction_info_live_within_one">Con un nivel de margen</string>
+    <string name="prediction_info_live_legend">Nivel correcto: el nivel más probable de la estimación es el señalado. Con un nivel de margen: es ese o el de al lado, «normal» por «hilo», por ejemplo.</string>
+    <plurals name="prediction_info_live_reports">
+        <item quantity="one">%1$,d caudal señalado</item>
+        <item quantity="many">%1$,d caudales señalados</item>
+        <item quantity="other">%1$,d caudales señalados</item>
+    </plurals>
+    <plurals name="prediction_info_live_high">
+        <item quantity="one">Caudales altos o más señalados: %1$,d; anunciados por la estimación del mismo día: %2$d.</item>
+        <item quantity="many">Caudales altos o más señalados: %1$,d; anunciados por la estimación del mismo día: %2$d.</item>
+        <item quantity="other">Caudales altos o más señalados: %1$,d; anunciados por la estimación del mismo día: %2$d.</item>
+    </plurals>
 </resources>

@@ -26,6 +26,11 @@ object TestTags {
     const val DETAIL_NEARBY_SECTION = "detail_nearby_section"
     const val DETAIL_SEASONALITY = "detail_seasonality"
     const val DETAIL_SEASON = "detail_season"
+    const val DETAIL_SEASON_CHART = "detail_season_chart"
+    const val DETAIL_SEASON_DESCENTS = "detail_season_descents"
+    const val DETAIL_SEASON_FLOWS = "detail_season_flows"
+    const val PREDICTION_INFO_LIST = "prediction_info_list"
+    const val PREDICTION_INFO_LIVE = "prediction_info_live"
     const val DETAIL_PLAN_OUTING = "detail_plan_outing"
     const val DETAIL_HERO_MAP = "detail_hero_map"
     const val DETAIL_TOPO_MAP = "detail_topo_map"
@@ -148,6 +153,7 @@ object TestTags {
     const val OUTING_BAG = "outing_bag"
     const val OUTINGS_NEW_STAY = "outings_new_stay"
     const val OUTINGS_NEW_OUTING = "outings_new_outing"
+    const val OUTINGS_PROPOSALS = "outings_proposals"
     const val OUTINGS_MENU = "outings_menu"
     const val OUTINGS_LOGBOOK = "outings_logbook"
     const val STAY_EDIT_SAVE = "stay_edit_save"
@@ -192,6 +198,8 @@ object TestTags {
     fun outingAudience(name: String): String = "outing_audience_$name"
 
     fun outingRow(id: Long): String = "outing_row_$id"
+
+    fun outingsSuggestion(canyonId: Int): String = "outings_suggestion_$canyonId"
 
     fun stayDay(date: String): String = "stay_day_$date"
 

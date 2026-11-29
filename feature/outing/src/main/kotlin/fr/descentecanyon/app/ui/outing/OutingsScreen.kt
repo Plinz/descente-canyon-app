@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,13 +24,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Hiking
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -59,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.LogbookStats
@@ -66,9 +73,11 @@ import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.Stay
 import fr.descentecanyon.app.domain.model.agenda
+import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.domain.repository.PlaceRepository
+import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.rememberLogbookDateFormatter
@@ -76,7 +85,6 @@ import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
-import fr.descentecanyon.app.ui.design.DcEmptyState
 import fr.descentecanyon.app.ui.design.DcOutdoorActionCard
 import fr.descentecanyon.app.ui.design.DcSectionHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -129,6 +137,9 @@ data class OutingsUiState(
     val isEmpty: Boolean get() = underway == null && upcoming.isEmpty() && stays.isEmpty()
 }
 
+/** Canyons offered when nothing is planned: the favourites, or else the canyons looked at last. */
+data class OutingSuggestions(val canyons: List<CanyonSummary> = emptyList(), val fromFavorites: Boolean = false)
+
 /** The outing under way first, the outings to come, the stays with theirs, then the stays over. */
 @HiltViewModel
 class OutingsViewModel @Inject constructor(
@@ -136,6 +147,8 @@ class OutingsViewModel @Inject constructor(
     stayRepository: StayRepository,
     placeRepository: PlaceRepository,
     logbookRepository: LogbookRepository,
+    favoritesRepository: FavoritesRepository,
+    recentCanyonsRepository: RecentCanyonsRepository,
     clock: Clock,
 ) : ViewModel() {
 
@@ -167,9 +180,23 @@ class OutingsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingsUiState())
 
+    /** A canyon closed to canyoning is not offered. */
+    val suggestions: StateFlow<OutingSuggestions> = combine(
+        favoritesRepository.getFavorites(),
+        recentCanyonsRepository.observeRecentCanyons(SUGGESTIONS * 2),
+    ) { favorites, recents ->
+        val open = favorites.filterNot { it.isForbidden }
+        if (open.isNotEmpty()) {
+            OutingSuggestions(open.take(SUGGESTIONS), fromFavorites = true)
+        } else {
+            OutingSuggestions(recents.filterNot { it.isForbidden }.take(SUGGESTIONS))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingSuggestions())
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val RECENT_ENTRIES = 3
+        const val SUGGESTIONS = 3
     }
 }
 
@@ -192,6 +219,7 @@ fun OutingsScreen(
     viewModel: OutingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val contentWidth = rememberDcContentWidth(maxWidth = 720.dp)
     val horizontalPadding = rememberDcScreenHorizontalPadding()
     var showPast by rememberSaveable { mutableStateOf(false) }
@@ -219,20 +247,32 @@ fun OutingsScreen(
                     action = { OutingsMenu(onManagePlaces = onManagePlaces, onOpenOutingSettings = onOpenOutingSettings) },
                 )
             }
-            item(key = "actions") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onNewOuting, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_OUTING)) {
-                        Icon(Icons.Default.Hiking, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.outings_new_outing), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    DcHint(
-                        hint = Hint.OUTINGS_STAY,
-                        title = stringResource(R.string.outings_stay_action),
-                        text = stringResource(R.string.hint_outings_stay_body),
-                    ) {
-                        OutlinedButton(onClick = onNewStay, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_STAY)) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.outings_stay_action), modifier = Modifier.padding(start = 8.dp))
+            if (!state.isLoading && state.isEmpty) {
+                // Nothing planned: what can be done, with canyons to start from, rather than a definition.
+                item(key = "proposals") {
+                    OutingProposals(
+                        suggestions = suggestions,
+                        onNewOuting = onNewOuting,
+                        onPlanCanyon = { canyonId -> onOpenOuting(OutingPlanRequest(canyonId)) },
+                        onNewStay = onNewStay,
+                    )
+                }
+            } else if (!state.isLoading) {
+                item(key = "actions") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onNewOuting, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_OUTING)) {
+                            Icon(Icons.Default.Hiking, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.outings_new_outing), modifier = Modifier.padding(start = 8.dp))
+                        }
+                        DcHint(
+                            hint = Hint.OUTINGS_STAY,
+                            title = stringResource(R.string.outings_stay_action),
+                            text = stringResource(R.string.hint_outings_stay_body),
+                        ) {
+                            OutlinedButton(onClick = onNewStay, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_STAY)) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(stringResource(R.string.outings_stay_action), modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                 }
@@ -257,15 +297,6 @@ fun OutingsScreen(
                 item(key = "stays") { SectionTitle(stringResource(R.string.outings_stays)) }
                 items(state.stays, key = { "stay-${it.stay.id}" }) { summary ->
                     StayRow(summary = summary, onClick = { onOpenStay(summary.stay.id) })
-                }
-            }
-            if (!state.isLoading && state.isEmpty) {
-                item(key = "empty") {
-                    DcEmptyState(
-                        title = stringResource(R.string.outings_empty_title),
-                        body = stringResource(R.string.outings_empty_body),
-                        icon = Icons.Default.EventAvailable,
-                    )
                 }
             }
             if (state.pastStays.isNotEmpty()) {
@@ -293,6 +324,81 @@ fun OutingsScreen(
                         onOpenFigures = onOpenLogbookFigures,
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Nothing planned yet: a day out, started from a favourite (or a canyon seen last) in one tap or from
+ * the search, and a few days in one place.
+ */
+@Composable
+private fun OutingProposals(
+    suggestions: OutingSuggestions,
+    onNewOuting: () -> Unit,
+    onPlanCanyon: (canyonId: Int) -> Unit,
+    onNewStay: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag(TestTags.OUTINGS_PROPOSALS)) {
+        ProposalCard(
+            icon = Icons.Default.Hiking,
+            title = stringResource(R.string.outings_propose_outing_title),
+            text = stringResource(R.string.outings_propose_outing_body),
+        ) {
+            if (suggestions.canyons.isNotEmpty()) {
+                Text(
+                    text = stringResource(
+                        if (suggestions.fromFavorites) R.string.outings_propose_favorites else R.string.outings_propose_recent,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LocalDcColors.current.textMuted,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.canyons.forEach { canyon ->
+                        AssistChip(
+                            onClick = { onPlanCanyon(canyon.id) },
+                            label = { Text(canyon.nom, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (suggestions.fromFavorites) Icons.Default.Favorite else Icons.Default.History,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AssistChipDefaults.IconSize),
+                                )
+                            },
+                            modifier = Modifier.testTag(TestTags.outingsSuggestion(canyon.id)),
+                        )
+                    }
+                }
+            }
+            Button(onClick = onNewOuting, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_OUTING)) {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.outings_propose_search), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        ProposalCard(
+            icon = Icons.Default.CalendarMonth,
+            title = stringResource(R.string.outings_propose_stay_title),
+            text = stringResource(R.string.outings_propose_stay_body),
+        ) {
+            OutlinedButton(onClick = onNewStay, modifier = Modifier.testTag(TestTags.OUTINGS_NEW_STAY)) {
+                Text(stringResource(R.string.outings_stay_action))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProposalCard(icon: ImageVector, title: String, text: String, content: @Composable ColumnScope.() -> Unit) {
+    DcCard(modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalDcColors.current.textSecondary)
+                }
+                content()
             }
         }
     }

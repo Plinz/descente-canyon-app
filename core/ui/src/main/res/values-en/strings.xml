@@ -359,13 +359,9 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_confidence_low">Low confidence</string>
     <string name="prediction_info_title">Understand the estimate</string>
     <string name="prediction_info_error">Unable to load information about the estimate.</string>
-    <string name="prediction_info_intro_title">What this estimate shows</string>
-    <string name="prediction_info_intro_body">This estimate gives a statistical indication of the canyon\'s likely flow for today, tomorrow, and the day after tomorrow. It is calculated directly in the app from an embedded model, but it does not replace a recent observation in the field.</string>
-    <string name="prediction_info_reading_title">How to read it</string>
+    <string name="prediction_info_reading_title">Reading the gauge</string>
     <string name="prediction_info_reading_p1">Each row corresponds to one day: today, tomorrow, and the day after tomorrow. The gauge indicates the likely flow between Dry and Flood.</string>
     <string name="prediction_info_reading_p2">The closer the cursor gets to High, Very high, or Flood, the more the model estimates that the flow may become heavy.</string>
-    <string name="prediction_info_reading_p3">When the model hesitates between two neighbouring levels, the estimate shows a range (for example “trickle to normal”), which is more reliable than a single level. The confidence tells how sure what is shown is: over past seasons, the estimate was right about 9 times out of 10 with high confidence, 3 times out of 4 with medium confidence and 2 times out of 3 with low confidence.</string>
-    <string name="prediction_info_reading_p4">This estimate should be read as preparation help, not as a safety guarantee or an instantaneous measurement of the real flow.</string>
     <string name="prediction_info_data_title">What data is used</string>
     <string name="prediction_info_data_p1">The model simulates the watershed hydrological state over the last 400 days from weather data (ERA5 reanalysis, then ECMWF forecasts): snowpack per elevation band, melt, soil moisture and fast to slow reservoirs (storms, groundwater, karst).</string>
     <string name="prediction_info_data_p2">It combines this state with the physical characteristics of the watershed, the flows reported in recent days on the canyon and on nearby canyons (within 30 km), and the rain measured by nearby Météo-France and MeteoSwiss rain gauges. Tomorrow and the day after use a second model, trained with the information available the day before.</string>
@@ -380,10 +376,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_info_limits_title">Important limitations</string>
     <string name="prediction_info_limits_p1">The model does not see everything: it does not directly observe the canyon\'s real condition, water intakes, releases, very local storms, or recent changes in the field.</string>
     <string name="prediction_info_limits_p2">The estimate may be less relevant if the weather is incomplete, if the watershed is unknown, or if the canyon has few past observations and relies on a more general context.</string>
-    <string name="prediction_info_limits_p3">A recent on-site observation, feedback from practitioners, or field assessment remains more reliable than the estimate alone.</string>
-    <string name="prediction_info_good_use_title">Good use</string>
-    <string name="prediction_info_good_use_p1">Use this feature to prepare an outing, compare several days, or understand whether a canyon seems rather calm, moderate, or heavy.</string>
-    <string name="prediction_info_good_use_p2">Before a descent, always cross-check this estimate with the weather, the latest observed flow reports, the group\'s experience, and the real on-site conditions.</string>
     <string name="geology">Geology</string>
     <string name="history">History</string>
     <string name="notes">Notes</string>
@@ -695,7 +687,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="season_now_off">%1$s: off season (%2$d%% of descents)</string>
     <string name="season_month_flow">Flow reported in %1$s: mostly %2$s (%3$d%% of %4$d reports)</string>
     <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_monthly_flows">Reported flows by month</string>
+    <string name="season_chart_descents">Descents</string>
+    <string name="season_chart_flows">Flows</string>
     <string name="season_month_description">%1$s: %2$d%% of descents</string>
     <plurals name="season_from_descents">
         <item quantity="one">Based on %1$,d descent reported on the site, all years together</item>
@@ -1209,8 +1202,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="outings_title">Planned outings</string>
     <string name="outings_underway">Under way</string>
     <string name="outings_upcoming">Planned</string>
-    <string name="outings_empty_title">No outing planned</string>
-    <string name="outings_empty_body">An outing: a canyon, a day, its times and the alert time for a relative. A stay: a place and dates, a canyon a day.</string>
     <string name="outings_row_times">Leaving %1$s · estimated back %2$s</string>
     <string name="outings_row_alert">Alert %1$s</string>
     <string name="places_title">My places</string>
@@ -1686,13 +1677,11 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="one">%1$d track</item>
         <item quantity="other">%1$d tracks</item>
     </plurals>
-    <string name="prediction_info_live_title">Live check</string>
-    <string name="prediction_info_live_intro">Each day, the first estimate of each canyon is compared with the flows reported afterwards (last %1$d days, since %2$s).</string>
+    <string name="prediction_info_live_title">Checked every day against reported flows</string>
+    <string name="prediction_info_live_intro">Each day, the first estimate of each canyon is kept, then compared with the flows reported afterwards for that day. Over the last %1$d days, since %2$s:</string>
     <string name="prediction_info_live_same_day">Same day</string>
     <string name="prediction_info_live_day_before">Day before</string>
     <string name="prediction_info_live_two_days_before">Two days before</string>
-    <string name="prediction_info_live_row">%1$s: %2$d reported flows, exact level %3$d %%, within one level %4$d %%.</string>
-    <string name="prediction_info_live_high">High flows announced: %1$d of %2$d.</string>
     <string name="prediction_info_live_empty">No flow reported since the service started.</string>
 
     <!-- Canyons proposed in the app -->
@@ -1918,4 +1907,33 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_links_open">Open links in the app</string>
     <string name="settings_links_all_here">Canyon pages of descente-canyon.com and links shared from the app open here.</string>
     <string name="settings_links_in_browser">Links of %1$s open in the browser: tap to open them here.</string>
+    <string name="outings_propose_outing_title">A day in a canyon?</string>
+    <string name="outings_propose_outing_body">Pick a canyon and the app plans the day: times, gear, and a relative kept informed.</string>
+    <string name="outings_propose_favorites">From your favorites</string>
+    <string name="outings_propose_recent">Viewed recently</string>
+    <string name="outings_propose_search">Find a canyon</string>
+    <string name="outings_propose_stay_title">A few days in one place?</string>
+    <string name="outings_propose_stay_body">Enter your campsite or holiday home and your dates: one canyon a day, with the drive and the local weather.</string>
+    <string name="prediction_info_brief_title">In short</string>
+    <string name="prediction_info_brief_what">The canyon\'s likely flow today, tomorrow and the day after, from the weather and the flows reported by canyoners.</string>
+    <string name="prediction_info_brief_range">A range, such as “trickle to normal”, means the estimate hesitates between those two levels.</string>
+    <string name="prediction_info_brief_aid">It helps you prepare, it is no guarantee: check it against the weather, the latest flow reports, the group\'s experience and what you see on site.</string>
+    <string name="prediction_info_trust_title">Can you rely on it?</string>
+    <string name="prediction_info_trust_intro">Each day shows a confidence. Over past seasons, what was shown turned out right:</string>
+    <string name="prediction_info_trust_high">High confidence: about 9 times out of 10</string>
+    <string name="prediction_info_trust_medium">Medium confidence: about 3 times out of 4</string>
+    <string name="prediction_info_trust_low">Low confidence: about 2 times out of 3</string>
+    <string name="prediction_info_more_title">Going further</string>
+    <string name="prediction_info_live_made">Estimate made</string>
+    <string name="prediction_info_live_exact">Right level</string>
+    <string name="prediction_info_live_within_one">Within one level</string>
+    <string name="prediction_info_live_legend">Right level: the most likely level of the estimate is the one reported. Within one level: it is that one or the next, “normal” for “trickle” for example.</string>
+    <plurals name="prediction_info_live_reports">
+        <item quantity="one">%1$,d flow reported</item>
+        <item quantity="other">%1$,d flows reported</item>
+    </plurals>
+    <plurals name="prediction_info_live_high">
+        <item quantity="one">Of %1$,d high or higher flow reported, the same-day estimate had announced %2$d.</item>
+        <item quantity="other">Of the %1$,d high or higher flows reported, the same-day estimate had announced %2$d.</item>
+    </plurals>
 </resources>

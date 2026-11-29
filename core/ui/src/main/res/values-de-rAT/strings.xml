@@ -282,13 +282,9 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_confidence_low">Geringe Sicherheit</string>
     <string name="prediction_info_title">Schätzung verstehen</string>
     <string name="prediction_info_error">Die Informationen zur Schätzung konnten nicht geladen werden.</string>
-    <string name="prediction_info_intro_title">Was diese Schätzung zeigt</string>
-    <string name="prediction_info_intro_body">Diese Schätzung gibt einen statistischen Hinweis auf den wahrscheinlichen Wasserstand des Canyons für heute, morgen und übermorgen. Sie wird direkt in der App aus einem mitgelieferten Modell berechnet, ersetzt aber keine aktuelle Beobachtung vor Ort.</string>
-    <string name="prediction_info_reading_title">Wie man sie liest</string>
+    <string name="prediction_info_reading_title">Die Anzeige lesen</string>
     <string name="prediction_info_reading_p1">Jede Zeile entspricht einem Tag: heute, morgen und übermorgen. Die Anzeige zeigt den wahrscheinlichen Wasserstand zwischen Trocken und Hochwasser.</string>
     <string name="prediction_info_reading_p2">Je näher der Regler an Hoch, Sehr hoch oder Hochwasser liegt, desto eher schätzt das Modell, dass der Wasserstand kräftig werden kann.</string>
-    <string name="prediction_info_reading_p3">Wenn das Modell zwischen zwei benachbarten Stufen schwankt, zeigt die Schätzung eine Spanne (zum Beispiel „Rinnsal bis normal“), die zuverlässiger ist als eine einzelne Stufe. Die Sicherheit gibt an, wie verlässlich die Anzeige ist: In vergangenen Saisons lag die Schätzung bei hoher Sicherheit etwa 9 von 10 Mal richtig, bei mittlerer Sicherheit 3 von 4 Mal und bei geringer Sicherheit 2 von 3 Mal.</string>
-    <string name="prediction_info_reading_p4">Diese Schätzung ist als Hilfe bei der Vorbereitung zu lesen, nicht als Sicherheitsgarantie und nicht als Momentanmessung des tatsächlichen Wasserstands.</string>
     <string name="prediction_info_data_title">Welche Daten verwendet werden</string>
     <string name="prediction_info_data_p1">Das Modell simuliert aus Wetterdaten (ERA5-Reanalyse, dann ECMWF-Prognosen) den hydrologischen Zustand des Einzugsgebiets der letzten 400 Tage: Schneedecke je Höhenstufe, Schmelze, Bodenfeuchte sowie schnelle bis langsame Speicher (Gewitter, Grundwasser, Karst).</string>
     <string name="prediction_info_data_p2">Dieser Zustand wird mit den physischen Merkmalen des Einzugsgebiets, den in den letzten Tagen gemeldeten Abflüssen des Canyons und benachbarter Canyons (unter 30 km) sowie dem von nahen Regenmessern von Météo-France und MeteoSwiss gemessenen Niederschlag kombiniert. Für morgen und übermorgen wird ein zweites Modell verwendet, das mit den am Vortag verfügbaren Informationen trainiert wurde.</string>
@@ -303,10 +299,6 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_info_limits_title">Wichtige Grenzen</string>
     <string name="prediction_info_limits_p1">Das Modell sieht nicht alles: Es beobachtet nicht direkt den tatsächlichen Zustand des Canyons, Wasserfassungen, Wasserablässe, sehr lokale Gewitter oder aktuelle Veränderungen im Gelände.</string>
     <string name="prediction_info_limits_p2">Die Schätzung kann weniger aussagekräftig sein, wenn die Wetterdaten unvollständig sind, das Einzugsgebiet unbekannt ist oder der Canyon nur wenige frühere Beobachtungen hat und auf einem allgemeineren Kontext beruht.</string>
-    <string name="prediction_info_limits_p3">Eine aktuelle Beobachtung vor Ort, eine Rückmeldung von Begehern oder eine Einschätzung im Gelände bleiben verlässlicher als die Schätzung allein.</string>
-    <string name="prediction_info_good_use_title">Richtige Verwendung</string>
-    <string name="prediction_info_good_use_p1">Nutze diese Funktion, um eine Tour vorzubereiten, mehrere Tage zu vergleichen oder zu verstehen, ob ein Canyon eher ruhig, mittel oder wasserreich wirkt.</string>
-    <string name="prediction_info_good_use_p2">Vor einer Begehung solltest du diese Schätzung immer mit dem Wetter, den neuesten beobachteten Wasserständen, der Erfahrung der Gruppe und den tatsächlichen Bedingungen vor Ort abgleichen.</string>
     <string name="geology">Geologie</string>
     <string name="history">Geschichte</string>
     <string name="notes">Bemerkungen</string>

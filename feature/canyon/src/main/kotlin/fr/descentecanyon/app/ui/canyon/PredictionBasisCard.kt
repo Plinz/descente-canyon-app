@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
 
 /**
  * What the estimate of the first day stands on, as the model saw it: the canyon's last report (or
- * none), its neighbours, the rain and the snow, then how often the estimate was right on the canyon.
- * An estimate without recent report leans on the weather alone: it is said, not hidden.
+ * none), its neighbours, the rain and the snow. An estimate without recent report leans on the
+ * weather alone: it is said, not hidden. How often it was right is told under "Peut-on s'y fier ?".
  */
 @Composable
 internal fun PredictionBasisCard(predictions: CanyonDebitPredictions, modifier: Modifier = Modifier) {
@@ -104,7 +104,7 @@ internal fun PredictionBasisCard(predictions: CanyonDebitPredictions, modifier: 
             }
         }
     }
-    if (lines.isEmpty() && predictions.reliability == null) return
+    if (lines.isEmpty()) return
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -119,28 +119,17 @@ internal fun PredictionBasisCard(predictions: CanyonDebitPredictions, modifier: 
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            lines.forEach { line ->
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(text = "•", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = line, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            predictions.reliability?.let { reliability ->
-                Text(
-                    text = stringResource(
-                        R.string.prediction_reliability,
-                        reliability.firstYear,
-                        reliability.lastYear,
-                        reliability.shownRight,
-                        reliability.reportCount,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = if (lines.isEmpty()) 0.dp else 4.dp),
-                )
-            }
+            lines.forEach { line -> BulletLine(line) }
         }
+    }
+}
+
+@Composable
+internal fun BulletLine(text: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.Top) {
+        Text(text = "•", style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

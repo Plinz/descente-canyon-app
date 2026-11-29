@@ -10,17 +10,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,19 +56,23 @@ import kotlin.math.roundToInt
  * descents of each month as bars, where the month of [today] stands with the flow usually reported
  * then, and the season the topo gives. From every report of the site, computed in advance (shown
  * offline and at once); a canyon with too few descents takes its neighbours' months, said so.
+ * With [showFlows], the same months can show the flows reported instead of the descents, in place.
  */
 @Composable
 internal fun CanyonSeasonCard(
     seasonality: CanyonSeasonality,
     topoPeriod: String?,
     today: LocalDate,
-    onOpenMonthlyFlows: (() -> Unit)?,
+    showFlows: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val summary = seasonality.summary() ?: return
     val locale = LocalLocale.current.platformLocale
     val colors = LocalDcColors.current
     val month = today.month
+    // The flows chart needs as many reports.
+    val flowProfiles = seasonality.profiles.takeIf { showFlows && seasonality.reportCount >= MIN_REPORTS_FOR_SEASONALITY }
+    var flowsShown by rememberSaveable { mutableStateOf(false) }
 
     Card(
         modifier = modifier
@@ -95,7 +101,14 @@ internal fun CanyonSeasonCard(
                 }
             }
 
-            SeasonBars(summary = summary, current = month, locale = locale)
+            if (flowProfiles != null) {
+                SeasonChartToggle(flowsShown = flowsShown, onFlowsShown = { flowsShown = it })
+            }
+            if (flowProfiles != null && flowsShown) {
+                MonthlyFlowsChart(profiles = flowProfiles, height = 96.dp)
+            } else {
+                SeasonBars(summary = summary, current = month, locale = locale)
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -122,22 +135,41 @@ internal fun CanyonSeasonCard(
             }
 
             Text(
-                text = if (summary.fromNeighbours) {
-                    pluralStringResource(R.plurals.season_from_neighbours, summary.neighbourCount, summary.neighbourCount)
-                } else {
-                    pluralStringResource(R.plurals.season_from_descents, summary.descentCount, summary.descentCount)
+                text = when {
+                    flowProfiles != null && flowsShown ->
+                        pluralStringResource(R.plurals.seasonality_subtitle, seasonality.reportCount, seasonality.reportCount)
+
+                    summary.fromNeighbours ->
+                        pluralStringResource(R.plurals.season_from_neighbours, summary.neighbourCount, summary.neighbourCount)
+
+                    else -> pluralStringResource(R.plurals.season_from_descents, summary.descentCount, summary.descentCount)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textMuted,
             )
+        }
+    }
+}
 
-            // The chart of the Débits tab needs as many reports.
-            if (onOpenMonthlyFlows != null && seasonality.reportCount >= MIN_REPORTS_FOR_SEASONALITY) {
-                OutlinedButton(onClick = onOpenMonthlyFlows, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(text = stringResource(R.string.season_monthly_flows), modifier = Modifier.padding(start = 8.dp))
-                }
-            }
+/** The months as descents (the season) or as the flows reported, switched in place. */
+@Composable
+private fun SeasonChartToggle(flowsShown: Boolean, onFlowsShown: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().testTag(TestTags.DETAIL_SEASON_CHART)) {
+        listOf(false, true).forEachIndexed { index, flows ->
+            SegmentedButton(
+                selected = flowsShown == flows,
+                onClick = { onFlowsShown(flows) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                modifier = Modifier.weight(1f).testTag(if (flows) TestTags.DETAIL_SEASON_FLOWS else TestTags.DETAIL_SEASON_DESCENTS),
+                icon = {},
+                label = {
+                    Text(
+                        text = stringResource(if (flows) R.string.season_chart_flows else R.string.season_chart_descents),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            )
         }
     }
 }

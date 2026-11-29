@@ -5,6 +5,7 @@ import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
+import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.DailyWeather
@@ -27,8 +28,10 @@ import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
+import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
+import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.domain.usecase.GetPersonalPaceUseCase
@@ -350,6 +353,35 @@ class OutingScreensTest {
         )
     }
 
+    @Test
+    fun `with nothing planned, the favourites open to canyoning are offered, else the canyons looked at last`() = runTest {
+        fun canyon(id: Int, name: String, forbidden: Boolean = false) =
+            CanyonSummary(id = id, nom = name, pays = "France", cotation = "v3a2II", url = "", isForbidden = forbidden)
+        val recents = listOf(canyon(60, "Vu"), canyon(61, "Interdit", forbidden = true), canyon(62, "Vu aussi"))
+        val withFavorites = outingsViewModel(
+            FakeOutingRepository(),
+            FakeStayRepository(),
+            FakePlaceRepository(),
+            favorites = listOf(
+                canyon(50, "Riolan"),
+                canyon(51, "Fermé", forbidden = true),
+                canyon(52, "Aiglun"),
+                canyon(53, "Maglia"),
+                canyon(54, "Bendola"),
+            ),
+            recents = recents,
+        )
+        val withoutFavorites = outingsViewModel(FakeOutingRepository(), FakeStayRepository(), FakePlaceRepository(), recents = recents)
+        backgroundScope.launch { withFavorites.suggestions.collect {} }
+        backgroundScope.launch { withoutFavorites.suggestions.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(listOf("Riolan", "Aiglun", "Maglia"), withFavorites.suggestions.value.canyons.map { it.nom })
+        assertTrue(withFavorites.suggestions.value.fromFavorites)
+        assertEquals(listOf("Vu", "Vu aussi"), withoutFavorites.suggestions.value.canyons.map { it.nom })
+        assertEquals(false, withoutFavorites.suggestions.value.fromFavorites)
+    }
+
     private fun stayEditViewModel(
         handle: SavedStateHandle,
         stays: FakeStayRepository,
@@ -370,7 +402,17 @@ class OutingScreensTest {
         stays: FakeStayRepository,
         places: FakePlaceRepository,
         logbook: List<LogbookEntry> = emptyList(),
-    ) = OutingsViewModel(outings, stays, places, mockk<LogbookRepository> { every { observeAll() } returns flowOf(logbook) }, clock)
+        favorites: List<CanyonSummary> = emptyList(),
+        recents: List<CanyonSummary> = emptyList(),
+    ) = OutingsViewModel(
+        outings,
+        stays,
+        places,
+        mockk<LogbookRepository> { every { observeAll() } returns flowOf(logbook) },
+        mockk<FavoritesRepository> { every { getFavorites() } returns flowOf(favorites) },
+        mockk<RecentCanyonsRepository> { every { observeRecentCanyons(any()) } returns flowOf(recents) },
+        clock,
+    )
 
     /** The server's short links, recording what is shared. */
     private val stayShares = object : ShareRepository {

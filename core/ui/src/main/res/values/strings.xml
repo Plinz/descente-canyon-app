@@ -360,13 +360,9 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_confidence_low">Confiance faible</string>
     <string name="prediction_info_title">Comprendre l\'estimation</string>
     <string name="prediction_info_error">Impossible de charger les informations sur l\'estimation.</string>
-    <string name="prediction_info_intro_title">Ce que montre cette estimation</string>
-    <string name="prediction_info_intro_body">Cette estimation donne une indication statistique du débit probable du canyon pour aujourd\'hui, demain et après-demain. Elle est calculée directement dans l\'application à partir d\'un modèle embarqué, mais elle ne remplace pas une observation récente sur le terrain.</string>
-    <string name="prediction_info_reading_title">Comment la lire</string>
+    <string name="prediction_info_reading_title">Lire la jauge</string>
     <string name="prediction_info_reading_p1">Chaque ligne correspond à un jour : aujourd\'hui, demain et après-demain. La jauge indique le débit probable entre Sec et Crue.</string>
     <string name="prediction_info_reading_p2">Plus le curseur se rapproche de Gros, Très gros ou Crue, plus le modèle estime que le débit peut devenir chargé.</string>
-    <string name="prediction_info_reading_p3">Quand le modèle hésite entre deux niveaux voisins, l\'estimation affiche une fourchette (par exemple « filet à correct »), plus fiable qu\'un niveau unique. La confiance dit à quel point ce qui est affiché est sûr : sur les saisons passées, l\'estimation s\'est révélée juste environ 9 fois sur 10 en confiance élevée, 3 fois sur 4 en confiance moyenne et 2 fois sur 3 en confiance faible.</string>
-    <string name="prediction_info_reading_p4">Cette estimation doit être lue comme une aide à la préparation, pas comme une garantie de sécurité ni comme une mesure instantanée du débit réel.</string>
     <string name="prediction_info_data_title">Quelles données sont utilisées</string>
     <string name="prediction_info_data_p1">Le modèle simule l\'état hydrologique du bassin versant sur les 400 derniers jours à partir de la météo (réanalyse ERA5 puis prévisions ECMWF) : stock de neige par tranche d\'altitude, fonte, humidité du sol et réservoirs rapides à lents (orages, nappes, karst).</string>
     <string name="prediction_info_data_p2">Il combine cet état avec les caractéristiques physiques du bassin, les débits signalés ces derniers jours sur le canyon et sur les canyons voisins (moins de 30 km), et la pluie mesurée par les pluviomètres Météo-France et MeteoSwiss proches. Les prévisions de demain et après-demain utilisent un second modèle, entraîné avec l\'information disponible la veille.</string>
@@ -381,10 +377,6 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_info_limits_title">Limites importantes</string>
     <string name="prediction_info_limits_p1">Le modèle ne voit pas tout : il n\'observe pas directement l\'état réel du canyon, les prises d\'eau, les lâchers, les orages très locaux ou des changements terrain récents.</string>
     <string name="prediction_info_limits_p2">L\'estimation peut être moins pertinente si la météo est incomplète, si le bassin versant est inconnu, ou si le canyon dispose de peu d\'observations passées et repose sur un contexte plus général.</string>
-    <string name="prediction_info_limits_p3">Une observation récente sur place, un retour de pratiquants ou une lecture terrain restent plus fiables que l\'estimation seule.</string>
-    <string name="prediction_info_good_use_title">Bon usage</string>
-    <string name="prediction_info_good_use_p1">Utilisez cette fonctionnalité pour préparer une sortie, comparer plusieurs jours ou comprendre si un canyon semble plutôt calme, moyen ou chargé.</string>
-    <string name="prediction_info_good_use_p2">Avant une descente, croisez toujours cette estimation avec la météo, les derniers débits observés, l\'expérience du groupe et les conditions réelles sur place.</string>
     <string name="geology">Géologie</string>
     <string name="history">Historique</string>
     <string name="notes">Remarques</string>
@@ -709,7 +701,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="season_now_off">%1$s : hors saison (%2$d %% des descentes)</string>
     <string name="season_month_flow">Débit signalé en %1$s : surtout %2$s (%3$d %% de %4$d signalements)</string>
     <string name="season_topo_period">Topo : %1$s</string>
-    <string name="season_monthly_flows">Débits signalés par mois</string>
+    <string name="season_chart_descents">Descentes</string>
+    <string name="season_chart_flows">Débits</string>
     <string name="season_month_description">%1$s : %2$d %% des descentes</string>
     <plurals name="season_from_descents">
         <item quantity="one">D\'après %1$,d descente signalée sur le site, toutes années confondues</item>
@@ -1237,8 +1230,6 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="outings_title">Sorties prévues</string>
     <string name="outings_underway">En cours</string>
     <string name="outings_upcoming">Prévues</string>
-    <string name="outings_empty_title">Aucune sortie prévue</string>
-    <string name="outings_empty_body">Une sortie : un canyon, un jour, ses horaires et l\'heure d\'alerte pour un proche. Un séjour : un lieu et des dates, un canyon par jour.</string>
     <string name="outings_row_times">Départ %1$s · retour estimé %2$s</string>
     <string name="outings_row_alert">Alerte %1$s</string>
     <string name="places_title">Mes lieux</string>
@@ -1731,13 +1722,11 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="many">%1$d traces</item>
         <item quantity="other">%1$d traces</item>
     </plurals>
-    <string name="prediction_info_live_title">Vérification en direct</string>
-    <string name="prediction_info_live_intro">Chaque jour, la première estimation de chaque canyon est comparée aux débits signalés ensuite (%1$d derniers jours, depuis le %2$s).</string>
+    <string name="prediction_info_live_title">Comparée chaque jour aux débits signalés</string>
+    <string name="prediction_info_live_intro">Chaque jour, la première estimation de chaque canyon est gardée, puis comparée aux débits signalés ensuite pour ce jour-là. Sur les %1$d derniers jours, depuis le %2$s :</string>
     <string name="prediction_info_live_same_day">Le jour même</string>
     <string name="prediction_info_live_day_before">La veille</string>
     <string name="prediction_info_live_two_days_before">Deux jours avant</string>
-    <string name="prediction_info_live_row">%1$s : %2$d débits signalés, niveau exact %3$d %%, à un niveau près %4$d %%.</string>
-    <string name="prediction_info_live_high">Gros débits annoncés : %1$d sur %2$d.</string>
     <string name="prediction_info_live_empty">Pas encore de débit signalé depuis la mise en service.</string>
 
     <!-- Canyons proposed in the app -->
@@ -1967,4 +1956,35 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_links_open">Ouvrir les liens dans l\'application</string>
     <string name="settings_links_all_here">Les pages canyon de descente-canyon.com et les liens partagés depuis l\'application s\'ouvrent ici.</string>
     <string name="settings_links_in_browser">Les liens de %1$s s\'ouvrent dans le navigateur : touchez pour les ouvrir ici.</string>
+    <string name="outings_propose_outing_title">Une journée au canyon ?</string>
+    <string name="outings_propose_outing_body">Choisissez un canyon, l\'appli prépare la journée : horaires, matériel, et un proche prévenu.</string>
+    <string name="outings_propose_favorites">Parmi vos favoris</string>
+    <string name="outings_propose_recent">Vus récemment</string>
+    <string name="outings_propose_search">Chercher un canyon</string>
+    <string name="outings_propose_stay_title">Quelques jours sur place ?</string>
+    <string name="outings_propose_stay_body">Indiquez votre camping ou votre gîte et vos dates : un canyon par jour, avec la route et la météo du coin.</string>
+    <string name="prediction_info_brief_title">En bref</string>
+    <string name="prediction_info_brief_what">Le débit probable du canyon aujourd\'hui, demain et après-demain, d\'après la météo et les débits signalés par les pratiquants.</string>
+    <string name="prediction_info_brief_range">Une fourchette, comme « filet à correct », veut dire que l\'estimation hésite entre ces deux niveaux.</string>
+    <string name="prediction_info_brief_aid">C\'est une aide pour préparer, pas une garantie : croisez-la avec la météo, les derniers débits signalés, l\'expérience du groupe et ce que vous voyez sur place.</string>
+    <string name="prediction_info_trust_title">Peut-on s\'y fier ?</string>
+    <string name="prediction_info_trust_intro">Chaque jour affiche une confiance. Sur les saisons passées, ce qui était affiché s\'est révélé juste :</string>
+    <string name="prediction_info_trust_high">Confiance élevée : environ 9 fois sur 10</string>
+    <string name="prediction_info_trust_medium">Confiance moyenne : environ 3 fois sur 4</string>
+    <string name="prediction_info_trust_low">Confiance faible : environ 2 fois sur 3</string>
+    <string name="prediction_info_more_title">Pour aller plus loin</string>
+    <string name="prediction_info_live_made">Estimation faite</string>
+    <string name="prediction_info_live_exact">Bon niveau</string>
+    <string name="prediction_info_live_within_one">À un niveau près</string>
+    <string name="prediction_info_live_legend">Bon niveau : le niveau le plus probable de l\'estimation est celui qui a été signalé. À un niveau près : c\'est lui ou le niveau d\'à côté, « correct » pour « filet » par exemple.</string>
+    <plurals name="prediction_info_live_reports">
+        <item quantity="one">%1$,d débit signalé</item>
+        <item quantity="many">%1$,d débits signalés</item>
+        <item quantity="other">%1$,d débits signalés</item>
+    </plurals>
+    <plurals name="prediction_info_live_high">
+        <item quantity="one">Sur %1$,d gros débit ou plus signalé, l\'estimation du jour même en avait annoncé %2$d.</item>
+        <item quantity="many">Sur les %1$,d gros débits ou plus signalés, l\'estimation du jour même en avait annoncé %2$d.</item>
+        <item quantity="other">Sur les %1$,d gros débits ou plus signalés, l\'estimation du jour même en avait annoncé %2$d.</item>
+    </plurals>
 </resources>

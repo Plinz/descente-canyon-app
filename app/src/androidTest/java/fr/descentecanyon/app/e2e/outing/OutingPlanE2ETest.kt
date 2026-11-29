@@ -346,5 +346,7 @@ class OutingPlanE2ETest : BaseE2eTest() {
         composeRule.onNodeWithTag(TestTags.bottomNavItem(BottomNavItem.OUTINGS.name), useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.OnClick)
         waitForTag(TestTags.OUTINGS_LIST)
+        // Its buttons come once the outings are read: the proposals when there is none.
+        waitForTag(TestTags.OUTINGS_NEW_OUTING)
     }
 }

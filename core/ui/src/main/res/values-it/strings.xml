@@ -359,13 +359,9 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_confidence_low">Fiducia bassa</string>
     <string name="prediction_info_title">Capire la stima</string>
     <string name="prediction_info_error">Impossibile caricare le informazioni sulla stima.</string>
-    <string name="prediction_info_intro_title">Che cosa mostra questa stima</string>
-    <string name="prediction_info_intro_body">Questa stima fornisce un\'indicazione statistica della portata probabile del canyon per oggi, domani e dopodomani. È calcolata direttamente nell\'applicazione a partire da un modello integrato, ma non sostituisce un\'osservazione recente sul terreno.</string>
-    <string name="prediction_info_reading_title">Come leggerla</string>
+    <string name="prediction_info_reading_title">Leggere l\'indicatore</string>
     <string name="prediction_info_reading_p1">Ogni riga corrisponde a un giorno: oggi, domani e dopodomani. L\'indicatore mostra la portata probabile tra Asciutto e Piena.</string>
     <string name="prediction_info_reading_p2">Più il cursore si avvicina ad Alta, Molto alta o Piena, più il modello stima che la portata possa diventare carica.</string>
-    <string name="prediction_info_reading_p3">Quando il modello esita tra due livelli vicini, la stima mostra un intervallo (per esempio «da filo d\'acqua a normale»), più affidabile di un livello unico. La fiducia indica quanto è sicuro ciò che viene mostrato: nelle stagioni passate, la stima è risultata giusta circa 9 volte su 10 con fiducia alta, 3 su 4 con fiducia media e 2 su 3 con fiducia bassa.</string>
-    <string name="prediction_info_reading_p4">Questa stima va letta come un aiuto alla preparazione, non come una garanzia di sicurezza né come una misura istantanea della portata reale.</string>
     <string name="prediction_info_data_title">Quali dati vengono utilizzati</string>
     <string name="prediction_info_data_p1">Il modello simula lo stato idrologico del bacino negli ultimi 400 giorni a partire dai dati meteo (rianalisi ERA5, poi previsioni ECMWF): manto nevoso per fascia di quota, fusione, umidità del suolo e serbatoi da rapidi a lenti (temporali, falde, carsismo).</string>
     <string name="prediction_info_data_p2">Combina questo stato con le caratteristiche fisiche del bacino, le portate segnalate negli ultimi giorni sul torrente e sui torrenti vicini (entro 30 km) e la pioggia misurata dai pluviometri vicini di Météo-France e MeteoSwiss. Domani e dopodomani usano un secondo modello, addestrato con le informazioni disponibili il giorno prima.</string>
@@ -380,10 +376,6 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_info_limits_title">Limiti importanti</string>
     <string name="prediction_info_limits_p1">Il modello non vede tutto: non osserva direttamente lo stato reale del canyon, le prese d\'acqua, i rilasci, i temporali molto locali o cambiamenti recenti del terreno.</string>
     <string name="prediction_info_limits_p2">La stima può essere meno pertinente se la meteo è incompleta, se il bacino idrografico è sconosciuto o se il canyon dispone di poche osservazioni passate e si basa su un contesto più generale.</string>
-    <string name="prediction_info_limits_p3">Un\'osservazione recente sul posto, un riscontro di praticanti o una lettura del terreno restano più affidabili della sola stima.</string>
-    <string name="prediction_info_good_use_title">Uso corretto</string>
-    <string name="prediction_info_good_use_p1">Usa questa funzionalità per preparare un\'uscita, confrontare più giorni o capire se un canyon sembra piuttosto calmo, medio o carico.</string>
-    <string name="prediction_info_good_use_p2">Prima di una discesa, incrocia sempre questa stima con la meteo, le ultime portate osservate, l\'esperienza del gruppo e le condizioni reali sul posto.</string>
     <string name="geology">Geologia</string>
     <string name="history">Storia</string>
     <string name="notes">Note</string>
@@ -709,7 +701,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="season_now_off">%1$s: fuori stagione (%2$d %% delle discese)</string>
     <string name="season_month_flow">Portata segnalata a %1$s: soprattutto %2$s (%3$d %% di %4$d segnalazioni)</string>
     <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_monthly_flows">Portate segnalate per mese</string>
+    <string name="season_chart_descents">Discese</string>
+    <string name="season_chart_flows">Portate</string>
     <string name="season_month_description">%1$s: %2$d %% delle discese</string>
     <plurals name="season_from_descents">
         <item quantity="one">Secondo %1$,d discesa segnalata sul sito, tutti gli anni insieme</item>
@@ -1237,8 +1230,6 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="outings_title">Uscite previste</string>
     <string name="outings_underway">In corso</string>
     <string name="outings_upcoming">Previste</string>
-    <string name="outings_empty_title">Nessuna uscita prevista</string>
-    <string name="outings_empty_body">Un\'uscita: un canyon, un giorno, i suoi orari e l\'ora di allerta per una persona cara. Un soggiorno: un luogo e delle date, un canyon al giorno.</string>
     <string name="outings_row_times">Partenza %1$s · rientro stimato %2$s</string>
     <string name="outings_row_alert">Allerta %1$s</string>
     <string name="places_title">I miei luoghi</string>
@@ -1731,13 +1722,11 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="many">%1$d tracce</item>
         <item quantity="other">%1$d tracce</item>
     </plurals>
-    <string name="prediction_info_live_title">Verifica in diretta</string>
-    <string name="prediction_info_live_intro">Ogni giorno, la prima stima di ogni forra viene confrontata con le portate segnalate dopo (ultimi %1$d giorni, dal %2$s).</string>
+    <string name="prediction_info_live_title">Confrontata ogni giorno con le portate segnalate</string>
+    <string name="prediction_info_live_intro">Ogni giorno la prima stima di ogni canyon viene conservata, poi confrontata con le portate segnalate in seguito per quel giorno. Negli ultimi %1$d giorni, dal %2$s:</string>
     <string name="prediction_info_live_same_day">Lo stesso giorno</string>
     <string name="prediction_info_live_day_before">Il giorno prima</string>
     <string name="prediction_info_live_two_days_before">Due giorni prima</string>
-    <string name="prediction_info_live_row">%1$s: %2$d portate segnalate, livello esatto %3$d %%, entro un livello %4$d %%.</string>
-    <string name="prediction_info_live_high">Portate alte annunciate: %1$d su %2$d.</string>
     <string name="prediction_info_live_empty">Ancora nessuna portata segnalata dall\'avvio del servizio.</string>
 
     <!-- Canyons proposed in the app -->
@@ -1967,4 +1956,35 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="settings_links_open">Apri i link nell\'app</string>
     <string name="settings_links_all_here">Le pagine dei torrenti di descente-canyon.com e i link condivisi dall\'app si aprono qui.</string>
     <string name="settings_links_in_browser">I link di %1$s si aprono nel browser: tocca per aprirli qui.</string>
+    <string name="outings_propose_outing_title">Una giornata in canyon?</string>
+    <string name="outings_propose_outing_body">Scegli un canyon e l\'app prepara la giornata: orari, materiale e una persona cara avvisata.</string>
+    <string name="outings_propose_favorites">Tra i tuoi preferiti</string>
+    <string name="outings_propose_recent">Visti di recente</string>
+    <string name="outings_propose_search">Cerca un canyon</string>
+    <string name="outings_propose_stay_title">Qualche giorno sul posto?</string>
+    <string name="outings_propose_stay_body">Indica il tuo campeggio o alloggio e le date: un canyon al giorno, con il tragitto e il meteo della zona.</string>
+    <string name="prediction_info_brief_title">In breve</string>
+    <string name="prediction_info_brief_what">La portata probabile del canyon oggi, domani e dopodomani, in base al meteo e alle portate segnalate dai torrentisti.</string>
+    <string name="prediction_info_brief_range">Un intervallo, come «da filo a normale», vuol dire che la stima esita tra questi due livelli.</string>
+    <string name="prediction_info_brief_aid">È un aiuto per prepararsi, non una garanzia: incrociala con il meteo, le ultime portate segnalate, l\'esperienza del gruppo e ciò che vedi sul posto.</string>
+    <string name="prediction_info_trust_title">Ci si può fidare?</string>
+    <string name="prediction_info_trust_intro">Ogni giorno mostra una fiducia. Nelle stagioni passate, ciò che era mostrato si è rivelato giusto:</string>
+    <string name="prediction_info_trust_high">Fiducia alta: circa 9 volte su 10</string>
+    <string name="prediction_info_trust_medium">Fiducia media: circa 3 volte su 4</string>
+    <string name="prediction_info_trust_low">Fiducia bassa: circa 2 volte su 3</string>
+    <string name="prediction_info_more_title">Per saperne di più</string>
+    <string name="prediction_info_live_made">Stima fatta</string>
+    <string name="prediction_info_live_exact">Livello giusto</string>
+    <string name="prediction_info_live_within_one">Entro un livello</string>
+    <string name="prediction_info_live_legend">Livello giusto: il livello più probabile della stima è quello segnalato. Entro un livello: è quello o quello accanto, «normale» per «filo», per esempio.</string>
+    <plurals name="prediction_info_live_reports">
+        <item quantity="one">%1$,d portata segnalata</item>
+        <item quantity="many">%1$,d portate segnalate</item>
+        <item quantity="other">%1$,d portate segnalate</item>
+    </plurals>
+    <plurals name="prediction_info_live_high">
+        <item quantity="one">Portate alte o più segnalate: %1$,d; annunciate dalla stima dello stesso giorno: %2$d.</item>
+        <item quantity="many">Portate alte o più segnalate: %1$,d; annunciate dalla stima dello stesso giorno: %2$d.</item>
+        <item quantity="other">Portate alte o più segnalate: %1$,d; annunciate dalla stima dello stesso giorno: %2$d.</item>
+    </plurals>
 </resources>
