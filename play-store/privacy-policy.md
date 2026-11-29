@@ -1,6 +1,6 @@
 ## Privacy Policy
 
-Effective date: 2026-11-28. This version replaces the one of 2026-11-26 (draft: shared links added, to publish with the version that makes them).
+Effective date: 2026-11-29. This version replaces the one of 2026-11-25.
 
 This policy applies to Descente Canyon App (the "Application"), a free and non-commercial Android application made by Antoine Duquennoy (the "developer"). The Application shows the canyons published on descente-canyon.com, works offline and helps prepare outings. It is an independent application: descente-canyon.com does not run it.
 
@@ -55,6 +55,7 @@ Android provides the position, on most phones through Google Play services, unde
 | EDF "Ma rivière et moi" (mariviereetmoi.edf.fr) | Water releases of the dams above some canyons | The identifier of the river section. |
 | Photon by komoot (photon.komoot.io) | Finding a starting place by its name | The text typed, the centre of the map shown and the language. |
 | OSRM routing on the FOSSGIS servers (routing.openstreetmap.de) | Drive time from a starting place to a canyon | The coordinates of the starting place and of the canyon's car park. |
+| Google Play (on the phone) | Opening, at the first start after an installation from a shared link, the canyon, outing, stay or list that was shared | The Application asks the Google Play app on the phone, once, for the link that led to the installation (the "install referrer"). The link stays on the phone; nothing is sent to the developer. |
 | OpenStreetMap (tile.openstreetmap.org), OpenTopoMap (tile.opentopomap.org) and MapLibre (demotiles.maplibre.org, map fonts) | Showing maps | The map tiles of the area shown. |
 
 Every request also carries your IP address and the identifier "DescenteCanyonApp/version (Android)". No advertising identifier or device identifier is sent. All connections use HTTPS. Each service handles these data under its own privacy policy.
