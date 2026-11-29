@@ -659,44 +659,25 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="nearby_no_recent_report">Keine aktuelle Meldung</string>
     <string name="nearby_forbidden">Verboten</string>
     <string name="nearby_canyon_description">%1$s, %2$s entfernt, %3$s</string>
-    <string name="seasonality_title">Gemeldete Abflüsse nach Monat</string>
-    <string name="seasonality_mostly">meist %1$s (%2$d %%)</string>
-    <string name="seasonality_few_reports">Blasse Monate: weniger als 5 Meldungen, mit Vorsicht lesen.</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d Canyon im Umkreis von %2$d km</item>
         <item quantity="other">%1$d Canyons im Umkreis von %2$d km</item>
     </plurals>
-    <plurals name="seasonality_subtitle">
-        <item quantity="one">%1$,d Meldung, alle Jahre zusammen</item>
-        <item quantity="other">%1$,d Meldungen, alle Jahre zusammen</item>
-    </plurals>
-    <plurals name="seasonality_month_reports">
-        <item quantity="one">%1$d Meldung</item>
-        <item quantity="other">%1$d Meldungen</item>
-    </plurals>
-    <string name="seasonality_month_description">%1$s: %2$s</string>
     <string name="season_title">Saison</string>
-    <string name="season_usual">Übliche Saison: %1$s – %2$s</string>
-    <string name="season_usual_one">Übliche Saison: %1$s</string>
-    <string name="season_all_year">Das ganze Jahr begangen</string>
-    <string name="season_no_usual">Keine ausgeprägte Saison</string>
-    <string name="season_peak">Am meisten begangen: %1$s</string>
-    <string name="season_now_peak">%1$s: Hauptsaison</string>
-    <string name="season_now_usual">%1$s: in der Saison</string>
-    <string name="season_now_rare">%1$s: selten begangen (%2$d %% der Begehungen)</string>
-    <string name="season_now_off">%1$s: außerhalb der Saison (%2$d %% der Begehungen)</string>
-    <string name="season_month_flow">Gemeldete Wassermenge im %1$s: meist %2$s (%3$d %% von %4$d Meldungen)</string>
-    <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_chart_descents">Begehungen</string>
-    <string name="season_chart_flows">Wasserstände</string>
-    <string name="season_month_description">%1$s: %2$d %% der Begehungen</string>
+    <string name="season_correct">Saison mit normalem Wasserstand: %1$s</string>
+    <string name="season_correct_all_year">Saison mit normalem Wasserstand: ganzjährig</string>
+    <string name="season_months">%1$s bis %2$s</string>
+    <string name="season_two_periods">%1$s, %2$s</string>
+    <string name="season_usual_flow">Üblicher Wasserstand: %1$s</string>
+    <string name="season_mostly">meist %1$s (%2$d %%)</string>
+    <string name="season_month_description">%1$s: %2$s</string>
+    <plurals name="season_month_descents">
+        <item quantity="one">%1$d Begehung</item>
+        <item quantity="other">%1$d Begehungen</item>
+    </plurals>
     <plurals name="season_from_descents">
         <item quantity="one">Nach %1$,d auf der Website gemeldeten Begehung, alle Jahre zusammen</item>
         <item quantity="other">Nach %1$,d auf der Website gemeldeten Begehungen, alle Jahre zusammen</item>
-    </plurals>
-    <plurals name="season_from_neighbours">
-        <item quantity="one">Geschätzt nach %1$d benachbarten Canyon auf ähnlicher Höhe: hier zu wenige Begehungen gemeldet</item>
-        <item quantity="other">Geschätzt nach %1$d benachbarten Canyons auf ähnlicher Höhe: hier zu wenige Begehungen gemeldet</item>
     </plurals>
     <string name="weather_storm_today_at">Gewitter gegen %1$s erwartet: eine Sturzflut kann auch ohne Regen vor Ort kommen.</string>
     <string name="prediction_offline_cached">Offline: Schätzung vom %1$s</string>

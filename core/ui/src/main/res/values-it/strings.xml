@@ -670,49 +670,28 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="nearby_no_recent_report">Nessuna segnalazione recente</string>
     <string name="nearby_forbidden">Vietato</string>
     <string name="nearby_canyon_description">%1$s, a %2$s, %3$s</string>
-    <string name="seasonality_title">Portate segnalate per mese</string>
-    <string name="seasonality_mostly">soprattutto %1$s (%2$d%%)</string>
-    <string name="seasonality_few_reports">Mesi sbiaditi: meno di 5 segnalazioni, da leggere con cautela.</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d forra entro %2$d km</item>
         <item quantity="many">%1$d forre entro %2$d km</item>
         <item quantity="other">%1$d forre entro %2$d km</item>
     </plurals>
-    <plurals name="seasonality_subtitle">
-        <item quantity="one">%1$,d segnalazione, tutti gli anni insieme</item>
-        <item quantity="many">%1$,d segnalazioni, tutti gli anni insieme</item>
-        <item quantity="other">%1$,d segnalazioni, tutti gli anni insieme</item>
-    </plurals>
-    <plurals name="seasonality_month_reports">
-        <item quantity="one">%1$d segnalazione</item>
-        <item quantity="many">%1$d segnalazioni</item>
-        <item quantity="other">%1$d segnalazioni</item>
-    </plurals>
-    <string name="seasonality_month_description">%1$s: %2$s</string>
     <string name="season_title">Stagione</string>
-    <string name="season_usual">Stagione abituale: %1$s – %2$s</string>
-    <string name="season_usual_one">Stagione abituale: %1$s</string>
-    <string name="season_all_year">Percorso tutto l\'anno</string>
-    <string name="season_no_usual">Nessuna stagione marcata</string>
-    <string name="season_peak">Più frequentato: %1$s</string>
-    <string name="season_now_peak">%1$s: alta stagione</string>
-    <string name="season_now_usual">%1$s: in stagione</string>
-    <string name="season_now_rare">%1$s: percorso di rado (%2$d %% delle discese)</string>
-    <string name="season_now_off">%1$s: fuori stagione (%2$d %% delle discese)</string>
-    <string name="season_month_flow">Portata segnalata a %1$s: soprattutto %2$s (%3$d %% di %4$d segnalazioni)</string>
-    <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_chart_descents">Discese</string>
-    <string name="season_chart_flows">Portate</string>
-    <string name="season_month_description">%1$s: %2$d %% delle discese</string>
+    <string name="season_correct">Stagione di portata corretta: %1$s</string>
+    <string name="season_correct_all_year">Stagione di portata corretta: tutto l\'anno</string>
+    <string name="season_months">da %1$s a %2$s</string>
+    <string name="season_two_periods">%1$s, %2$s</string>
+    <string name="season_usual_flow">Portata abituale: %1$s</string>
+    <string name="season_mostly">soprattutto %1$s (%2$d%%)</string>
+    <string name="season_month_description">%1$s: %2$s</string>
+    <plurals name="season_month_descents">
+        <item quantity="one">%1$d discesa</item>
+        <item quantity="many">%1$d discese</item>
+        <item quantity="other">%1$d discese</item>
+    </plurals>
     <plurals name="season_from_descents">
         <item quantity="one">Secondo %1$,d discesa segnalata sul sito, tutti gli anni insieme</item>
         <item quantity="many">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
         <item quantity="other">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
-    </plurals>
-    <plurals name="season_from_neighbours">
-        <item quantity="one">Stimata da %1$d forra vicina di altitudine simile: troppo poche discese segnalate qui</item>
-        <item quantity="many">Stimata da %1$d forre vicine di altitudine simile: troppo poche discese segnalate qui</item>
-        <item quantity="other">Stimata da %1$d forre vicine di altitudine simile: troppo poche discese segnalate qui</item>
     </plurals>
     <string name="weather_storm_today_at">Temporali previsti verso le %1$s: una piena improvvisa può arrivare anche senza pioggia sul posto.</string>
     <string name="prediction_offline_cached">Offline: stima calcolata il %1$s</string>

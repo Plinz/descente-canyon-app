@@ -670,49 +670,28 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="nearby_no_recent_report">Pas de débit récent</string>
     <string name="nearby_forbidden">Interdit</string>
     <string name="nearby_canyon_description">%1$s, à %2$s, %3$s</string>
-    <string name="seasonality_title">Débits signalés selon le mois</string>
-    <string name="seasonality_mostly">surtout %1$s (%2$d %%)</string>
-    <string name="seasonality_few_reports">Mois pâles : moins de 5 signalements, à lire avec prudence.</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d canyon à moins de %2$d km</item>
         <item quantity="many">%1$d canyons à moins de %2$d km</item>
         <item quantity="other">%1$d canyons à moins de %2$d km</item>
     </plurals>
-    <plurals name="seasonality_subtitle">
-        <item quantity="one">%1$,d signalement, toutes années confondues</item>
-        <item quantity="many">%1$,d signalements, toutes années confondues</item>
-        <item quantity="other">%1$,d signalements, toutes années confondues</item>
-    </plurals>
-    <plurals name="seasonality_month_reports">
-        <item quantity="one">%1$d signalement</item>
-        <item quantity="many">%1$d signalements</item>
-        <item quantity="other">%1$d signalements</item>
-    </plurals>
-    <string name="seasonality_month_description">%1$s : %2$s</string>
     <string name="season_title">Saison</string>
-    <string name="season_usual">Saison habituelle : %1$s – %2$s</string>
-    <string name="season_usual_one">Saison habituelle : %1$s</string>
-    <string name="season_all_year">Descendu toute l\'année</string>
-    <string name="season_no_usual">Pas de saison marquée</string>
-    <string name="season_peak">Le plus fréquenté : %1$s</string>
-    <string name="season_now_peak">%1$s : pleine saison</string>
-    <string name="season_now_usual">%1$s : en saison</string>
-    <string name="season_now_rare">%1$s : rarement descendu (%2$d %% des descentes)</string>
-    <string name="season_now_off">%1$s : hors saison (%2$d %% des descentes)</string>
-    <string name="season_month_flow">Débit signalé en %1$s : surtout %2$s (%3$d %% de %4$d signalements)</string>
-    <string name="season_topo_period">Topo : %1$s</string>
-    <string name="season_chart_descents">Descentes</string>
-    <string name="season_chart_flows">Débits</string>
-    <string name="season_month_description">%1$s : %2$d %% des descentes</string>
+    <string name="season_correct">Saison débit correct : %1$s</string>
+    <string name="season_correct_all_year">Saison débit correct : toute l\'année</string>
+    <string name="season_months">%1$s à %2$s</string>
+    <string name="season_two_periods">%1$s, %2$s</string>
+    <string name="season_usual_flow">Débit habituel : %1$s</string>
+    <string name="season_mostly">surtout %1$s (%2$d %%)</string>
+    <string name="season_month_description">%1$s : %2$s</string>
+    <plurals name="season_month_descents">
+        <item quantity="one">%1$d descente</item>
+        <item quantity="many">%1$d descentes</item>
+        <item quantity="other">%1$d descentes</item>
+    </plurals>
     <plurals name="season_from_descents">
         <item quantity="one">D\'après %1$,d descente signalée sur le site, toutes années confondues</item>
         <item quantity="many">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
         <item quantity="other">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
-    </plurals>
-    <plurals name="season_from_neighbours">
-        <item quantity="one">Estimée d\'après %1$d canyon voisin d\'altitude proche : trop peu de descentes signalées ici</item>
-        <item quantity="many">Estimée d\'après %1$d canyons voisins d\'altitude proche : trop peu de descentes signalées ici</item>
-        <item quantity="other">Estimée d\'après %1$d canyons voisins d\'altitude proche : trop peu de descentes signalées ici</item>
     </plurals>
     <string name="weather_storm_today_at">Orages prévus vers %1$s : une crue subite peut survenir même sans pluie sur place.</string>
     <string name="prediction_offline_cached">Hors connexion : estimation calculée le %1$s</string>

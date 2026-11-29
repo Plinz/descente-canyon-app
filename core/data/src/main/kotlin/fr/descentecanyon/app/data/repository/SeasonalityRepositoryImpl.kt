@@ -17,10 +17,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Reads `canyon_seasonality.json` (scripts/app/generate_canyon_seasonality.py) once, on the first
- * canyon page: about 400 KB of numbers for some 3,000 canyons.
+ * canyon page: about 330 KB of numbers for some 3,500 canyons.
  */
 @Singleton
 class SeasonalityRepositoryImpl @Inject constructor(
@@ -57,31 +61,20 @@ internal data class SeasonalityTable(
     val version: Int = 0,
     val until: String? = null,
     val levels: List<String> = emptyList(),
-    /** Canyon id -> 12 months, each [descents, then the reports at each of [levels]]. */
-    val own: Map<String, List<List<Int>>> = emptyMap(),
-    /** Canyon id -> the months of its neighbours. */
-    val near: Map<String, NeighbourSeason> = emptyMap(),
+    /** Canyon id -> 12 months, each the descents at each of [levels], or 0 for a month without any. */
+    val canyons: Map<String, List<JsonElement>> = emptyMap(),
 ) {
     fun seasonality(canyonId: Int): CanyonSeasonality? {
-        val key = canyonId.toString()
-        val months = own[key]?.takeIf { it.size == 12 }
-        val neighbours = near[key]?.takeIf { it.s.size == 12 && it.n > 0 }
-        if (months == null && neighbours == null) return null
+        val months = canyons[canyonId.toString()]?.takeIf { it.size == 12 } ?: return null
         val levelOf = levels.map { name -> NiveauDebit.entries.firstOrNull { it.name == name } }
         return CanyonSeasonality(
-            descentsByMonth = months?.map { it.firstOrNull() ?: 0 } ?: List(12) { 0 },
-            profiles = months?.mapIndexed { index, counts ->
-                val levelCounts = counts.drop(1).zip(levelOf)
+            profiles = months.mapIndexed { index, counts ->
+                val levelCounts = ((counts as? JsonArray)?.map { it.jsonPrimitive.int }.orEmpty()).zip(levelOf)
                     .mapNotNull { (count, level) -> level?.takeIf { count > 0 }?.let { it to count } }
                     .toMap()
                 MonthlyDebitProfile(month = Month.of(index + 1), reportCount = levelCounts.values.sum(), levelCounts = levelCounts)
-            }.orEmpty(),
-            neighbourShares = neighbours?.s?.map { it / 1000.0 },
-            neighbourCount = neighbours?.n ?: 0,
+            },
             until = until?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         )
     }
 }
-
-@Serializable
-internal data class NeighbourSeason(val n: Int = 0, val s: List<Int> = emptyList())

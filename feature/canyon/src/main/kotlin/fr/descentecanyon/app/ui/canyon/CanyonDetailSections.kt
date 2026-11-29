@@ -321,20 +321,8 @@ private fun LazyListScope.conditionsItems(
     } else {
         item(key = "unlocated") { UnlocatedConditionsCard() }
     }
-    if (seasonality?.summary() != null) {
-        item(key = "season") {
-            CanyonSeasonCard(
-                seasonality = seasonality,
-                topoPeriod = detail.periode,
-                today = LocalDate.now(),
-                showFlows = !isAddedInApp,
-            )
-        }
-    } else if (!isAddedInApp) {
-        // No season to tell, but enough reports for the flows of each month (offline, those computed in advance).
-        seasonality?.profiles?.takeIf { profiles -> profiles.sumOf { it.reportCount } >= MIN_REPORTS_FOR_SEASONALITY }?.let { profiles ->
-            item(key = "season_flows") { DebitSeasonalityCard(profiles = profiles) }
-        }
+    seasonality?.takeIf { it.hasDescents }?.let { months ->
+        item(key = "season") { CanyonSeasonCard(seasonality = months, today = LocalDate.now()) }
     }
     if (edfStatusSourceUrl != null) {
         item(key = "edf") {

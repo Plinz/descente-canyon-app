@@ -670,49 +670,28 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="nearby_no_recent_report">Sin aviso reciente</string>
     <string name="nearby_forbidden">Prohibido</string>
     <string name="nearby_canyon_description">%1$s, a %2$s, %3$s</string>
-    <string name="seasonality_title">Caudales señalados por mes</string>
-    <string name="seasonality_mostly">sobre todo %1$s (%2$d %%)</string>
-    <string name="seasonality_few_reports">Meses pálidos: menos de 5 avisos, léase con cautela.</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d barranco a menos de %2$d km</item>
         <item quantity="many">%1$d barrancos a menos de %2$d km</item>
         <item quantity="other">%1$d barrancos a menos de %2$d km</item>
     </plurals>
-    <plurals name="seasonality_subtitle">
-        <item quantity="one">%1$,d aviso, todos los años juntos</item>
-        <item quantity="many">%1$,d avisos, todos los años juntos</item>
-        <item quantity="other">%1$,d avisos, todos los años juntos</item>
-    </plurals>
-    <plurals name="seasonality_month_reports">
-        <item quantity="one">%1$d aviso</item>
-        <item quantity="many">%1$d avisos</item>
-        <item quantity="other">%1$d avisos</item>
-    </plurals>
-    <string name="seasonality_month_description">%1$s: %2$s</string>
     <string name="season_title">Temporada</string>
-    <string name="season_usual">Temporada habitual: %1$s – %2$s</string>
-    <string name="season_usual_one">Temporada habitual: %1$s</string>
-    <string name="season_all_year">Se desciende todo el año</string>
-    <string name="season_no_usual">Sin temporada marcada</string>
-    <string name="season_peak">Más frecuentado: %1$s</string>
-    <string name="season_now_peak">%1$s: plena temporada</string>
-    <string name="season_now_usual">%1$s: en temporada</string>
-    <string name="season_now_rare">%1$s: se desciende poco (%2$d %% de los descensos)</string>
-    <string name="season_now_off">%1$s: fuera de temporada (%2$d %% de los descensos)</string>
-    <string name="season_month_flow">Caudal de los avisos de %1$s: sobre todo %2$s (%3$d %% de %4$d avisos)</string>
-    <string name="season_topo_period">Topo: %1$s</string>
-    <string name="season_chart_descents">Descensos</string>
-    <string name="season_chart_flows">Caudales</string>
-    <string name="season_month_description">%1$s: %2$d %% de los descensos</string>
+    <string name="season_correct">Temporada de caudal correcto: %1$s</string>
+    <string name="season_correct_all_year">Temporada de caudal correcto: todo el año</string>
+    <string name="season_months">de %1$s a %2$s</string>
+    <string name="season_two_periods">%1$s, %2$s</string>
+    <string name="season_usual_flow">Caudal habitual: %1$s</string>
+    <string name="season_mostly">sobre todo %1$s (%2$d %%)</string>
+    <string name="season_month_description">%1$s: %2$s</string>
+    <plurals name="season_month_descents">
+        <item quantity="one">%1$d descenso</item>
+        <item quantity="many">%1$d descensos</item>
+        <item quantity="other">%1$d descensos</item>
+    </plurals>
     <plurals name="season_from_descents">
         <item quantity="one">Según %1$,d descenso avisado en el sitio, todos los años juntos</item>
         <item quantity="many">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
         <item quantity="other">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
-    </plurals>
-    <plurals name="season_from_neighbours">
-        <item quantity="one">Estimada según %1$d barranco cercano de altitud parecida: muy pocos descensos avisados aquí</item>
-        <item quantity="many">Estimada según %1$d barrancos cercanos de altitud parecida: muy pocos descensos avisados aquí</item>
-        <item quantity="other">Estimada según %1$d barrancos cercanos de altitud parecida: muy pocos descensos avisados aquí</item>
     </plurals>
     <string name="weather_storm_today_at">Tormentas previstas hacia las %1$s: puede llegar una crecida súbita aunque no llueva donde estás.</string>
     <string name="prediction_offline_cached">Sin conexión: estimación calculada el %1$s</string>

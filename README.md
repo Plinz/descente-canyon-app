@@ -151,7 +151,7 @@ git config core.hooksPath .githooks
 | `scripts/debit_model/` | Pipeline d'entraînement du modèle de débit ([README](scripts/debit_model/README.md)) |
 | `scripts/watersheds/`, `watershed-results/` | Calcul des bassins versants ([README](scripts/watersheds/README.md)) |
 | `scripts/app/` | Générateurs du catalogue embarqué et des index du modèle, appelés par le build |
-| `app/src/main/assets/canyon_seasonality.json` | Saison de chaque canyon (descentes et débits par mois, ou mois des canyons voisins d'altitude proche quand il en a trop peu), précalculée par `scripts/app/generate_canyon_seasonality.py` à partir des débits de `scripts/debits/build_observation_dataset.py` ; à relancer après un nouveau scrap des débits |
+| `app/src/main/assets/canyon_seasonality.json` | Saison de chaque canyon (ses descentes « Parcouru » par mois et par débit, dès la première ; jamais celles des canyons voisins), précalculée par `scripts/app/generate_canyon_seasonality.py` à partir des débits de `scripts/debits/build_observation_dataset.py` ; à relancer après un nouveau scrap des débits |
 
 Le schéma du catalogue est exporté par Room dans `core/data/schemas/` ; le générateur
 `scripts/app/generate_prepackaged_room_db.py` s'en sert, et le test `CatalogAssetTest` vérifie que Room accepte la
