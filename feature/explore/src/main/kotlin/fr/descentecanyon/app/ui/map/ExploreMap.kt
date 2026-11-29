@@ -59,7 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,6 +86,7 @@ import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import fr.descentecanyon.app.ui.location.hasLocationPermission
 import fr.descentecanyon.app.ui.location.loadCurrentDeviceLocation
 import fr.descentecanyon.app.ui.location.requestLocationSettings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.maplibre.android.geometry.LatLngBounds
@@ -97,6 +97,9 @@ private val MAP_BOTTOM_NAVIGATION_CONTENT_HEIGHT = 80.dp
 
 /** Height of the controls over the map: the list/map switch, then the filters and the position. */
 private val MAP_CONTROLS_HEIGHT = 128.dp
+
+/** How long the map waits for the system insets when the window has no status bar. */
+private const val MAP_INSETS_WAIT_MS = 300L
 
 /**
  * The map of Explorer: the canyons of the search [criteria] (shared with the list), the canyons
@@ -141,7 +144,6 @@ fun ExploreMap(
     val contentWidth = rememberDcContentWidth()
     val screenHorizontalPadding = rememberDcScreenHorizontalPadding()
     val layoutDirection = LocalLayoutDirection.current
-    val configuration = LocalConfiguration.current
     val initialFocusLocationRequestId = remember { uiState.focusLocationRequestId }
     val bottomSheetState = rememberStandardBottomSheetState()
     val bottomSheetScaffoldState = rememberBottomSheetScaffoldState(
@@ -159,9 +161,16 @@ fun ExploreMap(
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues()
     val navigationBarEndPadding = navigationBarPadding.calculateRightPadding(layoutDirection)
     val mapControlsEndPadding = screenHorizontalPadding + navigationBarEndPadding
-    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-    // MapLibre must receive system insets before its native compass is created.
-    val areMapInsetsReady = statusBarPadding > 0.dp && (!isLandscape || navigationBarEndPadding > 0.dp)
+    // MapLibre must receive system insets before its native compass is created. They all arrive in one pass, so the
+    // status bar says they are there. Never wait for a navigation bar on the side: a tablet, or a phone using
+    // gestures, keeps it at the bottom in landscape, and the map would never show. A window without a status bar
+    // (split screen, desktop window) waits a moment instead.
+    var mapInsetsWaitOver by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(MAP_INSETS_WAIT_MS)
+        mapInsetsWaitOver = true
+    }
+    val areMapInsetsReady = statusBarPadding > 0.dp || mapInsetsWaitOver
     var visibleBounds by remember { mutableStateOf<LatLngBounds?>(null) }
     // A name or a filter whose canyons are all out of sight: the map moves to show them (once per search).
     val density = LocalDensity.current
