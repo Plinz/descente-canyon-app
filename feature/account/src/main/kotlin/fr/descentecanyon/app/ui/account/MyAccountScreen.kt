@@ -88,6 +88,7 @@ import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.rememberLogbookDateFormatter
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcSectionHeader
+import fr.descentecanyon.app.ui.design.DcTabHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
@@ -211,7 +212,7 @@ fun MyAccountScreen(
                 contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item(key = "header") { DcSectionHeader(title = stringResource(R.string.account_title)) }
+                item(key = "header") { DcTabHeader(title = stringResource(R.string.account_title)) }
                 val isConnected = state.authState is AuthState.Connected
                 item(key = "account") {
                     AccountCard(

@@ -28,11 +28,11 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -64,7 +64,7 @@ import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.common.startActivitySafely
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
 import fr.descentecanyon.app.ui.design.DcEmptyState
-import fr.descentecanyon.app.ui.design.DcSectionHeader
+import fr.descentecanyon.app.ui.design.DcTabHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
@@ -121,27 +121,36 @@ fun FavoritesScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            DcSectionHeader(
+            DcTabHeader(
                 title = stringResource(R.string.tab_favorites),
                 subtitle = stringResource(R.string.favorites_screen_subtitle),
                 modifier = Modifier.padding(bottom = 12.dp),
+                action = if (uiState.canShareList && uiState.favorites.isNotEmpty()) {
+                    {
+                        // A well-known icon: no label, the name is read out by TalkBack.
+                        IconButton(
+                            onClick = viewModel::shareList,
+                            enabled = !uiState.isSharingList,
+                            modifier = Modifier.testTag(TestTags.FAVORITES_SHARE),
+                        ) {
+                            if (uiState.isSharingList) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.favorites_share))
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
             )
 
-            if (uiState.totalCount > 1 || (uiState.canShareList && uiState.favorites.isNotEmpty())) {
+            if (uiState.totalCount > 1) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(bottom = 8.dp).horizontalScroll(rememberScrollState()),
                 ) {
-                    if (uiState.canShareList && uiState.favorites.isNotEmpty()) {
-                        AssistChip(
-                            onClick = viewModel::shareList,
-                            enabled = !uiState.isSharingList,
-                            label = { Text(stringResource(R.string.favorites_share)) },
-                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.testTag(TestTags.FAVORITES_SHARE),
-                        )
-                    }
-                    if (uiState.totalCount > 1) FavoritesFilters(uiState, viewModel)
+                    FavoritesFilters(uiState, viewModel)
                 }
             }
 

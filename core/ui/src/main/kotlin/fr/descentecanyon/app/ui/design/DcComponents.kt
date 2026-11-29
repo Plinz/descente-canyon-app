@@ -275,11 +275,32 @@ fun DcSectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
+) = DcHeaderRow(title, subtitle, action, Alignment.CenterVertically, modifier)
+
+/**
+ * The header at the top of a bottom-bar tab. The title stays at the top whether or not there is an
+ * action or a subtitle (or a subtitle on two lines), so it does not move when switching tabs.
+ */
+@Composable
+fun DcTabHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    action: (@Composable RowScope.() -> Unit)? = null,
+) = DcHeaderRow(title, subtitle, action, Alignment.Top, modifier)
+
+@Composable
+private fun DcHeaderRow(
+    title: String,
+    subtitle: String?,
+    action: (@Composable RowScope.() -> Unit)?,
+    verticalAlignment: Alignment.Vertical,
+    modifier: Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = verticalAlignment,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = LocalDcColors.current.textPrimary)

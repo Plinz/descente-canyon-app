@@ -87,6 +87,7 @@ import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.DcOutdoorActionCard
 import fr.descentecanyon.app.ui.design.DcSectionHeader
+import fr.descentecanyon.app.ui.design.DcTabHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
@@ -241,7 +242,7 @@ fun OutingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header") {
-                DcSectionHeader(
+                DcTabHeader(
                     title = stringResource(R.string.tab_outings),
                     subtitle = stringResource(R.string.outings_tab_subtitle),
                     action = { OutingsMenu(onManagePlaces = onManagePlaces, onOpenOutingSettings = onOpenOutingSettings) },
