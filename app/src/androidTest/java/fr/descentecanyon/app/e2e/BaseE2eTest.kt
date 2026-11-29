@@ -71,7 +71,7 @@ abstract class BaseE2eTest {
             preferencesRepository.setLatestReportsZone(null)
             preferencesRepository.setExploreMapMode(false)
             preferencesRepository.setSelectedHomeFeed(HomeFeedType.DEBITS)
-            // No welcome, first steps, news nor hint over the screens the tests drive.
+            // No welcome, news nor hint over the screens the tests drive.
             onboardingRepository.skipAll()
             outingRepository.clear()
             placeRepository.observeAll().first().forEach { placeRepository.delete(it.id) }

@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.LogbookEntry
+import fr.descentecanyon.app.domain.model.Tour
 import fr.descentecanyon.app.ui.account.FeedbackScreen
 import fr.descentecanyon.app.ui.account.LogbookScreen
 import fr.descentecanyon.app.ui.account.LogbookTab
@@ -58,6 +59,7 @@ import fr.descentecanyon.app.ui.search.SearchScreen
 import fr.descentecanyon.app.ui.settings.SettingsScreen
 import fr.descentecanyon.app.ui.users.UserProfileScreen
 import fr.descentecanyon.app.ui.users.UserSearchScreen
+import fr.descentecanyon.app.ui.welcome.OnboardingTourScreen
 import java.time.LocalDate
 
 /**
@@ -114,11 +116,6 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
                     if (!AppCanyons.isAppCanyon(canyonId)) navController.navigateSingleTop(Screen.DebitForm(canyonId))
                 },
                 onEmergencyClick = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.Emergency(canyonId)) },
-                onPrepareOuting = dropUnlessResumed { navController.navigateSingleTop(Screen.OutingCanyonPicker()) },
-                // Another tab: navigated to like from the bottom bar, so "back" returns home.
-                onOpenMe = dropUnlessResumed {
-                    navController.navigate(Screen.MyAccount) { applyAppRootNavigation(navController.graph.findStartDestination().id) }
-                },
                 contentPadding = topLevelContentPadding,
             )
         }
@@ -301,7 +298,18 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
             SettingsScreen(
                 onBackClick = dropUnlessResumed { navController.popBackStack() },
                 onOpenFeedback = dropUnlessResumed { navController.navigateSingleTop(Screen.Feedback) },
+                onOpenTour = dropUnlessResumed { navController.navigateSingleTop(Screen.OnboardingTour(Tour.WELCOME.name)) },
+                onOpenWhatsNew = dropUnlessResumed { navController.navigateSingleTop(Screen.OnboardingTour(Tour.WHATS_NEW.name)) },
                 contentPadding = topLevelContentPadding,
+            )
+        }
+
+        composable<Screen.OnboardingTour> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.OnboardingTour>()
+            OnboardingTourScreen(
+                tour = Tour.entries.firstOrNull { it.name == route.tour } ?: Tour.WELCOME,
+                replay = true,
+                onDone = { navController.popBackStack() },
             )
         }
 

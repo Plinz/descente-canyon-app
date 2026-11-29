@@ -81,6 +81,10 @@ sealed interface Screen {
     @Serializable
     data object Settings : Screen
 
+    /** A presentation seen again from the settings: [tour] is a [fr.descentecanyon.app.domain.model.Tour] name. */
+    @Serializable
+    data class OnboardingTour(val tour: String) : Screen
+
     /**
      * The plan of an outing: planned ([outingId], given the canyon [canyonId] instead when it differs),
      * else new, on [date] (ISO) from the place [placeId] when given; for a day of the stay [stayId] it

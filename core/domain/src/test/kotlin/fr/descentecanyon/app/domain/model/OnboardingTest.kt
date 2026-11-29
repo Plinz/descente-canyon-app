@@ -10,7 +10,8 @@ class OnboardingTest {
 
     @Test
     fun `one hint at a time, each once, none closed in the same visit, none when disabled`() {
-        val onScreen = listOf(Hint.CANYON_PLAN, Hint.CANYON_REPORT)
+        // Composed in any order: the plan comes first anyway.
+        val onScreen = listOf(Hint.CANYON_REPORT, Hint.CANYON_PLAN)
 
         assertEquals(Hint.CANYON_PLAN, currentHint(onScreen, seen = emptySet(), blocked = emptySet(), enabled = true))
         // The first one closed: the second waits for another visit of the page.
@@ -21,21 +22,32 @@ class OnboardingTest {
     }
 
     @Test
-    fun `a new install is welcomed then guided, an update told the news, nothing before it is decided`() {
-        assertFalse(OnboardingState().showWelcome)
-        assertFalse(OnboardingState().showWhatsNew)
+    fun `a new install gets the welcome, an update the news, nothing before it is decided`() {
+        assertNull(OnboardingState().pendingTour)
+        assertNull(OnboardingState(welcomeDone = false, whatsNewSeen = 0).pendingTour)
 
-        val fresh = OnboardingState(isSetUp = true, welcomeDone = false, firstStepsDismissed = false)
-        assertTrue(fresh.showWelcome)
-        // The first steps come once the welcome is over, until all are done.
-        assertFalse(fresh.showFirstSteps)
-        assertTrue(fresh.copy(welcomeDone = true).showFirstSteps)
-        assertFalse(fresh.copy(welcomeDone = true, stepsDone = FirstStep.entries.toSet()).showFirstSteps)
-        assertFalse(fresh.showWhatsNew)
+        assertEquals(Tour.WELCOME, OnboardingState(isSetUp = true, welcomeDone = false).pendingTour)
+        assertEquals(Tour.WHATS_NEW, OnboardingState(isSetUp = true, whatsNewSeen = 0).pendingTour)
+        // The news card of 3.2 seen: the new app is told all the same.
+        assertEquals(Tour.WHATS_NEW, OnboardingState(isSetUp = true, whatsNewSeen = 1).pendingTour)
+        assertNull(OnboardingState(isSetUp = true).pendingTour)
+    }
 
-        val update = OnboardingState(isSetUp = true, whatsNewSeen = 0)
-        assertTrue(update.showWhatsNew)
-        assertFalse(update.showWelcome)
-        assertFalse(update.showFirstSteps)
+    @Test
+    fun `the welcome tells the whole app, the news what changed, the account page only without an account`() {
+        val welcome = tourPages(Tour.WELCOME, whatsNewSeen = OnboardingState.WHATS_NEW_VERSION, connected = false)
+        assertEquals(TourPage.WELCOME, welcome.first())
+        assertEquals(TourPage.ACCOUNT, welcome.last())
+        assertTrue(TourPage.CANYON_MAP in welcome && TourPage.HOME_FEED in welcome && TourPage.ZONE in welcome)
+        assertFalse(welcome.any { it.name.startsWith("NEW_") })
+        assertFalse(TourPage.ACCOUNT in tourPages(Tour.WELCOME, whatsNewSeen = 2, connected = true))
+
+        val news = tourPages(Tour.WHATS_NEW, whatsNewSeen = 0, connected = false)
+        assertEquals(TourPage.NEW_NAVIGATION, news.first())
+        assertTrue(TourPage.CANYON_MAP in news && TourPage.HOME_FEED in news)
+        assertFalse(TourPage.ZONE in news)
+        assertEquals(news, tourPages(Tour.WHATS_NEW, whatsNewSeen = 1, connected = false))
+        assertEquals(news - TourPage.ACCOUNT, tourPages(Tour.WHATS_NEW, whatsNewSeen = 1, connected = true))
+        assertEquals(emptyList<TourPage>(), tourPages(Tour.WHATS_NEW, whatsNewSeen = OnboardingState.WHATS_NEW_VERSION, connected = false))
     }
 }

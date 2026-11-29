@@ -90,7 +90,6 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.AppLinks
 import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonSection
-import fr.descentecanyon.app.domain.model.FirstStep
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.PlannedOuting
@@ -109,7 +108,6 @@ import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.onboarding.DcHint
-import fr.descentecanyon.app.ui.onboarding.LocalOnboarding
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
 import java.time.ZoneId
@@ -176,10 +174,8 @@ fun CanyonDetailScreen(
         )
     }
 
-    val onboarding = LocalOnboarding.current
     LaunchedEffect(canyonId) {
         PerformanceTrace.logEvent("canyon_detail_screen_visible", "canyonId" to canyonId)
-        onboarding.markStepDone(FirstStep.OPEN_CANYON)
     }
 
     LaunchedEffect(refreshDebitsAfterSubmission) {

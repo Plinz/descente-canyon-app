@@ -173,12 +173,11 @@ object TestTags {
 
     fun hint(name: String): String = "hint_$name"
 
-    fun firstStep(name: String): String = "first_step_$name"
-
-    const val HOME_FIRST_STEPS = "home_first_steps"
-    const val HOME_WHATS_NEW = "home_whats_new"
-    const val WELCOME_START = "welcome_start"
-    const val WELCOME_SKIP = "welcome_skip"
+    const val TOUR_PAGER = "tour_pager"
+    const val TOUR_NEXT = "tour_next"
+    const val TOUR_SKIP = "tour_skip"
+    const val SETTINGS_TOUR = "settings_tour"
+    const val SETTINGS_WHATS_NEW = "settings_whats_new"
     const val SETTINGS_REPLAY_HINTS = "settings_replay_hints"
     const val SETTINGS_FEEDBACK = "settings_feedback"
     const val OUTING_PERMISSIONS_CONTINUE = "outing_permissions_continue"

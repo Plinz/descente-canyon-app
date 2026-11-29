@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Feedback
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
@@ -97,6 +99,8 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenFeedback: () -> Unit = {},
+    onOpenTour: () -> Unit = {},
+    onOpenWhatsNew: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(),
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -217,6 +221,22 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        Box(modifier = Modifier.testTag(TestTags.SETTINGS_TOUR)) {
+                            SettingsLinkRow(
+                                icon = Icons.Default.AutoStories,
+                                title = stringResource(R.string.settings_tour),
+                                subtitle = stringResource(R.string.settings_tour_hint),
+                                onClick = onOpenTour,
+                            )
+                        }
+                        Box(modifier = Modifier.testTag(TestTags.SETTINGS_WHATS_NEW)) {
+                            SettingsLinkRow(
+                                icon = Icons.Default.NewReleases,
+                                title = stringResource(R.string.settings_whats_new),
+                                subtitle = stringResource(R.string.settings_whats_new_hint),
+                                onClick = onOpenWhatsNew,
+                            )
+                        }
                         val onboarding = LocalOnboarding.current
                         val replayed = stringResource(R.string.settings_replay_hints_done)
                         Box(modifier = Modifier.testTag(TestTags.SETTINGS_REPLAY_HINTS)) {
@@ -225,7 +245,7 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_replay_hints),
                                 subtitle = stringResource(R.string.settings_replay_hints_hint),
                                 onClick = {
-                                    onboarding.replay()
+                                    onboarding.replayHints()
                                     Toast.makeText(context, replayed, Toast.LENGTH_SHORT).show()
                                 },
                             )

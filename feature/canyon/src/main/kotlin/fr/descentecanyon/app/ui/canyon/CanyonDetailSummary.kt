@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonPhoto
+import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.Regulation
 import fr.descentecanyon.app.ui.components.CotationBadge
 import fr.descentecanyon.app.ui.components.CotationGuideDialog
@@ -62,6 +63,7 @@ import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
 import fr.descentecanyon.app.ui.design.LocalDcTypography
+import fr.descentecanyon.app.ui.onboarding.DcHint
 import fr.descentecanyon.app.ui.test.TestTags
 import java.util.Locale
 import kotlin.math.ceil
@@ -174,23 +176,27 @@ internal fun SummaryCard(
                 }
                 onShowMap?.let { onClick ->
                     // Where the floating map button would cover the first cards at the top of the page.
-                    Surface(
-                        onClick = onClick,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(spacing.md)
-                            .testTag(TestTags.DETAIL_HERO_MAP),
-                        shape = shapes.pill,
-                        color = colors.surfacePhotoScrim.copy(alpha = 0.72f),
-                        contentColor = colors.snow,
+                    DcHint(
+                        hint = Hint.CANYON_MAP,
+                        title = stringResource(R.string.show_map_points),
+                        text = stringResource(R.string.hint_canyon_map_body),
+                        modifier = Modifier.align(Alignment.TopStart).padding(spacing.md),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Surface(
+                            onClick = onClick,
+                            modifier = Modifier.testTag(TestTags.DETAIL_HERO_MAP),
+                            shape = shapes.pill,
+                            color = colors.surfacePhotoScrim.copy(alpha = 0.72f),
+                            contentColor = colors.snow,
                         ) {
-                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.show_map_points), style = MaterialTheme.typography.labelLarge)
+                            Row(
+                                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.show_map_points), style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                 }

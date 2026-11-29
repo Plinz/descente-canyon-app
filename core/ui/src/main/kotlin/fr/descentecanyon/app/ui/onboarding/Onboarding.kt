@@ -11,13 +11,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import fr.descentecanyon.app.domain.model.FirstStep
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.OnboardingState
 
 /**
- * What the screens ask of the onboarding (the activity holds it): the state to show the first steps
- * and the news, the hint to show now, and the steps done.
+ * What the screens ask of the onboarding (the activity holds it): the hint to show now, and the
+ * presentations to see again from the settings.
  */
 interface OnboardingHost {
     /** Read in composition: the screens follow it. */
@@ -35,14 +34,8 @@ interface OnboardingHost {
     /** Closed by the user: never again. */
     fun dismissHint(hint: Hint)
 
-    fun markStepDone(step: FirstStep)
-
-    fun dismissFirstSteps()
-
-    fun dismissWhatsNew()
-
     /** "Revoir les astuces". */
-    fun replay()
+    fun replayHints()
 }
 
 /** No onboarding (previews, a screen used alone): nothing is shown. */
@@ -56,13 +49,7 @@ object NoOnboarding : OnboardingHost {
 
     override fun dismissHint(hint: Hint) = Unit
 
-    override fun markStepDone(step: FirstStep) = Unit
-
-    override fun dismissFirstSteps() = Unit
-
-    override fun dismissWhatsNew() = Unit
-
-    override fun replay() = Unit
+    override fun replayHints() = Unit
 }
 
 val LocalOnboarding = staticCompositionLocalOf<OnboardingHost> { NoOnboarding }

@@ -11,12 +11,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import fr.descentecanyon.app.domain.model.FirstStep
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.OnboardingState
+import fr.descentecanyon.app.domain.model.Tour
 import fr.descentecanyon.app.domain.model.agenda
 import fr.descentecanyon.app.domain.model.currentHint
-import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.OnboardingRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.ui.onboarding.OnboardingHost
@@ -26,14 +25,13 @@ import kotlinx.coroutines.launch
 
 /**
  * The onboarding of the app, held by the activity and given to the screens as [OnboardingHost]: a new
- * install is welcomed, its first steps check themselves as they are done (a favorite, an outing are
- * read from their data), and the hints come one at a time, none while an outing is under way.
+ * install sees the welcome, an update the news, each in one go before the app; then the hints come
+ * one at a time, screen by screen, none while an outing is under way.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     @param:ApplicationContext context: Context,
     private val repository: OnboardingRepository,
-    favoritesRepository: FavoritesRepository,
     outingRepository: OutingRepository,
     clock: Clock,
 ) : ViewModel(),
@@ -53,26 +51,21 @@ class OnboardingViewModel @Inject constructor(
             requested = requested,
             seen = state.seenHints,
             blocked = blocked.toSet(),
-            enabled = state.isSetUp && !state.showWelcome && !outingUnderway,
+            enabled = state.isSetUp && state.pendingTour == null && !outingUnderway,
         )
 
     init {
-        // Decided before the first screen is drawn: the welcome, not the home screen, for a new install.
+        // Decided before the first screen is drawn: the welcome or the news, not the home screen.
         repository.setUp(freshInstall = context.isFreshInstall())
         state = repository.state.value
         viewModelScope.launch { repository.state.collect { state = it } }
         viewModelScope.launch {
-            favoritesRepository.getFavorites().collect { favorites -> if (favorites.isNotEmpty()) markStepDone(FirstStep.ADD_FAVORITE) }
-        }
-        viewModelScope.launch {
-            outingRepository.observeAll().agenda(clock).collect { agenda ->
-                outingUnderway = agenda.underway != null
-                if (agenda.underway != null || agenda.upcoming.isNotEmpty()) markStepDone(FirstStep.PLAN_OUTING)
-            }
+            outingRepository.observeAll().agenda(clock).collect { agenda -> outingUnderway = agenda.underway != null }
         }
     }
 
-    fun completeWelcome() = repository.completeWelcome()
+    /** [tour] seen or skipped: the app; the hints of its pages seen ([coveredHints]) will not repeat them. */
+    fun completeTour(tour: Tour, coveredHints: Set<Hint>) = repository.completeTour(tour, coveredHints)
 
     override fun requestHint(hint: Hint) {
         if (hint !in requested) requested += hint
@@ -89,15 +82,9 @@ class OnboardingViewModel @Inject constructor(
         blocked += requested
     }
 
-    override fun markStepDone(step: FirstStep) = repository.markStepDone(step)
-
-    override fun dismissFirstSteps() = repository.dismissFirstSteps()
-
-    override fun dismissWhatsNew() = repository.dismissWhatsNew()
-
-    override fun replay() {
+    override fun replayHints() {
         blocked.clear()
-        repository.replay()
+        repository.replayHints()
     }
 }
 

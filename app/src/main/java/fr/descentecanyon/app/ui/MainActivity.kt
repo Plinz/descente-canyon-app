@@ -88,7 +88,7 @@ import fr.descentecanyon.app.ui.onboarding.LocalHintOverlay
 import fr.descentecanyon.app.ui.onboarding.LocalOnboarding
 import fr.descentecanyon.app.ui.test.TestTags
 import fr.descentecanyon.app.ui.theme.DescenteCanyonTheme
-import fr.descentecanyon.app.ui.welcome.WelcomeScreen
+import fr.descentecanyon.app.ui.welcome.OnboardingTourScreen
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -313,11 +313,12 @@ private fun MainScreen(
         PerformanceTrace.logEvent("main_screen_visible")
     }
     val onboarding: OnboardingViewModel = hiltViewModel()
-    // A new install is welcomed first; opened from a link or a notification it goes there, and the
-    // welcome waits for the next opening.
-    val welcomeDeferred = rememberSaveable { initialLaunchTarget != AppLaunchTarget.None }
-    if (onboarding.state.showWelcome && !welcomeDeferred) {
-        WelcomeScreen(onDone = onboarding::completeWelcome)
+    // A new install is welcomed first, an update told the news, in one go; opened from a link or a
+    // notification it goes there, and the presentation waits for the next opening.
+    val tourDeferred = rememberSaveable { initialLaunchTarget != AppLaunchTarget.None }
+    val pendingTour = onboarding.state.pendingTour
+    if (pendingTour != null && !tourDeferred) {
+        OnboardingTourScreen(tour = pendingTour, onDone = { covered -> onboarding.completeTour(pendingTour, covered) })
         return
     }
     val navController = rememberNavController()

@@ -10,6 +10,7 @@ import fr.descentecanyon.app.domain.model.ZoneCountry
 import fr.descentecanyon.app.domain.model.buildZoneTree
 import fr.descentecanyon.app.domain.model.subdivisionsFor
 import fr.descentecanyon.app.domain.repository.CanyonRepository
+import fr.descentecanyon.app.domain.repository.OnboardingRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class WelcomeUiState(
+data class OnboardingTourUiState(
     /** The countries of the catalog, each with its subdivisions. */
     val zones: List<ZoneCountry> = emptyList(),
     val selectedCountry: String? = null,
@@ -27,40 +28,40 @@ data class WelcomeUiState(
 )
 
 /**
- * The area chosen at the first opening: the latest reports of the home screen are filtered on it and
- * the map opens over its canyons. No area chosen leaves both as they are (everywhere).
+ * The settings asked by the welcome: the user's area, kept as soon as it is chosen (a skipped
+ * welcome keeps it too). The latest reports of the home screen are filtered on it and the map opens
+ * over its canyons; no area leaves both everywhere.
  */
 @HiltViewModel
-class WelcomeViewModel @Inject constructor(
+class OnboardingTourViewModel @Inject constructor(
     private val canyonRepository: CanyonRepository,
     private val preferencesRepository: PreferencesRepository,
+    onboardingRepository: OnboardingRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(WelcomeUiState())
-    val uiState: StateFlow<WelcomeUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(OnboardingTourUiState())
+    val uiState: StateFlow<OnboardingTourUiState> = _uiState.asStateFlow()
+
+    /** The news seen when the tour opened: its pages are those newer (the tour, once over, raises it). */
+    val whatsNewSeen: Int = onboardingRepository.state.value.whatsNewSeen
+
     private var catalog: List<CanyonSearchItem> = emptyList()
 
     init {
         viewModelScope.launch {
+            val zone = preferencesRepository.getLatestReportsZone()
+            _uiState.update { it.copy(selectedCountry = zone?.country, selectedSubdivision = zone?.department) }
             catalog = canyonRepository.observeSearchCatalog().first()
             _uiState.update { it.copy(zones = buildZoneTree(catalog)) }
         }
     }
 
     fun selectZone(country: String?, subdivision: String?) {
-        _uiState.update { it.copy(selectedCountry = country, selectedSubdivision = subdivision?.takeIf { country != null }) }
-    }
-
-    /** Keeps the area, then [onDone]. */
-    fun finish(onDone: () -> Unit) {
-        val state = _uiState.value
-        val country = state.selectedCountry
+        val department = subdivision?.takeIf { country != null }
+        _uiState.update { it.copy(selectedCountry = country, selectedSubdivision = department) }
         viewModelScope.launch {
-            if (country != null) {
-                preferencesRepository.setLatestReportsZone(ReportZone(country = country, department = state.selectedSubdivision))
-                mapPositionOf(country, state.selectedSubdivision)?.let(preferencesRepository::setLastMapPosition)
-            }
-            onDone()
+            preferencesRepository.setLatestReportsZone(country?.let { ReportZone(country = it, department = department) })
+            country?.let { mapPositionOf(it, department) }?.let(preferencesRepository::setLastMapPosition)
         }
     }
 

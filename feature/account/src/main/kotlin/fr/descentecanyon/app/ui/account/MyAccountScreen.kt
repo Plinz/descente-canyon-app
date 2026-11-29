@@ -421,7 +421,13 @@ private fun AccountCard(
 
                 AuthState.Loading -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
 
-                else -> Button(onClick = onLogin) { Text(stringResource(R.string.debit_login_prompt_button)) }
+                else -> DcHint(
+                    hint = Hint.ME_ACCOUNT,
+                    title = stringResource(R.string.tour_account_title),
+                    text = stringResource(R.string.hint_me_account_body),
+                ) {
+                    Button(onClick = onLogin) { Text(stringResource(R.string.debit_login_prompt_button)) }
+                }
             }
         }
         siteImport?.let { row ->
