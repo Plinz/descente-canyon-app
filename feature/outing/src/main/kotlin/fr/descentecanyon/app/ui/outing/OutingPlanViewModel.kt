@@ -666,7 +666,7 @@ class OutingPlanViewModel @Inject constructor(
         if (shared != null && existing != null && sharedDay != null && !alreadyMatches) {
             sources.update { it.copy(linkUpdate = LinkUpdate(shared, sharedCode, sharedVersion)) }
         }
-        sources.update { it.copy(saved = existing) }
+        sources.update { it.copy(saved = existing, savedResolved = true) }
         planned = existing != null
         val kept = existing?.let { it.choices ?: legacyChoices(it) }
         when {
@@ -708,6 +708,8 @@ class OutingPlanViewModel @Inject constructor(
         stays: List<Stay>,
         outings: List<PlannedOuting>,
     ) {
+        // Not on this phone yet: nothing saved to wait for.
+        sources.update { it.copy(savedResolved = true) }
         if (day != null) {
             val placeId = shared.place?.takeIf { shared.meetAtPlace }?.let { importPlace(it) }
             val link = sharedCode?.let { OutingLink(it, sharedVersion, isOwn = false) }
@@ -909,7 +911,7 @@ class OutingPlanViewModel @Inject constructor(
         val informedAlertAt = saved?.informedAlertAt
         return OutingPlanUiState(
             canyon = detail,
-            isLoading = sources.isLoading || choices == null,
+            isLoading = sources.isLoading || choices == null || !sources.savedResolved,
             choices = current,
             today = today,
             zone = zone,
@@ -1068,6 +1070,11 @@ class OutingPlanViewModel @Inject constructor(
         val outings: List<PlannedOuting> = emptyList(),
         /** The outing as this screen last kept it: the base of the next write, whatever the database read says. */
         val saved: PlannedOuting? = null,
+        /**
+         * [saved] read once at the opening. Until then the plan is loading: the choices and the sources are
+         * two flows, so the choices of a planned outing can arrive before it, and the plan would look new.
+         */
+        val savedResolved: Boolean = false,
         val underwayId: Long? = null,
         val memo: String? = null,
         val settings: OutingSettings = OutingSettings.DEFAULT,

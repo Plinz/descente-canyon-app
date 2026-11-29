@@ -201,8 +201,11 @@ fun OutingPlanScreen(
     var askExactAlarms by rememberSaveable { mutableStateOf(false) }
     var wasPlanned by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val isPlanned = state.savedOuting != null
-    LaunchedEffect(isPlanned, state.isLoading) {
-        if (state.isLoading) return@LaunchedEffect
+    // Both read here, not in the effect: the effect then sees two values of the same state, never "loaded"
+    // from a newer one with "not planned" from the one drawn. Opening a planned outing must not ask.
+    val planLoading = state.isLoading
+    LaunchedEffect(isPlanned, planLoading) {
+        if (planLoading) return@LaunchedEffect
         if (wasPlanned == false && isPlanned && context.needsExactAlarmPermission() && !exactAlarmsExplained) askExactAlarms = true
         wasPlanned = isPlanned
     }

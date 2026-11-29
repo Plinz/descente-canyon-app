@@ -419,7 +419,8 @@ internal fun UpcomingOutingsCard(
 ) {
     val locale = LocalLocale.current.platformLocale
     val zone = ZoneId.systemDefault()
-    val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
+    val dayFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
+    val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     DcCard(modifier = modifier.fillMaxWidth().testTag(TestTags.HOME_UPCOMING_OUTINGS)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -432,18 +433,23 @@ internal fun UpcomingOutingsCard(
                 )
             }
             outings.forEach { outing ->
+                // As in the Sorties tab: the time says what it is (leaving the place, or setting off on foot).
+                val leaving = (outing.departure ?: outing.start).atZone(zone)
+                val times = if (outing.departure != null) R.string.outings_row_times else R.string.outings_row_times_walk
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(outing) }.padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(outing.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(times, timeFormatter.format(leaving), timeFormatter.format(outing.expectedBack.atZone(zone))),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalDcColors.current.textSecondary,
+                        )
+                    }
                     Text(
-                        outing.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        formatter.format((outing.departure ?: outing.start).atZone(zone)),
+                        dayFormatter.format(leaving),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalDcColors.current.textSecondary,
                     )
