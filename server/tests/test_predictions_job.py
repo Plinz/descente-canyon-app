@@ -40,8 +40,9 @@ def elevation_of(latitude: float, longitude: float) -> float:
 class FakeOpenMeteo:
     """Open-Meteo answering a point with its cell's values, the temperature brought to the point."""
 
-    def __init__(self) -> None:
+    def __init__(self, now: float = NOW) -> None:
         self.calls: list[tuple[str, dict]] = []
+        self.now = now
 
     def __call__(self, url: str, params: dict) -> dict:
         self.calls.append((url, params))
@@ -51,7 +52,7 @@ class FakeOpenMeteo:
         if "start_date" in params:
             first, last = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
         else:
-            today = datetime.fromtimestamp(NOW, timezone.utc).date()
+            today = datetime.fromtimestamp(self.now, timezone.utc).date()
             first = today - timedelta(days=params.get("past_days", 0))
             last = today + timedelta(days=params["forecast_days"] - 1)
         days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
@@ -186,6 +187,63 @@ def test_the_usable_canyons_are_published_before_the_new_cells_are_filled(job_se
     published = json.loads(gzip.decompress((job_settings.v1_dir / entry["path"]).read_bytes()))
     # Dated by the estimate, not by the start of the run.
     assert published["computedAt"] == int(later)
+
+
+class OtherArchivePoint(FakeOpenMeteo):
+    """ERA5 answering another grid point than IFS for 2268 (a coast, steep relief), shifted by
+    [shift] quarter degrees north."""
+
+    def __init__(self, shift: int = 1, now: float = NOW) -> None:
+        super().__init__(now)
+        self.shift = shift
+
+    def __call__(self, url: str, params: dict) -> dict:
+        payload = super().__call__(url, params)
+        if url == W.ARCHIVE_URL and abs(params["latitude"] - CANYONS[2268][0]) < 1e-6:
+            payload["latitude"] += 0.25 * self.shift
+        return payload
+
+
+@pytest.mark.slow
+def test_an_archive_from_another_grid_point_than_the_forecast_is_kept(job_settings):
+    """Seen on 2026-11-30: 31 cells (147 canyons) never got their archive because ERA5 answered
+    another grid point than IFS for their representative canyon."""
+    report = J.run(job_settings, sources=sources(OtherArchivePoint(), []))
+    assert report["estimated"] == 3
+    assert report["weather"]["mismatches"] == []
+    store = W.WeatherStore(job_settings.data_dir / "predictions" / "weather.sqlite3")
+    cell = store.located(2268).cell
+    assert store.archive_cell(cell) == W.cell_key(cell_of(*CANYONS[2268][:2])[0] + 0.25, cell_of(*CANYONS[2268][:2])[1])
+    assert store.archive_cell(store.located(23222).cell) == store.located(23222).cell
+    store.close()
+
+    # Two days later the last days are read again from the same grid point.
+    later = NOW + 2 * 86400
+    report = J.run(job_settings, sources=sources(OtherArchivePoint(now=later), [], clock=lambda: later))
+    assert report["weather"]["archiveRefresh"] == 2 and report["weather"]["mismatches"] == []
+    assert report["weather"]["archiveFill"] == 0 and report["estimated"] == 3
+
+    # Another point again: the whole window is read again from it, in the same run.
+    latest = later + 2 * 86400
+    report = J.run(job_settings, sources=sources(OtherArchivePoint(shift=2, now=latest), [], clock=lambda: latest))
+    assert len(report["weather"]["mismatches"]) == 1
+    assert report["weather"]["archiveFill"] == 1 and report["estimated"] == 3
+    store = W.WeatherStore(job_settings.data_dir / "predictions" / "weather.sqlite3")
+    cell = store.located(2268).cell
+    assert store.archive_cell(cell) == W.cell_key(cell_of(*CANYONS[2268][:2])[0] + 0.5, cell_of(*CANYONS[2268][:2])[1])
+    store.close()
+
+
+def test_a_run_on_some_canyons_keeps_the_weather_of_the_others(job_settings):
+    tight = replace(job_settings, openmeteo_daily_calls=20.0)
+    J.run(tight, sources=sources(FakeOpenMeteo(), []))
+    J.run(tight, ids=[23222], sources=sources(FakeOpenMeteo(), [], clock=lambda: NOW + 600))
+    store = W.WeatherStore(job_settings.data_dir / "predictions" / "weather.sqlite3")
+    try:
+        assert store.located(2268) is not None and store.located(2268).cell is not None
+        assert len(store.cells()) == 2
+    finally:
+        store.close()
 
 
 def test_the_budget_stops_the_filling_and_keeps_the_reserve(job_settings):

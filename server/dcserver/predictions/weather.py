@@ -109,6 +109,9 @@ class WeatherStore:
             CREATE TABLE IF NOT EXISTS budget (day TEXT PRIMARY KEY, calls REAL NOT NULL);
             """
         )
+        # The ERA5 grid point the cell's archive comes from (null: the cell's own, as first stored).
+        if "archive_cell" not in {row[1] for row in self.connection.execute("PRAGMA table_info(cell)")}:
+            self.connection.execute("ALTER TABLE cell ADD COLUMN archive_cell TEXT")
 
     def close(self) -> None:
         self.connection.close()
@@ -212,10 +215,28 @@ class WeatherStore:
             (cell, epoch_day(date.fromisoformat(day)), source, p, None if t is None else t + shift)
             for day, p, t in zip(daily.get("time", []), daily.get("precipitation_sum", []), daily.get("temperature_2m_mean", []))
         ]
-        column = "forecast_at" if source == "F" else "archive_at"
         self.connection.execute("BEGIN")
         self.connection.executemany("INSERT OR REPLACE INTO cell_daily VALUES (?, ?, ?, ?, ?)", rows)
-        self.connection.execute(f"UPDATE cell SET {column} = ? WHERE cell = ?", (now, cell))
+        if source == "F":
+            self.connection.execute("UPDATE cell SET forecast_at = ? WHERE cell = ?", (now, cell))
+        else:
+            self.connection.execute(
+                "UPDATE cell SET archive_at = ?, archive_cell = ? WHERE cell = ?",
+                (now, cell_key(payload["latitude"], payload["longitude"]), cell),
+            )
+        self.connection.execute("COMMIT")
+
+    def archive_cell(self, cell: str) -> str:
+        """The ERA5 grid point of the cell's archive: the cell itself for the windows stored before
+        that point was kept (the archive then had to answer the forecast's cell)."""
+        row = self.connection.execute("SELECT archive_cell FROM cell WHERE cell = ?", (cell,)).fetchone()
+        return row[0] if row and row[0] else cell
+
+    def drop_archive(self, cell: str) -> None:
+        """Forgets the cell's archive: its whole window is read again."""
+        self.connection.execute("BEGIN")
+        self.connection.execute("DELETE FROM cell_daily WHERE cell = ? AND source = 'A'", (cell,))
+        self.connection.execute("UPDATE cell SET archive_at = NULL, archive_cell = NULL WHERE cell = ?", (cell,))
         self.connection.execute("COMMIT")
 
     def prune(self, today_utc: date) -> None:
@@ -299,12 +320,20 @@ class OpenMeteo:
         }
         return self._checked(point, self._call(FORECAST_URL, params, call_weight(FORECAST_PAST_DAYS + FORECAST_DAYS), reserve))
 
-    def archive(self, point: Located, start: date, end: date, reserve: float = 0.0) -> dict:
+    def archive(self, point: Located, start: date, end: date, reserve: float = 0.0, grid_point: str | None = None) -> dict:
+        """ERA5 at the cell's point. Near coasts and in steep relief ERA5 can answer another grid
+        point than IFS (each picks the land cell of the closest elevation in its own model): its
+        answer is kept, as for the training data and the app, which read ERA5 at the point too.
+        A [grid_point] is the one the stored window comes from: another answer is a mismatch."""
         params = {
             "latitude": point.latitude, "longitude": point.longitude, "start_date": start.isoformat(),
             "end_date": end.isoformat(), "daily": DAILY_VARIABLES, "models": ARCHIVE_MODEL, "timezone": "auto",
         }
-        return self._checked(point, self._call(ARCHIVE_URL, params, call_weight((end - start).days + 1), reserve))
+        payload = self._call(ARCHIVE_URL, params, call_weight((end - start).days + 1), reserve)
+        answered = cell_key(payload["latitude"], payload["longitude"])
+        if grid_point is not None and answered != grid_point:
+            raise CellMismatch(f"canyon {point.canyon_id}: archive {answered} instead of {grid_point}")
+        return payload
 
     @staticmethod
     def _checked(point: Located, payload: dict) -> dict:

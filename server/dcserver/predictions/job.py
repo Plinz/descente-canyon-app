@@ -212,6 +212,8 @@ class _Context:
     meteo: W.OpenMeteo
     reports: RP.ReportStore
     report: dict[str, Any] = field(default_factory=dict)
+    # Only some canyons of the catalog (--ids).
+    partial: bool = False
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -230,7 +232,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         store, sources.fetch_json, settings.openmeteo_daily_calls, settings.openmeteo_seconds_per_call,
         settings.openmeteo_api_key, clock=sources.clock, sleep=sources.sleep,
     )
-    context = _Context(settings, sources, runner, catalog, store, meteo, RP.ReportStore(settings.data_dir))
+    context = _Context(settings, sources, runner, catalog, store, meteo, RP.ReportStore(settings.data_dir), partial=ids is not None)
     live = LiveCheck(work_dir / "live-check.sqlite3")
     try:
         now = sources.clock()
@@ -362,8 +364,10 @@ class _WeatherUpdate:
             target = context.catalog[canyon_id].target
             if target is not None and store.set_target(canyon_id, target[0], target[1]):
                 self.to_locate.append(canyon_id)
-        store.forget_canyons({c for c in context.catalog if context.catalog[c].target is not None})
-        store.drop_unused_cells()
+        # A run on some canyons only (--ids) keeps the weather of the others.
+        if not context.partial:
+            store.forget_canyons({c for c in context.catalog if context.catalog[c].target is not None})
+            store.drop_unused_cells()
         max_age = context.settings.forecast_max_age_h * 3600
         self.complete = [cell for cell in _cells_in_order(store, self.order) if store.archive_complete(cell, self.today_utc)]
         # Forecasts of the cells already usable first: they keep every published estimate fresh.
@@ -376,10 +380,18 @@ class _WeatherUpdate:
         for cell in self.complete:
             span = store.archive_range(cell, self.today_utc, now)
             point = store.representative(cell)
-            if span and point and not self._attempt(
-                "archiveRefresh", lambda c=cell, p=point, s=span: self._save(c, "A", p, lambda: meteo.archive(p, *s))
-            ):
+            if span and point and not self._attempt("archiveRefresh", lambda c=cell, p=point, s=span: self._refresh_archive(c, p, s)):
                 return
+
+    def _refresh_archive(self, cell: str, point: W.Located, span: tuple[date, date]) -> None:
+        store = self.context.store
+        try:
+            self._save(cell, "A", point, lambda: self.context.meteo.archive(point, *span, grid_point=store.archive_cell(cell)))
+        except W.CellMismatch:
+            # Another grid point than the window's (a new representative canyon, a change at
+            # Open-Meteo): the next fill reads the whole window again from that point.
+            store.drop_archive(cell)
+            raise
 
     def fill(self) -> int:
         """Locates the new canyons and fills the cells not usable yet; returns how many became usable."""
@@ -394,7 +406,8 @@ class _WeatherUpdate:
             ):
                 break
         completed = 0
-        for cell in [c for c in _cells_in_order(store, self.order) if c not in self.complete]:
+        # Read again: an archive dropped by the refresh is filled in the same run.
+        for cell in [c for c in _cells_in_order(store, self.order) if not store.archive_complete(c, self.today_utc)]:
             point = store.representative(cell)
             if point is None:
                 continue
