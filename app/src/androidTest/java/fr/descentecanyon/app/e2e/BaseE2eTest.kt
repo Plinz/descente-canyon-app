@@ -12,6 +12,7 @@ import fr.descentecanyon.app.domain.model.GearListSettings
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.OutingSettings
 import fr.descentecanyon.app.domain.repository.AccidentReportRepository
+import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.OnboardingRepository
 import fr.descentecanyon.app.domain.repository.OutingPreferencesRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
@@ -58,6 +59,9 @@ abstract class BaseE2eTest {
     lateinit var accidentReportRepository: AccidentReportRepository
 
     @Inject
+    lateinit var logbookRepository: LogbookRepository
+
+    @Inject
     lateinit var onboardingRepository: OnboardingRepository
 
     private var scenario: ActivityScenario<MainActivity>? = null
@@ -79,6 +83,8 @@ abstract class BaseE2eTest {
             outingPreferencesRepository.setSettings(OutingSettings())
             outingPreferencesRepository.setGearList(GearListSettings())
             accidentReportRepository.clear()
+            // A descent left by a flow report would show "My canyon" above the canyon tabs, pushing them off a small screen.
+            logbookRepository.clear()
         }
         fakeConnectivityObserver.setOnline(true)
         launchMainActivity()
