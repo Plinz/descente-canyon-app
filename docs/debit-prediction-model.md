@@ -506,8 +506,20 @@ cumuls météo 14 à 365 jours. Le modèle exploite déjà l'information disponi
 * **Vigilance Météo-France** (orages, pluie-inondation, crues ; archive depuis le 28/11/2022) : les
   jours d'alerte, la fréquence observée des gros débits égale déjà la probabilité prédite (pluie
   jaune : 22,5 % observés pour 21,8 % prédits). Rien à gagner.
-* Non testables sans clé ou quota payant : humidité du sol et CAPE ERA5 (Open-Meteo gratuit trop
-  limité pour 3 330 points sur 20 ans), AROME 1,3 km historique. Les hauteurs de neige des postes
+* **Humidité du sol ERA5** (30/11/2026) : les quatre couches (0-7, 7-28, 28-100, 100-255 cm) des
+  629 mailles du modèle, 1986 → novembre 2026, lues dans les données ouvertes d'Open-Meteo sur AWS
+  (`s3://openmeteo`, sans quota d'API ; 85 jours absents de l'automne 2023 complétés par l'API, mêmes
+  valeurs). Par couche, la valeur et son écart à la normale 1991-2020 du mois, plus la variation sur
+  7 jours des deux couches du haut (10 variables), ajoutées à toutes les variables de production ;
+  banc de l'étude LSTM, 3 périodes, moyenne de 2 graines, bootstrap apparié par canyon. Avec les
+  valeurs de J − 6 (ERA5 arrive avec environ 5 jours de retard) : +0,00020 / +0,00006 / +0,00014 de
+  RPS (2023 / 2024 / 2025-2026) ; même celles du jour visé, inconnues le matin : +0,00037 / +0,00002 /
+  +0,00016. Rien à gagner : l'état du sol que le modèle calcule lui-même à partir de la pluie
+  (`hSoilFill` et les débits simulés) dit déjà ce qu'ERA5 en dit. Scripts :
+  `research/soil_moisture_fetch.py`, `research/soil_moisture_experiment.py`.
+* Non testés : CAPE (IFS 9 km depuis 2017, aussi dans les données ouvertes d'Open-Meteo sur AWS) et
+  AROME 1,3 km historique. La pluie réelle du jour à 1 km n'apportant presque rien (radar ci-dessus),
+  un indicateur qui la prévoit a peu de chances de faire mieux. Les hauteurs de neige des postes
   (Nivôse compris) avaient déjà été testées sans gain.
 
 ### LSTM pour l'état hydrologique (novembre 2026)
@@ -608,7 +620,8 @@ mesures indépendantes des seuils ; sur l'exactitude, il reste dans le bruit des
   vers 8 h en été), celui de la veille s'arrête à J-3 : l'app n'a alors aucun pluviomètre
   quotidien (le modèle a appris à se passer des postes automatiques, pas de ceux-là). Laissé tel
   quel (novembre 2026) : cela ne concerne que les estimations du petit matin.
-* Une clé API Open-Meteo payante permettrait de tester ECMWF IFS 9 km (historique depuis 2017,
-  identique en prévision), aujourd'hui hors des quotas gratuits.
+* ECMWF IFS 9 km (historique depuis 2017, identique en prévision) reste à tester : pas besoin de
+  clé payante, son historique est dans les données ouvertes d'Open-Meteo sur AWS (fichiers
+  `data/ecmwf_ifs/`, grille réduite O1280). Gain attendu faible pour la même raison que le CAPE.
 * Les lâchers de barrages et les prises d'eau ne sont pas modélisés.
 * Le label reste une appréciation humaine, relative au canyon et au groupe.
