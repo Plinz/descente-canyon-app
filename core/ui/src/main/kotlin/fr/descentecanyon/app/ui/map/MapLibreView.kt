@@ -469,22 +469,39 @@ private class MapRenderState(private val context: android.content.Context) {
 
         lastBoundsRequestId = request.id
         didFitCamera = true
+        val (top, bottom) = fitMargins(map.height.roundToInt(), request.paddingTop, request.paddingBottom)
+        val (left, right) = fitMargins(map.width.roundToInt(), request.paddingSides, request.paddingSides)
         // One canyon (or a few at the same place) is shown at a readable zoom, not at the deepest one.
-        val update = if (request.north - request.south < MIN_BOUNDS_SPAN_DEGREES && request.east - request.west < MIN_BOUNDS_SPAN_DEGREES) {
-            CameraUpdateFactory.newLatLngZoom(
-                LatLng((request.north + request.south) / 2, (request.east + request.west) / 2),
-                SINGLE_PLACE_ZOOM,
+        val isOnePlace = request.north - request.south < MIN_BOUNDS_SPAN_DEGREES && request.east - request.west < MIN_BOUNDS_SPAN_DEGREES
+        runCatching {
+            val zoom = if (isOnePlace) {
+                SINGLE_PLACE_ZOOM
+            } else {
+                map.getCameraForLatLngBounds(
+                    LatLngBounds.from(request.north, request.east, request.south, request.west),
+                    intArrayOf(left, top, right, bottom),
+                    0.0,
+                    0.0,
+                )?.zoom ?: return
+            }
+            // In the middle of the room between the controls, not of the screen, north up.
+            val density = context.resources.displayMetrics.density.toDouble()
+            val target = clearAreaCenter(
+                south = request.south,
+                west = request.west,
+                north = request.north,
+                east = request.east,
+                zoom = zoom,
+                topDp = top / density,
+                bottomDp = bottom / density,
+                leftDp = left / density,
+                rightDp = right / density,
             )
-        } else {
-            CameraUpdateFactory.newLatLngBounds(
-                LatLngBounds.from(request.north, request.east, request.south, request.west),
-                request.paddingSides,
-                request.paddingTop,
-                request.paddingSides,
-                request.paddingBottom,
+            val update = CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder().target(target).zoom(zoom).bearing(0.0).tilt(0.0).build(),
             )
-        }
-        runCatching { map.animateCamera(update, BOUNDS_ANIMATION_MS) }.onFailure { throwable ->
+            map.animateCamera(update, BOUNDS_ANIMATION_MS)
+        }.onFailure { throwable ->
             Log.e(TAG, "Unable to show the requested area", throwable)
         }
     }

@@ -50,6 +50,7 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -67,12 +71,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.SearchCriteria
+import fr.descentecanyon.app.domain.model.normalizeForSearch
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
@@ -86,6 +92,7 @@ import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import fr.descentecanyon.app.ui.location.hasLocationPermission
 import fr.descentecanyon.app.ui.location.loadCurrentDeviceLocation
 import fr.descentecanyon.app.ui.location.requestLocationSettings
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -97,6 +104,10 @@ private val MAP_BOTTOM_NAVIGATION_CONTENT_HEIGHT = 80.dp
 
 /** Height of the controls over the map: the list/map switch, then the filters and the position. */
 private val MAP_CONTROLS_HEIGHT = 128.dp
+
+/** Room kept around the canyons a search frames, from the controls above and below and from the sides. */
+private val MAP_FIT_MARGIN = 24.dp
+private val MAP_FIT_SIDE_MARGIN = 32.dp
 
 /** How long the map waits for the system insets when the window has no status bar. */
 private const val MAP_INSETS_WAIT_MS = 300L
@@ -172,28 +183,42 @@ fun ExploreMap(
     }
     val areMapInsetsReady = statusBarPadding > 0.dp || mapInsetsWaitOver
     var visibleBounds by remember { mutableStateOf<LatLngBounds?>(null) }
-    // A name or a filter whose canyons are all out of sight: the map moves to show them (once per search).
+    // The map's size, and where the controls over it end (the switch, the filters, the name searched), in pixels.
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    var controlsBottomPx by remember { mutableIntStateOf(0) }
+    // A new name searched: the map moves to show all its canyons. Filters changed, or the map opened
+    // again on the same name: it moves only when none of them is in sight. Clear of the controls both ways.
     val density = LocalDensity.current
     var boundsRequest by remember { mutableStateOf<MapBoundsRequest?>(null) }
-    val isNarrowed = criteria.query.isNotBlank() || criteria.activeFilterCount() > 0
-    LaunchedEffect(uiState.mapCanyons, isNarrowed) {
-        if (!isNarrowed || uiState.isLoading || uiState.mapCanyons.isEmpty()) return@LaunchedEffect
-        val bounds = snapshotFlow { visibleBounds }.filterNotNull().first()
-        if (uiState.mapCanyons.any { it.isWithin(bounds) }) return@LaunchedEffect
+    val isNarrowed = criteria.isNarrowed()
+    LaunchedEffect(uiState.mapCanyons, uiState.resultsCriteria) {
+        val results = uiState.resultsCriteria ?: return@LaunchedEffect
+        val name = results.searchName()
+        // No name any more: searching the same one later is a new search.
+        if (name == null) viewModel.onSearchFramed(null)
+        if (!results.isNarrowed()) return@LaunchedEffect
         val points = uiState.mapCanyons.mapNotNull { canyon -> canyon.latitude?.let { lat -> canyon.longitude?.let { lat to it } } }
         if (points.isEmpty()) return@LaunchedEffect
-        with(density) {
-            boundsRequest = MapBoundsRequest(
-                id = (boundsRequest?.id ?: 0) + 1,
-                south = points.minOf { it.first },
-                west = points.minOf { it.second },
-                north = points.maxOf { it.first },
-                east = points.maxOf { it.second },
-                paddingTop = (topInset + MAP_CONTROLS_HEIGHT + 16.dp).roundToPx(),
-                paddingBottom = (MAP_RESULTS_SHEET_PEEK_HEIGHT + bottomNavigationInset + 16.dp).roundToPx(),
-                paddingSides = 32.dp.roundToPx(),
-            )
+        val bounds = snapshotFlow { visibleBounds }.filterNotNull().first()
+        val controlsBottom = snapshotFlow { controlsBottomPx }.first { it > 0 }
+        val paddingTop = controlsBottom + with(density) { MAP_FIT_MARGIN.roundToPx() }
+        val paddingBottom = with(density) { (MAP_RESULTS_SHEET_PEEK_HEIGHT + bottomNavigationInset + MAP_FIT_MARGIN).roundToPx() }
+        val paddingSides = with(density) { MAP_FIT_SIDE_MARGIN.roundToPx() }
+        if (name == null || name == viewModel.framedSearchName) {
+            val clear = clearPartOf(bounds, mapSize.width, mapSize.height, paddingTop, paddingBottom, paddingSides)
+            if (uiState.mapCanyons.any { it.isWithin(clear) }) return@LaunchedEffect
         }
+        boundsRequest = MapBoundsRequest(
+            id = (boundsRequest?.id ?: 0) + 1,
+            south = points.minOf { it.first },
+            west = points.minOf { it.second },
+            north = points.maxOf { it.first },
+            east = points.maxOf { it.second },
+            paddingTop = paddingTop,
+            paddingBottom = paddingBottom,
+            paddingSides = paddingSides,
+        )
+        viewModel.onSearchFramed(name)
     }
     val visibleCanyons = remember(uiState.mapCanyons, visibleBounds) {
         visibleBounds?.let { bounds ->
@@ -243,11 +268,17 @@ fun ExploreMap(
         if (uiState.isFirstOpen && !focusKnownLocation) {
             viewModel.onFirstOpenHandled()
             if (context.hasLocationPermission()) {
-                viewModel.onLocationLookupStarted()
+                // Opened on a search (a name, filters): the map shows its canyons, the user is only marked.
+                val openedOnSearch = isNarrowed
+                if (!openedOnSearch) viewModel.onLocationLookupStarted()
                 loadCurrentDeviceLocation(
                     context = context,
                     onLocation = { latitude, longitude ->
-                        viewModel.focusAroundUser(latitude, longitude)
+                        if (openedOnSearch) {
+                            viewModel.onKnownUserLocation(latitude, longitude)
+                        } else {
+                            viewModel.focusAroundUser(latitude, longitude)
+                        }
                         onUserLocated(latitude, longitude)
                     },
                     onUnavailable = viewModel::onFirstPositionUnavailable,
@@ -305,7 +336,7 @@ fun ExploreMap(
         sheetDragHandle = null,
         containerColor = dcColors.backgroundBase,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it }) {
             if (areMapInsetsReady) {
                 MapLibreView(
                     markers = uiState.mapCanyons,
@@ -339,7 +370,9 @@ fun ExploreMap(
                         top = 12.dp,
                         end = mapControlsEndPadding,
                         bottom = 12.dp,
-                    ),
+                    )
+                    // The bottom of the last control, in the map's pixels: the canyons are framed below it.
+                    .onGloballyPositioned { coordinates -> controlsBottomPx = coordinates.boundsInParent().bottom.roundToInt() },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 modeToggle()
@@ -683,6 +716,11 @@ private fun focusAroundUserFromDevice(context: Context, viewModel: MapViewModel,
         onUnavailable = viewModel::onLocationUnavailable,
     )
 }
+
+private fun SearchCriteria.isNarrowed(): Boolean = query.isNotBlank() || activeFilterCount() > 0
+
+/** The name searched, as the search compares it, when long enough to narrow the catalogue. */
+private fun SearchCriteria.searchName(): String? = query.normalizeForSearch().takeIf { it.length >= 2 }
 
 private fun CanyonSummary.isWithin(bounds: LatLngBounds): Boolean {
     val lat = latitude ?: return false

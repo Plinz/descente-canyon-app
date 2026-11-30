@@ -217,6 +217,26 @@ class MapViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun `the map knows the search its canyons belong to and the name it last framed`() = runTest {
+        every { canyonRepository.observeSearchCatalog() } returns flowOf(listOf(catalogItem(id = 1, nom = "riolan")))
+        val savedStateHandle = SavedStateHandle()
+        val viewModel = mapViewModel(savedStateHandle)
+        advanceUntilIdle()
+        assertEquals(SearchCriteria(), viewModel.uiState.value.resultsCriteria)
+
+        viewModel.setCriteria(SearchCriteria(query = "rio"))
+        advanceUntilIdle()
+        assertEquals(SearchCriteria(query = "rio"), viewModel.uiState.value.resultsCriteria)
+
+        viewModel.onSearchFramed("rio")
+        // Back on the map after the list, or the screen recreated: the same name is not a new search.
+        assertEquals("rio", mapViewModel(savedStateHandle).framedSearchName)
+        viewModel.onSearchFramed(null)
+        assertEquals(null, viewModel.framedSearchName)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `a position found by the list is shown without moving the map`() = runTest {
         every { canyonRepository.observeSearchCatalog() } returns flowOf(listOf(catalogItem(id = 1)))
         val viewModel = mapViewModel()

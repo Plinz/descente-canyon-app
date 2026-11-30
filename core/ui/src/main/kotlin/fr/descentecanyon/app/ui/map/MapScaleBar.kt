@@ -25,7 +25,7 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /** Width of the world at zoom 0 in the map's density-independent pixels, and its length at the equator. */
-private const val WORLD_TILE_DP = 512.0
+internal const val WORLD_TILE_DP = 512.0
 private const val EARTH_CIRCUMFERENCE_M = 40_075_016.686
 private const val SCALE_MAX_WIDTH_DP = 96.0
 

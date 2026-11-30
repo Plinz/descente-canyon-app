@@ -44,6 +44,8 @@ data class MapUiState(
     val isFirstOpen: Boolean = false,
     val focusLocationRequestId: Int = 0,
     val criteria: SearchCriteria = SearchCriteria(),
+    /** The criteria [mapCanyons] were found with: until they are, the previous search's canyons are shown. */
+    val resultsCriteria: SearchCriteria? = null,
     val zones: List<ZoneCountry> = emptyList(),
     val totalResultsCount: Int = 0,
     /** Canyons of the user's logbook. */
@@ -145,6 +147,7 @@ class MapViewModel @Inject constructor(
                             isSelectedCanyonFavorite = selectedCanyon?.id?.let(favoriteCanyonIds::contains) == true,
                             isLoading = false,
                             criteria = catalogState.criteria,
+                            resultsCriteria = catalogState.criteria,
                             zones = catalogState.zones,
                             totalResultsCount = catalogState.totalResultsCount,
                             descendedIds = catalogState.descendedIds,
@@ -265,6 +268,17 @@ class MapViewModel @Inject constructor(
         _uiState.update { it.copy(criteria = criteria, error = null) }
     }
 
+    /**
+     * The name whose canyons the map last moved to show, kept with the screen: the map opened again on
+     * it does not leave where the user moved it.
+     */
+    val framedSearchName: String?
+        get() = savedStateHandle[MAP_FRAMED_SEARCH_NAME_KEY]
+
+    fun onSearchFramed(name: String?) {
+        savedStateHandle[MAP_FRAMED_SEARCH_NAME_KEY] = name
+    }
+
     /** A position found elsewhere (the list): shown on the map, which does not move to it. */
     fun onKnownUserLocation(latitude: Double, longitude: Double) {
         if (_uiState.value.userLatitude == latitude && _uiState.value.userLongitude == longitude) return
@@ -302,6 +316,7 @@ private const val MAP_CAMERA_LONGITUDE_KEY = "map_camera_longitude"
 private const val MAP_CAMERA_ZOOM_KEY = "map_camera_zoom"
 private const val MAP_SELECTED_CANYON_ID_KEY = "map_selected_canyon_id"
 private const val MAP_FOCUS_LOCATION_REQUEST_ID_KEY = "map_focus_location_request_id"
+private const val MAP_FRAMED_SEARCH_NAME_KEY = "map_framed_search_name"
 
 private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000
 
