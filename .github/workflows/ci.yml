@@ -101,8 +101,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Instrumented tests run with HiltTestApplication; the smoke test cold-starts the real app.
+          # Built without the app's server (dc.backendUrl=none): the tests never reach the live one.
           script: |
-            ./gradlew :app:connectedDebugAndroidTest
+            ./gradlew :app:connectedDebugAndroidTest -Pdc.backendUrl=none
             scripts/ci/smoke-launch.sh
 
       - name: Upload instrumented test reports

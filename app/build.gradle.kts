@@ -203,15 +203,22 @@ val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
     }
 }
 
-// The app's own server (server/README.md). Without an HTTPS address and a public key (gradle
-// property, local.properties or environment), the app calls no server of its own.
-fun backendSetting(propertyName: String, envName: String): String =
-    providers.gradleProperty(propertyName).orNull?.takeIf { it.isNotBlank() }
-        ?: localPropertyOrEnv(propertyName, envName)
-        ?: ""
+// The app's own server (server/README.md): the live one by default, in every build (its address and
+// its manifest key are public). A gradle property, local.properties or the environment points a
+// build at another one (a test server), or `none` builds an app that calls no server of its own.
+val defaultBackendUrl = "https://dc-app.fr"
+val defaultBackendPublicKeys = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEP1hkJ+MTSwIXKjUTJfLrAnjRcQjMdjJgiEWYHs0L7Ep1fgzRHh2jZhY9pQCgElZ/g9bNLqmyi09h/NtnzTfrFg=="
 
-val backendUrl = backendSetting("dc.backendUrl", "DC_BACKEND_URL").trim().trimEnd('/')
-val backendPublicKeys = backendSetting("dc.backendPublicKey", "DC_BACKEND_PUBLIC_KEYS")
+fun backendSetting(propertyName: String, envName: String, default: String = ""): String =
+    (
+        providers.gradleProperty(propertyName).orNull?.takeIf { it.isNotBlank() }
+            ?: localPropertyOrEnv(propertyName, envName)
+            ?: default
+    ).takeUnless { it.trim() == "none" } ?: ""
+
+val backendUrl = backendSetting("dc.backendUrl", "DC_BACKEND_URL", defaultBackendUrl).trim().trimEnd('/')
+// The default key goes with the default server only.
+val backendPublicKeys = backendSetting("dc.backendPublicKey", "DC_BACKEND_PUBLIC_KEYS", if (backendUrl == defaultBackendUrl) defaultBackendPublicKeys else "")
     .split(',')
     .map { it.trim() }
     .filter { it.isNotEmpty() }

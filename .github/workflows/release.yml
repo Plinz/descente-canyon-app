@@ -123,7 +123,7 @@ jobs:
       - name: Build signed release bundle and APK
         env:
           # The app's own server (server/README.md): repository variables, not secrets (the address and
-          # the public keys are public). Left empty, the app calls no server of its own.
+          # the public keys are public). Left empty, the build takes the live server (app/build.gradle.kts).
           DC_BACKEND_URL: ${{ vars.DC_BACKEND_URL }}
           DC_BACKEND_PUBLIC_KEYS: ${{ vars.DC_BACKEND_PUBLIC_KEYS }}
         run: |
