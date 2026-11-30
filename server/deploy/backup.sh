@@ -15,6 +15,10 @@ trap 'rm -rf "$staging"' EXIT
 if [[ -f /srv/dc/data/dcserver.sqlite3 ]]; then
     sqlite3 /srv/dc/data/dcserver.sqlite3 ".backup '$staging/dcserver.sqlite3'"
 fi
+# The estimates kept with their report (journal-pending.sqlite3 only feeds the next matches).
+if [[ -f /srv/dc/data/predictions/journal.sqlite3 ]]; then
+    sqlite3 /srv/dc/data/predictions/journal.sqlite3 ".backup '$staging/estimate-journal.sqlite3'"
+fi
 for item in /srv/dc/data/manifest-state.json /srv/dc/data/catalog /srv/dc/data/canyon-reference.json /srv/dc/env /srv/dc/secrets; do
     [[ -e "$item" ]] && cp -a "$item" "$staging/"
 done

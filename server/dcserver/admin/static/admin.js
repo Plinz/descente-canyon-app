@@ -1183,6 +1183,56 @@ function reportCard(title, report, schedule) {
       : h("p", { class: "meta" }, "Aucun rapport pour l'instant."));
 }
 
+const SLOTS = ["00:20", "06:40", "12:40", "18:40"];
+
+function share(part, whole) {
+  return whole ? `${Math.round(100 * part / whole)} %` : "–";
+}
+
+function journalCard(j) {
+  const card = h("div", { class: "card" }, h("h3", {}, "Journal des estimations"));
+  if (!j) return add(card, h("p", { class: "meta" }, "Pas encore de journal : il démarre à la prochaine tâche des estimations."));
+  const shadow = j.shadow;
+  const shadowText = !shadow ? "aucun (dossier modele_statistique/shadow/ absent)"
+    : shadow.error ? `erreur : ${shadow.error}`
+    : shadow.skipped ? `${shadow.model} · identique au modèle publié, ignoré`
+    : `${shadow.model}${shadow.missingFeatures && shadow.missingFeatures.length ? ` · variables non calculées : ${shadow.missingFeatures.join(", ")}` : ""}`;
+  const horizon = n => (n ? `J+${n}` : "J0");
+  const slot = n => SLOTS[n] || String(n);
+  const num = text => h("td", { class: "num" }, text);
+  const head = (...labels) => h("tr", {}, labels.map((label, i) => h("th", { class: i > 1 ? "num" : "" }, label)));
+  const scroll = table => h("div", { class: "table-scroll" }, table);
+  // One table per model: the published one first, then the shadow, then the older ones.
+  const groups = new Map();
+  for (const r of j.rows || []) {
+    const key = `${r.shadow ? 1 : 0}:${r.model}`;
+    if (!groups.has(key)) groups.set(key, { model: r.model, shadow: r.shadow, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  const order = g => (g.shadow ? 1 : g.model === j.model ? 0 : 2);
+  const tables = [...groups.values()].sort((a, b) => order(a) - order(b)).map(g => [
+    h("h3", {}, g.shadow ? "Modèle fantôme " : g.model === j.model ? "Modèle publié " : "Ancien modèle ", h("span", { class: "mono", style: "text-transform:none" }, g.model)),
+    scroll(h("table", {}, head("Jour", "Calcul", "Relevés", "Exact", "±1 niveau", "Gros repérés", "RPS"),
+      g.rows.map(r => h("tr", {}, h("td", {}, horizon(r.horizon)), h("td", {}, slot(r.slot)), num(String(r.reports)),
+        num(share(r.exact, r.reports)), num(share(r.withinOne, r.reports)), num(r.highReports ? `${r.highCaught} sur ${r.highReports}` : "–"),
+        num(r.rps === null || r.rps === undefined ? "–" : r.rps.toFixed(4)))))),
+  ]);
+  const pairs = (j.shadowVsMain || []).map(r => h("tr", {}, h("td", {}, horizon(r.horizon)), h("td", {}, slot(r.slot)), num(String(r.pairs)),
+    num(r.rpsMain.toFixed(4)), num(r.rpsShadow.toFixed(4)), num(share(r.exactMain, r.pairs)), num(share(r.exactShadow, r.pairs))));
+  return add(card,
+    h("p", { class: "meta", style: "margin:-2px 0 10px" }, `Chaque estimation des tâches de ${SLOTS.join(", ")} UTC, comparée aux débits signalés ensuite (${j.days} derniers jours). RPS : erreur de probabilité, la mesure du walk-forward (plus bas = mieux).`),
+    h("dl", { class: "kv" },
+      h("dt", {}, "En attente d'un relevé"), h("dd", {}, String(j.pending)),
+      h("dt", {}, "Gardées (avec relevé)"), h("dd", {}, `${j.kept} dont ${j.keptWithFeatures} avec leurs variables`),
+      h("dt", {}, "Relevés"), h("dd", {}, String(j.reports)),
+      h("dt", {}, "Taille"), h("dd", {}, bytes(j.bytes)),
+      h("dt", {}, "Modèle fantôme"), h("dd", {}, shadowText),
+      h("dt", {}, "Mis à jour"), h("dd", {}, j.at ? h("span", { title: date(j.at) }, ago(j.at)) : "–")),
+    tables.length ? tables : h("p", { class: "meta" }, "Aucun débit signalé pour les estimations gardées pour l'instant."),
+    pairs.length ? [h("h3", {}, "Fantôme contre publié, sur les mêmes estimations"),
+      scroll(h("table", {}, head("Jour", "Calcul", "Paires", "RPS publié", "RPS fantôme", "Exact publié", "Exact fantôme"), pairs))] : null);
+}
+
 async function serverPage() {
   const [o, sessions] = await Promise.all([api("GET", "overview"), api("GET", "sessions")]);
   const m = o.manifest;
@@ -1222,6 +1272,7 @@ async function serverPage() {
         h("dl", { class: "kv" },
           h("dt", {}, "Base SQLite"), h("dd", {}, bytes(o.storage.databaseBytes)),
           o.storage.disk ? [h("dt", {}, "Disque libre"), h("dd", {}, `${bytes(o.storage.disk.free)} sur ${bytes(o.storage.disk.total)}`)] : null))),
+    journalCard(o.journal),
     h("div", { class: "card" }, h("h3", {}, "Sessions ouvertes"),
       h("table", {}, h("tr", {}, h("th", {}, "Appareil"), h("th", {}, "Ouverte"), h("th", {}, "Dernière utilisation"), h("th", {}, "Expire au plus tard")), sessionRows),
       h("div", { class: "filters", style: "margin-top:12px" },

@@ -7,8 +7,9 @@ Each run:
 3. reads the rain gauges near the canyons (Météo-France daily and hourly files, MeteoSwiss), once a
    day for all of them;
 4. estimates J0, J+1 and J+2 of every canyon whose window is complete, with the app's model and
-   feature path, and keeps the first estimate of each day to check it against the reports that
-   come in (live check, published with the estimates);
+   feature path (and the shadow model of modele_statistique/shadow/ when there is one, recorded
+   but not published), and records them in the journal (journal.py) to check them against the
+   reports that come in (live check, published with the estimates);
 5. publishes the estimates (gzipped JSON, referenced by the signed manifest);
 6. then locates the new canyons and fills the windows of the new cells within the Open-Meteo budget
    (which can take an hour or two the first days), and estimates and publishes again when cells
@@ -47,11 +48,12 @@ from ..publish import atomic_write_bytes, prune_files, publication_lock, publish
 from . import gauges as G
 from . import reports as RP
 from . import weather as W
-from .model import DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
+from .journal import Journal, Logged
+from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
 
 SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
-LIVE_CHECK_DAYS = 90
+SHADOW_DIR = ASSETS_DIR / "shadow"
 ESTIMATE_BATCH = 256
 FULL_RUN_LOCK_WAIT_S = 20 * 60
 LOCK_POLL_S = 5.0
@@ -131,53 +133,6 @@ def load_catalog(path: Path) -> dict[int, CatalogCanyon]:
         connection.close()
 
 
-class LiveCheck:
-    """The first estimate made for each canyon, day and horizon, scored against the reports."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path, isolation_level=None)
-        self.connection.execute(
-            "CREATE TABLE IF NOT EXISTS estimate (canyon_id INTEGER NOT NULL, day INTEGER NOT NULL, horizon INTEGER NOT NULL, "
-            "rank INTEGER NOT NULL, level TEXT NOT NULL, made_at REAL NOT NULL, PRIMARY KEY (canyon_id, day, horizon))"
-        )
-
-    def close(self) -> None:
-        self.connection.close()
-
-    def record(self, canyon_id: int, estimates, made_at: float) -> None:
-        self.connection.executemany(
-            "INSERT OR IGNORE INTO estimate VALUES (?, ?, ?, ?, ?, ?)",
-            [(canyon_id, W.epoch_day(e.date), e.horizon, e.rank, e.level, made_at) for e in estimates],
-        )
-
-    def score(self, reports_of: Callable[[int], list[tuple[int, int]]], today: date) -> dict[str, Any]:
-        first = W.epoch_day(today) - LIVE_CHECK_DAYS
-        self.connection.execute("DELETE FROM estimate WHERE day < ?", (first - 30,))
-        by_canyon: dict[int, list[tuple[int, int, int, str]]] = {}
-        for canyon_id, day, horizon, rank, level in self.connection.execute(
-            "SELECT canyon_id, day, horizon, rank, level FROM estimate WHERE day BETWEEN ? AND ?", (first, W.epoch_day(today))
-        ):
-            by_canyon.setdefault(canyon_id, []).append((day, horizon, rank, level))
-        totals = {h: dict.fromkeys(("reports", "exact", "withinOne", "highReports", "highCaught", "highShown", "highShownRight"), 0) for h in (0, 1, 2)}
-        for canyon_id, rows in by_canyon.items():
-            reported: dict[int, int] = {}
-            for day, rank in reports_of(canyon_id):
-                reported[day] = min(rank, reported.get(day, rank))
-            for day, horizon, rank, level in rows:
-                if day not in reported:
-                    continue
-                truth = reported[day]
-                stats = totals[horizon]
-                stats["reports"] += 1
-                stats["exact"] += int(rank == truth)
-                stats["withinOne"] += int(abs(rank - truth) <= 1)
-                stats["highReports"] += int(truth >= 3)
-                stats["highCaught"] += int(truth >= 3 and level == "HIGH")
-                stats["highShown"] += int(level == "HIGH")
-                stats["highShownRight"] += int(level == "HIGH" and truth >= 3)
-        return {"days": LIVE_CHECK_DAYS, "since": W.from_epoch_day(first).isoformat(), "byHorizon": [{"horizon": h, **totals[h]} for h in (0, 1, 2)]}
-
-
 @contextlib.contextmanager
 def _job_lock(path: Path, wait_s: float = 0.0, sleep: Callable[[float], None] = time.sleep):
     """The lock of the estimates jobs; [wait_s] seconds to wait for the other job to finish."""
@@ -227,6 +182,8 @@ class _Context:
     report: dict[str, Any] = field(default_factory=dict)
     # Only some canyons of the catalog (--ids).
     partial: bool = False
+    # Recorded in the journal next to the published model, never published.
+    shadow: ModelRunner | None = None
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -246,7 +203,8 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         settings.openmeteo_api_key, clock=sources.clock, sleep=sources.sleep,
     )
     context = _Context(settings, sources, runner, catalog, store, meteo, RP.ReportStore(settings.data_dir), partial=ids is not None)
-    live = LiveCheck(work_dir / "live-check.sqlite3")
+    context.shadow = load_shadow(settings, runner, context.report)
+    journal = _open_journal(work_dir, context.report)
     try:
         now = sources.clock()
         today_utc = datetime.fromtimestamp(now, timezone.utc).date()
@@ -257,9 +215,9 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         weather.refresh()
         # The estimates of the canyons already usable go out first: filling the new cells can take
         # an hour or two of the Open-Meteo budget, and the morning estimates must not wait for it.
-        entries = _estimate_and_publish(context, live, today_utc, publish)
+        entries = _estimate_and_publish(context, journal, today_utc, publish)
         if weather.fill():
-            entries = _estimate_and_publish(context, live, today_utc, publish)
+            entries = _estimate_and_publish(context, journal, today_utc, publish)
         weather.write_report()
         report["estimated"] = len(entries)
         store.prune(today_utc)
@@ -269,8 +227,36 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
             report["dryRun"] = True
         return report
     finally:
-        live.close()
+        if journal is not None:
+            journal.close()
         store.close()
+
+
+def _open_journal(work_dir: Path, report: dict[str, Any]) -> Journal | None:
+    # The journal never stops the estimates (a full disk, a damaged file): they go out without it.
+    try:
+        return Journal(work_dir)
+    except Exception as error:  # noqa: BLE001
+        report["journalError"] = repr(error)[:300]
+        return None
+
+
+def load_shadow(settings: Settings, runner: ModelRunner, report: dict[str, Any]) -> ModelRunner | None:
+    """The shadow model (modele_statistique/shadow/: model files and thresholds.json, optionally its
+    feature_spec.json), or None when there is none, it fails to load or it is the published one."""
+    directory = settings.shadow_model_dir or settings.repo_dir / SHADOW_DIR
+    if not (directory / "thresholds.json").exists():
+        return None
+    try:
+        shadow = ModelRunner(settings.repo_dir, models_dir=directory, share=runner)
+    except Exception as error:  # noqa: BLE001 - the shadow never stops the published estimates
+        report["shadow"] = {"error": repr(error)[:300]}
+        return None
+    if shadow.version == runner.version:
+        report["shadow"] = {"model": shadow.version, "skipped": "SAME_AS_PUBLISHED"}
+        return None
+    report["shadow"] = {"model": shadow.version}
+    return shadow
 
 
 # 1. Reports
@@ -379,11 +365,10 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     store = W.WeatherStore(work_dir / "weather.sqlite3")
     meteo = W.OpenMeteo(store, sources.fetch_json, 0.0, 0.0, clock=sources.clock, sleep=sources.sleep)
     context = _Context(settings, sources, runner, {c: catalog[c] for c in sorted(affected) if c in catalog}, store, meteo, reports, result, partial=True)
-    live = LiveCheck(work_dir / "live-check.sqlite3")
     try:
-        entries = _estimate(context, live, today_utc, now)
+        # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
+        entries = _estimate(context, None, today_utc, now)
     finally:
-        live.close()
         store.close()
     canyons = dict(published["canyons"])
     changed = sorted(int(k) for k, v in entries.items() if canyons.get(k) != v)
@@ -557,19 +542,26 @@ def _cells_in_order(store: W.WeatherStore, order: list[int]) -> list[str]:
 # 3-4. Gauges and estimates
 
 
-def _estimate_and_publish(context: _Context, live: LiveCheck, today_utc: date, publish: bool) -> dict[str, Any]:
+def _estimate_and_publish(context: _Context, journal: Journal | None, today_utc: date, publish: bool) -> dict[str, Any]:
     """Estimates every usable canyon and publishes the file (dated by the estimate time: its J0 is
     the day of that time in each canyon's zone). Returns the entries."""
     now = context.sources.clock()
-    entries = _estimate(context, live, today_utc, now)
-    live_check = live.score(lambda canyon_id: context.reports.history(canyon_id, []), today_utc)
+    entries = _estimate(context, journal, today_utc, now)
+    # Without the journal the file goes out without its live check (the app then hides it).
+    live_check = None
+    if journal is not None:
+        try:
+            live_check = journal.score(lambda canyon_id: context.reports.history(canyon_id, []), today_utc, now)
+            context.report["journal"] = journal.summary(today_utc)
+        except Exception as error:  # noqa: BLE001
+            context.report["journalError"] = repr(error)[:300]
     context.report["liveCheck"] = live_check
     if entries and publish:
         _publish(context.settings, context.runner, entries, live_check, now, context.report)
     return entries
 
 
-def _estimate(context: _Context, live: LiveCheck, today_utc: date, now: float) -> dict[str, Any]:
+def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: float) -> dict[str, Any]:
     runner, store, report = context.runner, context.store, context.report
     ready: list[tuple[int, W.Located]] = []
     for canyon_id in sorted(context.catalog):
@@ -599,22 +591,55 @@ def _estimate(context: _Context, live: LiveCheck, today_utc: date, now: float) -
             except Exception:  # noqa: BLE001 - one canyon never stops the run
                 failures += 1
         try:
-            results = runner.estimate_many([(inputs, today) for inputs, today, _ in batch])
+            results = _run_models(context, [(inputs, today) for inputs, today, _ in batch])
         except Exception:  # noqa: BLE001
             results = []
             for inputs, today, _ in batch:
                 try:
-                    results.append(runner.estimate(inputs, today))
+                    results.extend(_run_models(context, [(inputs, today)]))
                 except Exception:  # noqa: BLE001
                     failures += 1
-                    results.append(([], None))
-        for (inputs, today, located), (estimates, basis) in zip(batch, results):
+                    results.append(([], None, [], []))
+        logged: list[Logged] = []
+        shadow_logged: list[Logged] = []
+        for (inputs, today, located), (estimates, basis, logged_of, shadow_of) in zip(batch, results):
             if estimates:
-                live.record(inputs.canyon_id, estimates, now)
                 entries[str(inputs.canyon_id)] = _entry(context, inputs, today, located, estimates, basis, now)
+                logged.extend(logged_of)
+                shadow_logged.extend(shadow_of)
+        if journal is not None:
+            try:
+                journal.record(now, runner.version, logged, feature_names=runner.feature_names)
+                if context.shadow is not None:
+                    journal.record(now, context.shadow.version, shadow_logged, shadow=True)
+            except Exception as error:  # noqa: BLE001 - the journal never stops the estimates
+                report["journalError"] = repr(error)[:300]
     report["estimateFailures"] = failures
     report["ready"] = len(ready)
     return entries
+
+
+def _run_models(context: _Context, items: list[tuple[CanyonInputs, date]]) -> list[tuple[list, Any, list[Logged], list[Logged]]]:
+    """For each canyon of [items]: its estimates and basis, the estimates to record with the feature
+    values the published model read, and the shadow model's estimates on the same values."""
+    runner, shadow = context.runner, context.shadow
+    rows, bases = runner.feature_rows(items)
+    matrix = runner.matrix(rows)
+    decided = runner.decide_rows(rows, matrix)
+    logged: list[list[Logged]] = [[] for _ in items]
+    for index, (row, estimate) in enumerate(zip(rows, decided)):
+        logged[row.item].append(Logged(items[row.item][0].canyon_id, estimate, matrix[index]))
+    shadow_logged: list[list[Logged]] = [[] for _ in items]
+    if shadow is not None and rows:
+        state = context.report.setdefault("shadow", {"model": shadow.version})
+        if "missingFeatures" not in state:
+            state["missingFeatures"] = shadow.missing_features(rows)[:20]
+        try:
+            for row, estimate in zip(rows, shadow.decide_rows(rows)):
+                shadow_logged[row.item].append(Logged(items[row.item][0].canyon_id, estimate))
+        except Exception as error:  # noqa: BLE001 - the shadow never stops the published estimates
+            state["error"] = repr(error)[:300]
+    return list(zip(runner.group(rows, decided, len(items)), bases, logged, shadow_logged))
 
 
 def _inputs(context: _Context, canyon_id: int, located: W.Located, now: float, today_utc: date, grid, rain_stations, daily_rain, automatic):
@@ -685,7 +710,7 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
 # 5. Publication
 
 
-def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], live_check: dict, now: float, report: dict) -> None:
+def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], live_check: dict | None, now: float, report: dict) -> None:
     _publish_bytes(settings, payload_bytes(runner, entries, live_check, now), now, report)
 
 
@@ -710,7 +735,7 @@ def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) ->
     report["publications"] = report.get("publications", 0) + 1
 
 
-def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict, now: float) -> bytes:
+def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict | None, now: float) -> bytes:
     """The published file (ServerPredictionsDto in the app), gzipped."""
     payload = {
         "schema": SCHEMA,

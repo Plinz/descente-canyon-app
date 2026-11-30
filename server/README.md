@@ -183,8 +183,9 @@ effacent).
   manifeste, deux fois par jour). Le contact (compte descente-canyon.com et e-mail) n'y figure que si la
   personne, connectée dans l'app, l'a laissé joint. Un message fait ou non retenu est effacé un an après ;
   « Bloquer l'auteur » vaut aussi pour ses propositions de canyons.
-- **Serveur** : derniers rapports des tâches catalogue et estimations, manifeste signé (fonctions,
-  messages), stockage, sessions.
+- **Serveur** : derniers rapports des tâches catalogue et estimations, journal des estimations
+  (justesse par horizon et heure de calcul, modèle fantôme contre modèle publié), manifeste signé
+  (fonctions, messages), stockage, sessions.
 
 L'outil ne signe rien : fonctions et messages du manifeste se changent toujours en ligne de commande. Pour
 fermer les propositions sans mise à jour de l'app (vacances, afflux de spam) :
@@ -300,9 +301,24 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
   vient ensuite, suivi d'une seconde publication qui ajoute leurs canyons. Le J du fichier est le jour
   du calcul dans le fuseau de chaque canyon.
-- **Vérification en direct** : la première estimation de chaque canyon pour chaque jour est gardée et
-  comparée aux débits signalés ensuite (90 derniers jours) ; le résultat est publié avec les estimations
-  et l'app l'affiche dans « Comprendre l'estimation ».
+- **Journal des estimations** (`dcserver/predictions/journal.py`) : chaque passage complet garde, pour
+  chaque canyon, jour et horizon, les probabilités des six niveaux, le niveau et le risque affichés, la
+  version du modèle et les valeurs des variables que le modèle a lues (les prévisions et non la
+  réanalyse sur laquelle il a appris, les seuls pluviomètres et débits déjà publiés). L'estimation de
+  chaque heure de passage est gardée à part (00:20, 06:40, 12:40, 18:40 UTC), la première de chaque
+  créneau. `predictions/journal-pending.sqlite3` garde tout pendant 30 jours en attendant un débit
+  signalé (environ 650 Mo en régime établi, 800 Mo avec un modèle fantôme) ;
+  `predictions/journal.sqlite3` garde pour toujours les estimations qui en ont reçu un, avec lui
+  (environ 60 Mo par an, sauvegardé). La **vérification en direct** en sort : la première estimation
+  de chaque canyon pour chaque jour, comparée aux débits signalés des 90 derniers jours, publiée avec
+  les estimations ; l'app l'affiche dans « Comprendre l'estimation ». La page Serveur de l'outil
+  d'administration en montre le détail par horizon et par heure de calcul, avec le RPS (la mesure du
+  walk-forward). Export pour l'entraînement : `server/tools/journal_export.py` (voir plus bas).
+- **Modèle fantôme** : si `modele_statistique/shadow/` contient un modèle (fichiers `*.trees`,
+  `*.mlp`, `thresholds.json`, et `feature_spec.json` s'il lit d'autres variables), chaque passage
+  complet le calcule sur les mêmes valeurs que le modèle publié et le garde dans le journal, sans le
+  publier : on le compare ainsi au modèle publié sur les mêmes débits signalés avant de le mettre en
+  service. Les lookups restent ceux de `modele_statistique/`. Le supprimer du dépôt l'arrête.
 
 **Tâche des relevés** (`reports`, tous les quarts d'heure) : elle relit la grille « derniers débits »
 et, pour un nouveau débit signalé, lit la page du canyon, calcule de nouveau ce canyon et ceux qui le
@@ -367,12 +383,16 @@ du nouveau jour. Interrupteur : `manifest feature serverPredictions off`.
   changé), si plus de 30 % des fiches n'ont pas pu être lues, ou si le catalogue rétrécit (canyons
   −2 %, points −3 %, réglementations −5 %) ; healthchecks.io prévient alors par e-mail.
 - Rapports de la tâche des estimations : `/srv/dc/data/reports/predictions-*.json` (canyons estimés,
-  appels Open-Meteo du jour, mailles complètes, pages de débits lues, pluviomètres, vérification en direct) ;
+  appels Open-Meteo du jour, mailles complètes, pages de débits lues, pluviomètres, vérification en direct,
+  journal, modèle fantôme) ;
   dernier passage de la tâche des relevés : `/srv/dc/data/reports/reports-latest.json`.
   Lancer à la main : `docker compose run --rm --no-deps jobs job predictions` (`--dry-run` pour ne rien publier).
   Ne pas utiliser `--ids` sur une version d'avant le 30/11/2026 : elle effaçait la météo des autres canyons.
   Diagnostic en lecture seule (canyons sans estimation et pourquoi, budget, derniers passages) :
   `docker compose run --rm --no-deps -T --entrypoint python jobs /srv/dc/repo/server/tools/predictions_diag.py`.
+  Export du journal (estimations qui ont reçu un débit signalé, avec lui et les variables lues) :
+  `docker compose run --rm --no-deps -T --entrypoint python jobs /srv/dc/repo/server/tools/journal_export.py /srv/dc/data/journal-export.npz`,
+  puis `scp dc@<domaine>:/srv/dc/data/journal-export.npz build/`.
 - **Mettre à jour le serveur**, depuis votre PC, une seule commande :
   ```bash
   ssh -t dc@<domaine> /srv/dc/repo/server/deploy/update.sh

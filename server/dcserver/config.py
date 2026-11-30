@@ -48,6 +48,9 @@ class Settings:
     runs after the first one of the UTC day, about 765 weighted calls each)."""
     openmeteo_api_key: str | None = None
     """Key of a paid Open-Meteo plan (customer endpoints), if any."""
+    shadow_model_dir: Path | None = None
+    """Folder of the shadow model of the estimates job (default: modele_statistique/shadow/ of the
+    repository); the tests point it elsewhere."""
     debit_pages_per_run: int = 200
     forecast_max_age_h: float = 5.0
     admin_token: str | None = None

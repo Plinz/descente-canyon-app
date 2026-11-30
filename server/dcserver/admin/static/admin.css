@@ -134,6 +134,9 @@ h3 { font-size: 14px; margin: 22px 0 8px; text-transform: uppercase; letter-spac
 .form label.changed > span::after { content: " • modifié"; color: var(--warn); font-weight: 600; }
 .checkbox { flex-direction: row !important; align-items: center; gap: 8px !important; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { min-width: 520px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 th, td { border-bottom: 1px solid var(--border); padding: 6px 7px; text-align: left; vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
 td.before { background: var(--del); white-space: pre-wrap; }

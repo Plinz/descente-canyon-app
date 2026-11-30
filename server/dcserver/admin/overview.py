@@ -50,6 +50,22 @@ def latest_report(settings: Settings, job: str, keys: tuple[str, ...] = CATALOG_
     return None
 
 
+def latest_journal(settings: Settings, look_back: int = 12) -> dict | None:
+    """The journal of the estimates (predictions/journal.py) as the latest predictions run that
+    reached it left it, with the published and shadow model versions."""
+    if not settings.reports_dir.exists():
+        return None
+    for path in sorted(settings.reports_dir.glob("predictions-*.json"), reverse=True)[:look_back]:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        journal = report.get("journal")
+        if isinstance(journal, dict):
+            return {**journal, "model": report.get("modelVersion"), "shadow": report.get("shadow"), "at": report.get("finishedAt")}
+    return None
+
+
 def manifest_summary(settings: Settings) -> dict:
     """The manifest as last signed (its state file): sequence, switches, messages, files."""
     try:

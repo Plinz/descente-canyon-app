@@ -389,6 +389,7 @@ def create_admin_app(
                     "catalog": overview.latest_report(settings, "catalog"),
                     "predictions": overview.latest_report(settings, "predictions", overview.PREDICTION_KEYS),
                 },
+                "journal": overview.latest_journal(settings),
                 "manifest": overview.manifest_summary(settings),
                 "storage": overview.storage(settings),
                 "activity": activity,

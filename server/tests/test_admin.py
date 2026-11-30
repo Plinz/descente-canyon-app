@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -194,4 +195,17 @@ def test_overview_without_any_data(tunnel):
     overview = tunnel.get("/admin/api/overview", headers={"X-Admin-Token": TOKEN}).json()
     assert overview["counts"]["proposals"]["pending"] == 0 and overview["activity"] == []
     assert overview["jobs"] == {"catalog": None, "predictions": None}
+    assert overview["journal"] is None
     assert overview["manifest"]["sequence"] == 0 and overview["storage"]["databaseBytes"] > 0
+
+
+def test_overview_shows_the_journal_of_the_latest_run_that_reached_it(tunnel, admin_settings):
+    reports = admin_settings.reports_dir
+    reports.mkdir(parents=True, exist_ok=True)
+    journal = {"days": 90, "rows": [{"model": "abc", "shadow": False, "horizon": 0, "slot": 1, "reports": 3, "rps": 0.031}], "shadowVsMain": [], "pending": 9, "kept": 3}
+    (reports / "predictions-20261130T064000Z.json").write_text(json.dumps({"modelVersion": "abc", "journal": journal, "shadow": {"model": "def"}, "finishedAt": "2026-11-30T06:47:00Z"}))
+    # A later run stopped before estimating: the journal of the one before is shown.
+    (reports / "predictions-20261130T124000Z.json").write_text(json.dumps({"aborted": "ALREADY_RUNNING"}))
+    overview = tunnel.get("/admin/api/overview", headers={"X-Admin-Token": TOKEN}).json()
+    assert overview["journal"]["rows"] == journal["rows"] and overview["journal"]["model"] == "abc"
+    assert overview["journal"]["shadow"] == {"model": "def"} and overview["journal"]["at"] == "2026-11-30T06:47:00Z"

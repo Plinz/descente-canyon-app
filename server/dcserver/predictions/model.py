@@ -72,10 +72,25 @@ class DayEstimate:
     level: str  # LOW / MEDIUM / HIGH
 
 
-class ModelRunner:
-    """Loads the repository's model once and estimates any number of canyons."""
+@dataclass
+class FeatureRow:
+    """The feature values of one canyon and target day, shared by every model run on them."""
 
-    def __init__(self, repo: Path) -> None:
+    item: int  # index of the canyon in the items estimated together
+    horizon: int
+    target: date
+    values: dict[str, Any]
+
+
+class ModelRunner:
+    """Loads the repository's model once and estimates any number of canyons.
+
+    [models_dir] holds the model files, thresholds.json and, optionally, feature_spec.json (the
+    published model: modele_statistique/; a shadow model: its own folder). The lookups and the
+    static features always come from modele_statistique/; [share] reuses those of a runner already
+    loaded."""
+
+    def __init__(self, repo: Path, models_dir: Path | None = None, share: ModelRunner | None = None) -> None:
         module_dir = str((repo / DEBIT_MODEL_DIR).resolve())
         if module_dir not in sys.path:
             sys.path.insert(0, module_dir)
@@ -89,26 +104,31 @@ class ModelRunner:
 
         self.F, self.R, self.E, self.RI, self.LQ = features, runtime_reference, evaluation, runtime_inputs, label_quality
         assets = repo / ASSETS_DIR
-        spec = json.loads((assets / "feature_spec.json").read_text(encoding="utf-8"))
+        models_dir = models_dir or assets
+        spec_path = models_dir / "feature_spec.json"
+        spec = json.loads((spec_path if spec_path.exists() else assets / "feature_spec.json").read_text(encoding="utf-8"))
         self.feature_names = [feature["name"] for feature in spec["features"]]
-        thresholds = json.loads((assets / "thresholds.json").read_text(encoding="utf-8"))
+        thresholds = json.loads((models_dir / "thresholds.json").read_text(encoding="utf-8"))
         self.policy = thresholds["defaultPolicy"]
         self.ordinal_cutpoints = list(thresholds.get("ordinalCutpoints", {}).values())
         horizon = thresholds["horizonModel"]
         self.models = {
-            0: self._load(assets, tree_model, network, "model.trees", thresholds.get("network")),
-            1: self._load(assets, tree_model, network, horizon["modelAsset"], horizon.get("network")),
+            0: self._load(models_dir, tree_model, network, "model.trees", thresholds.get("network")),
+            1: self._load(models_dir, tree_model, network, horizon["modelAsset"], horizon.get("network")),
         }
         self.cumulative = {0: np.array(thresholds["cumulativeThresholds"]), 1: np.array(horizon["cumulativeThresholds"])}
         self.high_threshold = {
             0: thresholds["policies"][self.policy]["highThreshold"],
             1: horizon["policies"][self.policy]["highThreshold"],
         }
-        self.static = json.loads((assets / "canyon_static_features.json").read_text(encoding="utf-8"))
-        self.lookups = json.loads((assets / "runtime_feature_lookups.json").read_text(encoding="utf-8"))
+        if share is not None:
+            self.static, self.lookups = share.static, share.lookups
+        else:
+            self.static = json.loads((assets / "canyon_static_features.json").read_text(encoding="utf-8"))
+            self.lookups = json.loads((assets / "runtime_feature_lookups.json").read_text(encoding="utf-8"))
         digest = hashlib.sha256()
-        for name in sorted(p.name for p in assets.iterdir() if p.suffix in {".trees", ".mlp"} or p.name == "thresholds.json"):
-            digest.update((assets / name).read_bytes())
+        for name in sorted(p.name for p in models_dir.iterdir() if p.suffix in {".trees", ".mlp"} or p.name == "thresholds.json"):
+            digest.update((models_dir / name).read_bytes())
         self.version = digest.hexdigest()[:12]
 
     @staticmethod
@@ -154,7 +174,13 @@ class ModelRunner:
     def estimate_many(self, items: list[tuple[CanyonInputs, date]]) -> list[tuple[list[DayEstimate], dict[str, float | None] | None]]:
         """[estimate] of several canyons: the models run once per horizon group on all of them (a
         tree pass costs the same for one row or a thousand)."""
-        rows: dict[int, list[tuple[int, int, date, list[float]]]] = {0: [], 1: []}
+        rows, bases = self.feature_rows(items)
+        return list(zip(self.group(rows, self.decide_rows(rows), len(items)), bases))
+
+    def feature_rows(self, items: list[tuple[CanyonInputs, date]]) -> tuple[list[FeatureRow], list[dict[str, float | None] | None]]:
+        """The feature values of J0, J+1 and J+2 of each canyon (fewer when its weather window is
+        short), with its J0 basis (the values shown with the estimate)."""
+        rows: list[FeatureRow] = []
         bases: list[dict[str, float | None] | None] = []
         for index, (inputs, today) in enumerate(items):
             first_values = None
@@ -171,19 +197,43 @@ class ModelRunner:
                     continue
                 if first_values is None:
                     first_values = values
-                rows[min(horizon, 1)].append((index, horizon, target, [self.F.finalize_value(values.get(n)) for n in self.feature_names]))
+                rows.append(FeatureRow(index, horizon, target, values))
             bases.append({name: first_values.get(name) for name in BASIS_FEATURES} if first_values else None)
-        estimates: list[list[DayEstimate]] = [[] for _ in items]
-        for group, group_rows in rows.items():
-            if not group_rows:
+        return rows, bases
+
+    def matrix(self, rows: list[FeatureRow]) -> np.ndarray:
+        """The model inputs of [rows], in this model's feature order."""
+        return np.array([[self.F.finalize_value(row.values.get(n)) for n in self.feature_names] for row in rows], dtype=np.float32).reshape(
+            len(rows), len(self.feature_names)
+        )
+
+    def missing_features(self, rows: list[FeatureRow]) -> list[str]:
+        """Features of this model the feature path does not compute (a shadow model ahead of it)."""
+        return [n for n in self.feature_names if rows and n not in rows[0].values]
+
+    def decide_rows(self, rows: list[FeatureRow], matrix: np.ndarray | None = None) -> list[DayEstimate]:
+        """One estimate per row, in the order of [rows]: J0 rows by the J0 model, the others by the
+        horizon model."""
+        matrix = self.matrix(rows) if matrix is None else matrix
+        out: list[DayEstimate | None] = [None] * len(rows)
+        for group in (0, 1):
+            indexes = [i for i, row in enumerate(rows) if min(row.horizon, 1) == group]
+            if not indexes:
                 continue
-            matrix = np.array([row[3] for row in group_rows], dtype=np.float32)
-            decided = self._decide(group, [(h, t, None) for _, h, t, _ in group_rows], self.probabilities(group, matrix))
-            for (index, _, _, _), estimate in zip(group_rows, decided):
-                estimates[index].append(estimate)
-        for found in estimates:
-            found.sort(key=lambda e: e.horizon)
-        return list(zip(estimates, bases))
+            decided = self._decide(group, [(rows[i].horizon, rows[i].target, None) for i in indexes], self.probabilities(group, matrix[indexes]))
+            for i, estimate in zip(indexes, decided):
+                out[i] = estimate
+        return out  # type: ignore[return-value]
+
+    @staticmethod
+    def group(rows: list[FeatureRow], estimates: list[DayEstimate], count: int) -> list[list[DayEstimate]]:
+        """[estimates] of [rows] gathered by canyon (the index of its item), by horizon."""
+        found: list[list[DayEstimate]] = [[] for _ in range(count)]
+        for row, estimate in zip(rows, estimates):
+            found[row.item].append(estimate)
+        for estimates_of in found:
+            estimates_of.sort(key=lambda e: e.horizon)
+        return found
 
     def probabilities(self, group: int, matrix: np.ndarray) -> np.ndarray:
         trees, net, weight, network = self.models[group]

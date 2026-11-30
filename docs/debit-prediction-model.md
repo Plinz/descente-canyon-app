@@ -182,6 +182,33 @@ référence (`modele_statistique/golden_vectors.json`) vérifient maintenant le 
 serveur (`server/tests/test_predictions_model.py`). Les sections ci-dessous décrivent les étapes
 précédentes, quand l'app faisait le calcul.
 
+### Journal des estimations et modèle fantôme (30/11/2026)
+
+Toutes les évaluations de ce document (walk-forward compris) donnent au modèle la météo ERA5 du jour
+visé, c'est-à-dire une prévision parfaite, et les pluviomètres et reports tels qu'ils sont connus après
+coup, à quelques retards simulés près. En service, le serveur lit les prévisions IFS de J0 à J+2, et
+seulement ce qui est publié à l'heure du calcul. La justesse réelle à J+1 et J+2 n'est donc pas
+mesurée par le walk-forward.
+
+Le serveur garde maintenant un journal de ce qu'il annonce (`server/dcserver/predictions/journal.py`) :
+pour chaque canyon, jour et horizon, et pour chaque heure de passage (00:20, 06:40, 12:40, 18:40 UTC,
+la première estimation de chaque créneau), les probabilités des six niveaux, le niveau et le risque
+affichés, la version du modèle et les 116 variables que le modèle a lues. Les estimations attendent
+30 jours un débit signalé ; celles qui en reçoivent un sont gardées pour toujours avec lui (environ
+9 000 reports par an, dont 1 400 à 1 800 par mois de mai à août et moins de 300 en hiver). Ce journal
+sert à :
+
+* mesurer la justesse réelle (RPS, exactitude, gros débits repérés) par horizon et heure de calcul,
+  sur la page Serveur de l'outil d'administration ;
+* constituer, saison après saison, un jeu d'entraînement aux conditions réelles (prévisions et non
+  réanalyse), exporté par `server/tools/journal_export.py`, pour réentraîner ou recalibrer le modèle
+  J+1/J+2 ;
+* comparer un **modèle fantôme** au modèle publié sur les mêmes reports : un modèle déposé dans
+  `modele_statistique/shadow/` (mêmes fichiers que le modèle publié, et son `feature_spec.json` s'il
+  lit d'autres variables) est calculé à chaque passage sur les mêmes valeurs et gardé dans le journal,
+  sans être publié. Il ne remplace pas le walk-forward (36 000 reports de test contre quelques
+  milliers par saison), mais vérifie qu'un gain mesuré hors ligne tient en service.
+
 ### Dans l'app : historique, listes, sorties prévues (v8, novembre 2026)
 
 * **Historique du canyon à jour.** L'estimation partait de la liste de débits enregistrée sur le

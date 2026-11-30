@@ -8,10 +8,12 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from dcserver import manifest
 from dcserver.predictions import job as J
+from dcserver.predictions import journal as JL
 from dcserver.predictions import weather as W
 from dcserver.predictions.gauges import parse_meteo_france_hourly
 
@@ -138,6 +140,19 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert {"histDaysSinceLast", "wPrecip3d", "mfCount"} <= set(canyon["basis"])
     assert published["liveCheck"]["byHorizon"][0]["horizon"] == 0
 
+    # The journal keeps every estimate (morning slot) with the feature values the model read.
+    journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
+    rows = journal.execute("SELECT canyon_id, horizon, slot, shadow, probabilities FROM estimate").fetchall()
+    assert len(rows) == 9 and {r[2] for r in rows} == {1} and {r[3] for r in rows} == {0}
+    first = next(r for r in rows if r[0] == 23222 and r[1] == 0)
+    assert JL.unpack_probabilities(first[4]) == pytest.approx(canyon["days"][0][2], abs=1e-4)
+    values = [JL.unpack_features(v) for (v,) in journal.execute("SELECT vals FROM features")]
+    names = json.loads((REPO / "modele_statistique/feature_spec.json").read_text())["features"]
+    assert len(values) == 9 and all(len(v) == len(names) for v in values)
+    journal.close()
+    assert report["journal"]["pending"] == 9 and report["journal"]["kept"] == 0
+    assert "shadow" not in report
+
     # The canyons of one cell get the cell's rain and their own temperature.
     store = W.WeatherStore(job_settings.data_dir / "predictions" / "weather.sqlite3")
     high, low = store.located(23222), store.located(23223)
@@ -154,6 +169,65 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert again["published"] is True
     assert fake.calls == []
     assert again["weather"]["forecast"] == 0 and again["weather"]["archiveRefresh"] == 0
+    # Same slot: the first estimate stays.
+    assert again["journal"]["pending"] == 9
+
+
+@pytest.mark.slow
+def test_a_failing_journal_never_stops_the_estimates(job_settings, public_key, monkeypatch):
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(JL.Journal, "record", broken)
+    monkeypatch.setattr(JL.Journal, "update", broken)
+    report = J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    assert report["published"] is True and report["estimated"] == 3
+    assert "disk is full" in report["journalError"]
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    published = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))
+    assert published["liveCheck"] is None and len(published["canyons"]) == 3
+
+
+@pytest.mark.slow
+def test_the_shadow_model_is_recorded_on_the_same_inputs_and_never_published(job_settings, public_key, tmp_path):
+    J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    alone = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))
+
+    # A shadow model: the published one without its network (trees only).
+    shadow_dir = tmp_path / "shadow"
+    shadow_dir.mkdir()
+    for name in ("model.trees", "model_horizon.trees"):
+        (shadow_dir / name).write_bytes((REPO / "modele_statistique" / name).read_bytes())
+    thresholds = json.loads((REPO / "modele_statistique/thresholds.json").read_text())
+    thresholds.pop("network")
+    thresholds["horizonModel"].pop("network")
+    (shadow_dir / "thresholds.json").write_text(json.dumps(thresholds))
+    settings = replace(job_settings, shadow_model_dir=shadow_dir)
+    report = J.run(settings, sources=sources(FakeOpenMeteo(), [], clock=lambda: NOW + 6 * 3600))
+
+    assert report["shadow"]["model"] != report["modelVersion"]
+    assert report["shadow"]["missingFeatures"] == [] and "error" not in report["shadow"]
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    published = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))
+    assert published["modelVersion"] == alone["modelVersion"]
+    journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
+    noon = journal.execute("SELECT shadow, COUNT(*) FROM estimate WHERE slot = 2 GROUP BY shadow").fetchall()
+    main = {(c, h): JL.unpack_probabilities(b) for c, h, b in journal.execute("SELECT canyon_id, horizon, probabilities FROM estimate WHERE slot = 2 AND shadow = 0")}
+    trees = {(c, h): JL.unpack_probabilities(b) for c, h, b in journal.execute("SELECT canyon_id, horizon, probabilities FROM estimate WHERE slot = 2 AND shadow = 1")}
+    features = journal.execute("SELECT COUNT(*) FROM features WHERE slot = 2").fetchone()[0]
+    journal.close()
+    assert dict(noon) == {0: 9, 1: 9}
+    # Features of the published model only.
+    assert features == 9
+    assert set(main) == set(trees) and any(abs(main[k] - trees[k]).max() > 1e-4 for k in main)
+    # The published file holds the published model's estimates.
+    day0 = published["canyons"]["23222"]["days"][0]
+    assert main[(23222, 0)] == pytest.approx(day0[2], abs=1e-4)
+
+    # The shadow is the published model: skipped.
+    same = replace(job_settings, shadow_model_dir=REPO / "modele_statistique")
+    assert J.run(same, sources=sources(FakeOpenMeteo(), [], clock=lambda: NOW + 7 * 3600))["shadow"]["skipped"] == "SAME_AS_PUBLISHED"
 
 
 @pytest.mark.slow
@@ -269,6 +343,10 @@ def test_a_new_report_is_estimated_again_within_the_quarter_of_an_hour(job_setti
     # Seen once: the next quarter of an hour has nothing to do.
     again = J.run_reports(job_settings, sources=sources(fake, pages, clock=lambda: later + 900))
     assert again["newReports"] == 0 and again["published"] is False
+    # The journal keeps the estimates of the full runs only.
+    journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
+    assert journal.execute("SELECT COUNT(*) FROM estimate").fetchone()[0] == 9
+    journal.close()
 
 
 def test_the_reports_run_gives_way_and_the_full_run_waits(settings, tmp_path):
@@ -327,23 +405,110 @@ def test_without_a_catalog_the_job_waits_for_the_catalog_job(settings):
     assert report["aborted"] == "NO_CATALOG"
 
 
+class Estimate:
+    def __init__(self, day, horizon, rank, level, probabilities=None):
+        self.date, self.horizon, self.rank, self.level = day, horizon, rank, level
+        self.probabilities = probabilities or [1.0 if i == rank else 0.0 for i in range(6)]
+        self.high_threshold = 0.27
+
+
+def at(day: date, hour: int) -> float:
+    return datetime(day.year, day.month, day.day, hour, 40, tzinfo=timezone.utc).timestamp()
+
+
 def test_live_check_scores_the_first_estimate_against_the_reports(tmp_path):
-    live = J.LiveCheck(tmp_path / "live.sqlite3")
-
-    class Estimate:
-        def __init__(self, day, horizon, rank, level):
-            self.date, self.horizon, self.rank, self.level = day, horizon, rank, level
-
+    journal = JL.Journal(tmp_path)
     today = date(2026, 11, 25)
-    live.record(1, [Estimate(today, 0, 3, "HIGH"), Estimate(today + timedelta(days=1), 1, 2, "MEDIUM")], 0.0)
-    live.record(1, [Estimate(today, 0, 0, "LOW")], 10.0)  # later estimate of the same day: ignored
-    live.record(2, [Estimate(today, 0, 1, "LOW")], 0.0)
+    journal.record(at(today, 0), "m1", [JL.Logged(1, Estimate(today, 0, 3, "HIGH")), JL.Logged(1, Estimate(today + timedelta(days=1), 1, 2, "MEDIUM"))])
+    journal.record(at(today, 0) + 10, "m1", [JL.Logged(1, Estimate(today, 0, 0, "LOW"))])  # same slot: ignored
+    journal.record(at(today, 6), "m1", [JL.Logged(1, Estimate(today, 0, 4, "HIGH"))])  # later slot: kept, not the first
+    journal.record(at(today, 0), "m1", [JL.Logged(2, Estimate(today, 0, 1, "LOW"))])
     reports = {1: [(W.epoch_day(today), 4)], 2: [(W.epoch_day(today), 3)]}
-    scores = live.score(lambda canyon_id: reports.get(canyon_id, []), today)
-    live.close()
+    scores = journal.score(lambda canyon_id: reports.get(canyon_id, []), today, at(today, 12))
     j0 = scores["byHorizon"][0]
     assert j0 == {"horizon": 0, "reports": 2, "exact": 0, "withinOne": 1, "highReports": 2, "highCaught": 1, "highShown": 1, "highShownRight": 1}
     assert scores["byHorizon"][1]["reports"] == 0
+    summary = journal.summary(today)
+    by_slot = {(r["slot"], r["horizon"]): r for r in summary["rows"]}
+    assert by_slot[(0, 0)]["reports"] == 2 and by_slot[(1, 0)]["exact"] == 1
+    assert by_slot[(1, 0)]["rps"] == 0.0
+    # Canyon 1 J+1 waits for its day; the matched estimates are kept for good.
+    assert summary["pending"] == 1 and summary["kept"] == 3
+    journal.close()
+
+
+def test_the_journal_keeps_matched_estimates_and_forgets_the_others(tmp_path):
+    journal = JL.Journal(tmp_path)
+    day = date(2026, 6, 1)
+    features = np.arange(181, dtype=np.float32)
+    journal.record(at(day, 6), "m1", [JL.Logged(1, Estimate(day, 0, 2, "MEDIUM"), features), JL.Logged(2, Estimate(day, 0, 2, "MEDIUM"), features)], feature_names=[f"f{i}" for i in range(181)])
+    reports = {1: [(W.epoch_day(day), 3)]}
+    journal.score(lambda canyon_id: reports.get(canyon_id, []), day, at(day, 12))
+    # The report of canyon 1 is edited the next day: its rank follows, its first sighting stays.
+    reports[1] = [(W.epoch_day(day), 2)]
+    journal.score(lambda canyon_id: reports.get(canyon_id, []), day + timedelta(days=1), at(day + timedelta(days=1), 12))
+    later = day + timedelta(days=JL.PENDING_DAYS + 1)
+    journal.score(lambda canyon_id: reports.get(canyon_id, []), later, at(later, 12))
+    journal.close()
+
+    kept = sqlite3.connect(tmp_path / JL.JOURNAL)
+    assert kept.execute("SELECT canyon_id FROM estimate").fetchall() == [(1,)]
+    assert kept.execute("SELECT rank, first_seen FROM report").fetchall() == [(2, at(day, 12))]
+    (blob,) = kept.execute("SELECT vals FROM features").fetchone()
+    assert JL.unpack_features(blob).tolist() == features.tolist()
+    assert json.loads(kept.execute("SELECT names FROM feature_set").fetchone()[0])[3] == "f3"
+    kept.close()
+    pending = sqlite3.connect(tmp_path / JL.PENDING)
+    # Canyon 2 got no report within PENDING_DAYS: forgotten.
+    assert pending.execute("SELECT COUNT(*) FROM estimate").fetchone()[0] == 0
+    assert pending.execute("SELECT COUNT(*) FROM features").fetchone()[0] == 0
+    pending.close()
+
+
+def test_the_journal_takes_over_the_estimates_of_the_old_live_check(tmp_path):
+    today = date(2026, 11, 25)
+    legacy = sqlite3.connect(tmp_path / JL.LEGACY)
+    legacy.execute(
+        "CREATE TABLE estimate (canyon_id INTEGER NOT NULL, day INTEGER NOT NULL, horizon INTEGER NOT NULL, "
+        "rank INTEGER NOT NULL, level TEXT NOT NULL, made_at REAL NOT NULL, PRIMARY KEY (canyon_id, day, horizon))"
+    )
+    legacy.execute("INSERT INTO estimate VALUES (1, ?, 0, 2, 'MEDIUM', ?)", (W.epoch_day(today), at(today, 0)))
+    legacy.commit()
+    legacy.close()
+    journal = JL.Journal(tmp_path)
+    assert not (tmp_path / JL.LEGACY).exists()
+    scores = journal.score(lambda canyon_id: [(W.epoch_day(today), 2)], today, at(today, 12))
+    assert scores["byHorizon"][0]["reports"] == 1 and scores["byHorizon"][0]["exact"] == 1
+    assert journal.summary(today)["rows"][0]["model"] == "legacy" and journal.summary(today)["rows"][0]["rps"] is None
+    journal.close()
+
+
+def test_the_shadow_model_is_compared_with_the_published_one_on_the_same_estimates(tmp_path):
+    journal = JL.Journal(tmp_path)
+    day = date(2026, 7, 1)
+    sharp = [0.0, 0.0, 0.9, 0.1, 0.0, 0.0]
+    vague = [0.1, 0.2, 0.4, 0.2, 0.1, 0.0]
+    journal.record(at(day, 6), "main", [JL.Logged(1, Estimate(day, 0, 2, "MEDIUM", vague)), JL.Logged(2, Estimate(day, 0, 2, "MEDIUM", vague))])
+    journal.record(at(day, 6), "candidate", [JL.Logged(1, Estimate(day, 0, 2, "MEDIUM", sharp))], shadow=True)
+    journal.score(lambda canyon_id: [(W.epoch_day(day), 2)], day, at(day, 12))
+    summary = journal.summary(day)
+    journal.close()
+    (pair,) = summary["shadowVsMain"]
+    assert pair["pairs"] == 1 and pair["horizon"] == 0 and pair["slot"] == 1
+    assert pair["rpsShadow"] < pair["rpsMain"]
+    assert pair["rpsMain"] == pytest.approx(JL.rps(np.array(vague), 2), abs=1e-5)
+    main = next(r for r in summary["rows"] if not r["shadow"])
+    assert main["reports"] == 2
+
+
+def test_the_rps_matches_the_walk_forward_measure(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts/debit_model"))
+    import evaluation
+
+    probabilities = np.array([[0.1, 0.2, 0.4, 0.2, 0.1, 0.0], [0.0, 0.0, 0.0, 0.1, 0.6, 0.3]])
+    truth = np.array([2, 5])
+    expected = evaluation.ranked_probability_score(truth, probabilities)
+    assert np.mean([JL.rps(p, t) for p, t in zip(probabilities, truth)]) == pytest.approx(expected)
 
 
 def test_hourly_gauges_sum_yesterday_and_estimate_the_missing_hours():
@@ -358,3 +523,28 @@ def test_hourly_gauges_sum_yesterday_and_estimate_the_missing_hours():
     table = parse_meteo_france_hourly(lines, date(2026, 11, 25))
     assert set(table) == {"38185001"}
     assert table["38185001"] == pytest.approx(17 + 0.125 * 3 * math.sqrt(17))
+
+
+def test_the_journal_export_holds_the_estimates_reports_and_features(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("journal_export", REPO / "server/tools/journal_export.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    journal = JL.Journal(tmp_path)
+    day = date(2026, 6, 1)
+    features = np.linspace(0, 1, 5, dtype=np.float32)
+    journal.record(at(day, 6), "main", [JL.Logged(1, Estimate(day, 0, 2, "MEDIUM"), features)], feature_names=[f"f{i}" for i in range(5)])
+    journal.record(at(day, 6), "candidate", [JL.Logged(1, Estimate(day, 0, 3, "HIGH"))], shadow=True)
+    journal.score(lambda canyon_id: [(W.epoch_day(day), 2)], day, at(day, 12))
+    journal.close()
+
+    result = tool.export(tmp_path / JL.JOURNAL, tmp_path / "out.npz")
+    assert result == {"estimates": 2, "withFeatures": 1, "output": str(tmp_path / "out.npz")}
+    data = np.load(tmp_path / "out.npz")
+    assert data["model"].tolist() == ["main", "candidate"] and data["shadow"].tolist() == [False, True]
+    assert data["report_rank"].tolist() == [2, 2] and data["rank"].tolist() == [2, 3]
+    set_id = int(data["feature_set"][0])
+    assert data["feature_set"][1] == -1 and data[f"feature_rows_{set_id}"].tolist() == [0]
+    assert data[f"features_{set_id}"][0].tolist() == features.tolist()
+    assert data[f"feature_names_{set_id}"].tolist() == [f"f{i}" for i in range(5)]
