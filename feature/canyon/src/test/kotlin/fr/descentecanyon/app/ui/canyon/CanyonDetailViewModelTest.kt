@@ -20,7 +20,6 @@ import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.Debit
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
 import fr.descentecanyon.app.domain.model.EdfPracticabilityReference
 import fr.descentecanyon.app.domain.model.EdfPracticabilitySample
@@ -35,7 +34,6 @@ import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.Regulation
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.AppServerRepository
@@ -653,16 +651,8 @@ class CanyonDetailViewModelTest {
     )
 
     private fun predictions() = CanyonDebitPredictions(
-        target = WeatherTarget(
-            latitude = 43.75,
-            longitude = 6.25,
-            source = WeatherLocationSource.WATERSHED_CENTER,
-        ),
         timezone = "UTC",
-        fetchedAt = Instant.parse("2026-03-26T12:00:00Z"),
-        lookupSource = RuntimeLookupSource.CANYON,
-        usedWeatherCache = false,
-        policy = DebitPredictionPolicy.SAFETY_FIRST,
+        computedAt = Instant.parse("2026-03-26T12:00:00Z"),
         predictions = listOf(
             DailyDebitPrediction(
                 date = java.time.LocalDate.of(2026, 3, 26),

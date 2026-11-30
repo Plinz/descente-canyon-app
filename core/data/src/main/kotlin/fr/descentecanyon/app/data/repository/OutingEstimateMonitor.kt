@@ -9,11 +9,12 @@ import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
-import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -35,16 +36,16 @@ data class OutingFlowAlert(
 
 /**
  * Keeps the flow estimates of the planned outings fresh, in the background: the evening before and
- * the morning of an outing, the estimate of each of its canyons is computed again with the reports
- * read again from the site, and saved (the plan shows it offline, in the mountains). When the day of
- * an outing becomes a high-flow risk, it is told once; the risk falling back re-arms the alert.
+ * the morning of an outing, the server's file is read again and kept (the plan shows it offline, in
+ * the mountains). When the day of an outing becomes a high-flow risk at one of its canyons, it is
+ * told once; the risk falling back re-arms the alert.
  */
 @Singleton
 class OutingEstimateMonitor @Inject constructor(
     private val outingRepository: OutingRepository,
     private val canyonRepository: CanyonRepository,
-    private val debitRepository: DebitRepository,
     private val predictionRepository: DebitPredictionRepository,
+    private val appServer: AppServerRepository,
     private val keyValueDao: KeyValueDao,
     private val connectivityObserver: ConnectivityObserver,
     private val clock: Clock,
@@ -56,9 +57,10 @@ class OutingEstimateMonitor @Inject constructor(
         return outings.any { it.start.isAfter(now) }
     }
 
-    /** Computes the estimates again (online) and returns the outings whose day just became a high-flow risk. */
+    /** Reads the estimates again (online) and returns the outings whose day just became a high-flow risk. */
     suspend fun refresh(): List<OutingFlowAlert> {
         if (!connectivityObserver.isCurrentlyOnline()) return emptyList()
+        appServer.refreshIfOlderThan(ESTIMATES_MAX_AGE)
         val now = clock.instant()
         val alerts = mutableListOf<OutingFlowAlert>()
         val outings = outingRepository.observeAll().first().filter { it.start.isAfter(now) }
@@ -74,12 +76,7 @@ class OutingEstimateMonitor @Inject constructor(
                 val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(zone)), outingDay).toInt()
                 if (horizon !in 0..LAST_ESTIMATED_DAY) continue
                 day = outingDay
-                // The reports of the last hours are the best input: read again, unless just read.
-                val reports = debitRepository.refreshDebits(canyonId, REPORTS_MAX_AGE_MS).getOrNull()
-                val prediction = predictionRepository.getPredictions(reports?.let { detail.copy(debits = it) } ?: detail)
-                    .getOrNull()
-                    ?.forDate(outingDay)
-                    ?: continue
+                val prediction = predictionRepository.getCachedPredictions(canyonId)?.forDate(outingDay) ?: continue
                 if (prediction.level != PredictedDebitLevel.HIGH) continue
                 flagged += canyonId
                 val already = alerted[outing.id]?.takeIf { it.day == outingDay.toString() }?.canyonIds.orEmpty()
@@ -131,8 +128,8 @@ class OutingEstimateMonitor @Inject constructor(
         /** The model estimates today and the next two days. */
         const val LAST_ESTIMATED_DAY = 2
 
-        /** Reports read less than half an hour ago are not read again. */
-        const val REPORTS_MAX_AGE_MS = 30L * 60L * 1000L
+        /** A file read less than half an hour ago is not read again. */
+        val ESTIMATES_MAX_AGE: Duration = Duration.ofMinutes(30)
 
         val json = Json { ignoreUnknownKeys = true }
     }

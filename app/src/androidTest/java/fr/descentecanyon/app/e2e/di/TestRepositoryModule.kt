@@ -6,7 +6,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import fr.descentecanyon.app.data.repository.AccidentReportRepositoryImpl
 import fr.descentecanyon.app.data.repository.CanyonNotesRepositoryImpl
-import fr.descentecanyon.app.data.repository.DebitPredictionSupportRepositoryImpl
 import fr.descentecanyon.app.data.repository.ForumUserRepositoryImpl
 import fr.descentecanyon.app.data.repository.LogbookRepositoryImpl
 import fr.descentecanyon.app.data.repository.NotificationCenterRepositoryImpl
@@ -25,7 +24,6 @@ import fr.descentecanyon.app.domain.repository.AuthRepository
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
-import fr.descentecanyon.app.domain.repository.DebitPredictionSupportRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.DebitSubmissionRepository
 import fr.descentecanyon.app.domain.repository.DriveTimeRepository
@@ -104,9 +102,6 @@ object TestRepositoryModule {
 
     @Provides @Singleton
     fun provideWeatherRepository(fake: FakeWeatherRepository): WeatherRepository = fake
-
-    @Provides @Singleton
-    fun provideDebitPredictionSupportRepository(impl: DebitPredictionSupportRepositoryImpl): DebitPredictionSupportRepository = impl
 
     @Provides @Singleton
     fun provideForumUserRepository(impl: ForumUserRepositoryImpl): ForumUserRepository = impl

@@ -9,13 +9,10 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DebitLiveCheck
 import fr.descentecanyon.app.domain.model.DebitLiveCheckHorizon
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
+import fr.descentecanyon.app.domain.model.DebitPredictionBasis
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
-import fr.descentecanyon.app.domain.model.WeatherTarget
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -23,21 +20,24 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The debit estimates the server computed for every canyon (a few times a day), kept as downloaded
- * (gzipped JSON, checked against the signed manifest) and read once in memory.
+ * The debit estimates the server computed for every canyon, kept as downloaded (gzipped JSON,
+ * checked against the signed manifest) and read once in memory.
  *
- * An estimate is used only while it is the one of today in the canyon's time zone and less than
- * [MAX_AGE] old; otherwise the phone computes it as before.
+ * The file is current while its first day is today in the canyon's time zone and it is less than
+ * [MAX_AGE] old. Older, up to [KEPT_MAX_AGE] (no network in the mountains, no newer file yet), its
+ * days still to come are shown as an earlier estimate.
  */
 @Singleton
 class ServerPredictionStore internal constructor(private val directory: File, private val json: Json, private val clock: Clock) {
@@ -74,51 +74,43 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         directory.deleteRecursively()
     }
 
-    /** The server's estimate of [canyonId] when it is still today's, null otherwise. */
+    /** The estimate of [canyonId]: today's, or the days still to come of an earlier file; null without any. */
     fun predictions(canyonId: Int, reliability: DebitPredictionReliability? = null): CanyonDebitPredictions? {
-        val estimates = estimates() ?: return null
+        val estimates = kept() ?: return null
         val canyon = estimates.canyons[canyonId.toString()] ?: return null
-        val predictions = runCatching { toDomain(estimates, canyon, reliability) }.getOrNull() ?: return null
-        return predictions.takeIf { isCurrent(it) }
+        return runCatching { toDomain(estimates, canyon, reliability, clock.instant()) }.getOrNull()
     }
 
     /**
-     * The server's estimates of [date] for [canyonIds], by canyon id: only today's file (see
-     * [predictions]), and only the day asked, read without building the whole estimate of each
-     * canyon, so a list of thousands of canyons costs a few milliseconds.
+     * The estimates of [date] for [canyonIds], by canyon id, read without building the whole
+     * estimate of each canyon, so a list of thousands of canyons costs a few milliseconds. Only a
+     * day still to come in the canyon's time zone.
      */
     fun dailyFor(canyonIds: Collection<Int>, date: LocalDate): Map<Int, DailyDebitPrediction> {
-        val estimates = estimates() ?: return emptyMap()
+        val estimates = kept() ?: return emptyMap()
         val now = clock.instant()
-        if (Duration.between(Instant.ofEpochSecond(estimates.computedAt), now) >= MAX_AGE) return emptyMap()
         val wanted = date.toString()
-        val todayByZone = HashMap<String, String>()
+        val todayByZone = HashMap<String, LocalDate>()
         val result = HashMap<Int, DailyDebitPrediction>()
         for (canyonId in canyonIds) {
             val canyon = estimates.canyons[canyonId.toString()] ?: continue
-            val first = canyon.days.firstOrNull() ?: continue
-            val today = todayByZone.getOrPut(canyon.tz) {
-                now.atZone(runCatching { ZoneId.of(canyon.tz) }.getOrDefault(ZoneId.of("UTC"))).toLocalDate().toString()
-            }
-            // The file of an earlier day: the phone computes these again.
-            if (first.firstOrNull()?.jsonPrimitive?.content != today) continue
+            val today = todayByZone.getOrPut(canyon.tz) { now.atZone(zoneOf(canyon.tz)).toLocalDate() }
+            if (date.isBefore(today)) continue
             val day = canyon.days.firstOrNull { it.firstOrNull()?.jsonPrimitive?.content == wanted } ?: continue
-            runCatching { dailyPrediction(day) }.getOrNull()?.let { result[canyonId] = it }
+            runCatching { dailyPrediction(day, today) }.getOrNull()?.let { result[canyonId] = it }
         }
         return result
     }
 
     /** Epoch day of the last report the server knew for [canyonId] when it computed its estimate. */
-    fun lastReportDay(canyonId: Int): Long? = estimates()?.canyons?.get(canyonId.toString())?.last
+    fun lastReportDay(canyonId: Int): Long? = kept()?.canyons?.get(canyonId.toString())?.last
 
     fun liveCheck(): DebitLiveCheck? = estimates()?.liveCheck?.let(::toDomain)
 
-    private fun isCurrent(predictions: CanyonDebitPredictions): Boolean {
-        val now = clock.instant()
-        val zone = runCatching { ZoneId.of(predictions.timezone) }.getOrDefault(ZoneId.of("UTC"))
-        val first = predictions.predictions.firstOrNull() ?: return false
-        return first.date == now.atZone(zone).toLocalDate() && Duration.between(predictions.computedAt, now) < MAX_AGE
-    }
+    /** The file, while it may still cover today. */
+    private fun kept(): ServerPredictionsDto? = estimates()?.takeIf { age(it) < KEPT_MAX_AGE }
+
+    private fun age(file: ServerPredictionsDto): Duration = Duration.between(Instant.ofEpochSecond(file.computedAt), clock.instant())
 
     @Synchronized
     private fun estimates(): ServerPredictionsDto? {
@@ -144,38 +136,39 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         private const val HIGH_RANK = 3
         private const val LOW_RANK = 1
 
-        /** The server runs three times a day: an estimate older than this one missed two runs. */
+        /** The server runs four times a day: a file older than this one missed two runs. */
         val MAX_AGE: Duration = Duration.ofHours(14)
 
+        /** A file estimates today and the next two days: after that it has nothing left to show. */
+        val KEPT_MAX_AGE: Duration = Duration.ofDays(2)
+
+        /** [canyon]'s days from today on (null when none is left), current or from an earlier file. */
         internal fun toDomain(
             file: ServerPredictionsDto,
             canyon: ServerCanyonPredictionDto,
             reliability: DebitPredictionReliability?,
-        ): CanyonDebitPredictions {
+            now: Instant,
+        ): CanyonDebitPredictions? {
             val computedAt = Instant.ofEpochSecond(file.computedAt)
-            val date = canyon.days.firstOrNull()?.get(0)?.jsonPrimitive?.content?.let(LocalDate::parse)
+            val today = now.atZone(zoneOf(canyon.tz)).toLocalDate()
+            val days = canyon.days.map { dailyPrediction(it, today) }.filterNot { it.date.isBefore(today) }
+            if (days.isEmpty()) return null
+            // The file's first day is the day its inputs (basis) were read for.
+            val firstDay = canyon.days.firstOrNull()?.get(0)?.jsonPrimitive?.content?.let(LocalDate::parse)
+            val current = firstDay == today && Duration.between(computedAt, now) < MAX_AGE
             return CanyonDebitPredictions(
-                target = WeatherTarget(
-                    latitude = canyon.lat,
-                    longitude = canyon.lon,
-                    source = enumValueOrNull<WeatherLocationSource>(canyon.src) ?: WeatherLocationSource.UNKNOWN,
-                ),
                 timezone = canyon.tz,
-                fetchedAt = Instant.ofEpochSecond(canyon.wx),
-                lookupSource = enumValueOrNull<RuntimeLookupSource>(canyon.lookup) ?: RuntimeLookupSource.GLOBAL,
-                usedWeatherCache = false,
-                policy = enumValueOrNull<DebitPredictionPolicy>(file.policy) ?: DebitPredictionPolicy.BALANCED,
                 ordinalCutpoints = file.ordinalCutpoints,
-                predictions = canyon.days.map(::dailyPrediction),
+                predictions = days,
                 computedAt = computedAt,
-                basis = date?.let { DebitPredictionRepositoryImpl.basisOf(canyon.basis, it) },
+                isFromCache = !current,
+                basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
-                computedOnServer = true,
             )
         }
 
-        /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]`, decided as DebitModelPredictor does. */
-        private fun dailyPrediction(day: kotlinx.serialization.json.JsonArray): DailyDebitPrediction {
+        /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]`, its horizon counted from [today]. */
+        private fun dailyPrediction(day: JsonArray, today: LocalDate): DailyDebitPrediction {
             val distribution = day[2].jsonArray.map { it.jsonPrimitive.double }
             require(distribution.size == ORDINAL_DEBIT_LEVELS.size) { "Expected ${ORDINAL_DEBIT_LEVELS.size} probabilities" }
             val rank = day[3].jsonPrimitive.int.coerceIn(0, ORDINAL_DEBIT_LEVELS.lastIndex)
@@ -186,9 +179,10 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 rank <= LOW_RANK -> PredictedDebitLevel.LOW
                 else -> PredictedDebitLevel.MEDIUM
             }
+            val date = LocalDate.parse(day[0].jsonPrimitive.content)
             return DailyDebitPrediction(
-                date = LocalDate.parse(day[0].jsonPrimitive.content),
-                horizonDays = day[1].jsonPrimitive.int,
+                date = date,
+                horizonDays = ChronoUnit.DAYS.between(today, date).toInt(),
                 level = level,
                 probabilities = mapOf(
                     PredictedDebitLevel.LOW to distribution[0] + distribution[1],
@@ -201,6 +195,28 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 levelProbabilities = ORDINAL_DEBIT_LEVELS.withIndex().associate { (index, value) -> value to distribution[index] },
             )
         }
+
+        /** The inputs shown with the estimate of [date], read from its feature values (feature_spec.json names). */
+        internal fun basisOf(values: Map<String, Double?>, date: LocalDate): DebitPredictionBasis {
+            fun value(name: String): Double? = values[name]?.takeIf { it.isFinite() }
+            val daysSinceLast = value("histDaysSinceLast")?.toLong()
+            val lastLevel = value("histLastRank")?.toInt()?.let { ORDINAL_DEBIT_LEVELS.getOrNull(it) }
+            return DebitPredictionBasis(
+                lastReportDate = daysSinceLast?.takeIf { lastLevel != null }?.let { date.minusDays(it) },
+                lastReportLevel = lastLevel.takeIf { daysSinceLast != null },
+                reportsLast30Days = value("histCount30d")?.toInt() ?: 0,
+                neighborReports = value("nb7Count")?.toInt() ?: 0,
+                neighborAnomaly = value("nb7MeanAnom"),
+                rainLast3DaysMm = value("wPrecip3d"),
+                rainOnDayMm = value("wPrecipDay0"),
+                rainGaugeCount = value("mfCount")?.toInt() ?: 0,
+                yesterdayGaugeRainMm = value("mfAutoRain1"),
+                snowWaterMm = value("hSwe"),
+                snowMelt7DaysMm = value("hMelt7d"),
+            )
+        }
+
+        private fun zoneOf(name: String): ZoneId = runCatching { ZoneId.of(name) }.getOrDefault(ZoneId.of("UTC"))
 
         private fun toDomain(check: LiveCheckDto): DebitLiveCheck? {
             val since = runCatching { LocalDate.parse(check.since) }.getOrNull() ?: return null
@@ -219,7 +235,5 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 },
             )
         }
-
-        private inline fun <reified T : Enum<T>> enumValueOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
     }
 }

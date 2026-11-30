@@ -344,7 +344,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="edf_status_not_interpreted">EDF publishes this spot but does not yet provide an interpretable status.</string>
     <string name="edf_status_active_event">An EDF event is currently reported on this spot.</string>
     <string name="prediction_title">Flow estimate</string>
-    <string name="prediction_loading">Calculating estimate…</string>
+    <string name="prediction_loading">Loading the estimate…</string>
     <string name="prediction_unavailable">Estimate unavailable for this canyon.</string>
     <string name="prediction_info_cta">Understand the estimate</string>
     <string name="prediction_today">Today</string>
@@ -368,11 +368,11 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_info_training_title">Training data</string>
     <string name="prediction_info_stat_total_observations">%1$s past observations used in total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables considered by the model</string>
-    <string name="prediction_info_stat_canyon_count">%1$s canyons represented in the embedded data</string>
-    <string name="prediction_info_stat_massif_count">%1$s massifs represented in the embedded data</string>
-    <string name="prediction_info_stat_region_count">%1$s regions represented in the embedded data</string>
+    <string name="prediction_info_stat_canyon_count">%1$s canyons represented in the model\'s data</string>
+    <string name="prediction_info_stat_massif_count">%1$s massifs represented in the model\'s data</string>
+    <string name="prediction_info_stat_region_count">%1$s regions represented in the model\'s data</string>
     <string name="prediction_info_influence_title">What most influences the estimate</string>
-    <string name="prediction_info_influence_p1">The factors below are among the families of variables that currently weigh most in the embedded model.</string>
+    <string name="prediction_info_influence_p1">The factors below are among the families of variables that weigh most in the current model.</string>
     <string name="prediction_info_limits_title">Important limitations</string>
     <string name="prediction_info_limits_p1">The model does not see everything: it does not directly observe the canyon\'s real condition, water intakes, releases, very local storms, or recent changes in the field.</string>
     <string name="prediction_info_limits_p2">The estimate may be less relevant if the weather is incomplete, if the watershed is unknown, or if the canyon has few past observations and relies on a more general context.</string>
@@ -426,14 +426,14 @@ Search for a canyon and add it to your favorites.</string>
     <string name="weather_unavailable_now">Weather is unavailable right now.</string>
     <string name="edf_status_load_error_network">Could not retrieve EDF conditions right now.</string>
     <string name="edf_status_unavailable_now">EDF conditions are unavailable right now.</string>
-    <string name="prediction_load_error_network">Could not calculate the flow estimate right now.</string>
+    <string name="prediction_load_error_network">Could not get the flow estimate right now.</string>
     <string name="prediction_unavailable_now">Flow estimate is unavailable right now.</string>
     <string name="debits_load_error_network">Could not load flow reports right now.</string>
     <string name="debits_unavailable_now">Flow reports are unavailable right now.</string>
     <string name="photos_load_error_network">Could not load photos right now.</string>
     <string name="canyon_offline_banner">Offline: route page, flow reports, weather and estimate saved on the phone.</string>
     <string name="weather_offline">Offline: no forecast saved for this canyon.</string>
-    <string name="prediction_offline">Offline: the estimate needs the weather of the day.</string>
+    <string name="prediction_offline">Offline: no estimate of this canyon is kept on the phone.</string>
     <string name="edf_status_offline">Offline: EDF conditions unavailable.</string>
     <string name="debits_offline">Offline: no flow report saved for this canyon.</string>
     <string name="photos_offline">Offline: photos unavailable.</string>
@@ -680,7 +680,7 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="other">Based on %1$,d flow reports marked “Descended” on the site, all years together</item>
     </plurals>
     <string name="weather_storm_today_at">Thunderstorms forecast around %1$s: a flash flood can come even without rain where you are.</string>
-    <string name="prediction_offline_cached">Offline: estimate computed on %1$s</string>
+    <string name="prediction_offline_cached">Latest estimate received: %1$s</string>
     <string name="outing_plan_action">Plan the outing</string>
     <string name="outing_plan_for_day">Plan for %1$s</string>
     <string name="outing_underway_summary">Under way · back around %1$s</string>
@@ -1542,7 +1542,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_basis_snow_no_melt">Simulated snow on the watershed: %1$s mm of water</string>
     <string name="prediction_reliability">On this canyon, from %1$d to %2$d, what was shown turned out right %3$d times out of %4$d.</string>
     <string name="search_estimate_filter">Likely normal flow</string>
-    <string name="search_estimate_progress">Estimating the flow… %1$d of %2$d</string>
     <string name="notification_outing_high_flow_title_today">High flow possible today</string>
     <string name="notification_outing_high_flow_title_tomorrow">High flow possible tomorrow</string>
     <string name="notification_outing_high_flow_title_later">High flow possible the day after tomorrow</string>

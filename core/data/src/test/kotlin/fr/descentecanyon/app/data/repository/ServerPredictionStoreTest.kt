@@ -4,7 +4,6 @@ import fr.descentecanyon.app.data.remote.backend.ServerCanyonPredictionDto
 import fr.descentecanyon.app.data.remote.backend.ServerPredictionsDto
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -18,6 +17,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,9 +42,8 @@ class ServerPredictionStoreTest {
         val store = store(MORNING)
 
         val predictions = checkNotNull(store.predictions(23222))
-        assertTrue(predictions.computedOnServer)
+        assertFalse(predictions.isFromCache)
         assertEquals("Europe/Paris", predictions.timezone)
-        assertEquals(WeatherLocationSource.WATERSHED_CENTER, predictions.target.source)
         assertEquals(Instant.parse("2026-11-25T07:00:00Z"), predictions.computedAt)
         assertEquals(listOf(0, 1, 2), predictions.predictions.map { it.horizonDays })
         val today = predictions.predictions.first()
@@ -64,16 +63,30 @@ class ServerPredictionStoreTest {
     }
 
     @Test
-    fun `an estimate of an earlier day or older than fourteen hours is not used`() {
+    fun `an earlier file shows its days still to come as an earlier estimate, for two days`() {
         store(MORNING).install(fixture, SHA)
 
-        assertNull(store("2026-11-25T21:30:00Z").predictions(23222))
-        assertNull(store("2026-11-25T23:30:00Z").predictions(23222))
-        assertNotNull(store("2026-11-25T20:30:00Z").predictions(23222))
+        assertFalse(checkNotNull(store("2026-11-25T20:30:00Z").predictions(23222)).isFromCache)
+        // More than fourteen hours: no newer file came, the same days are shown as an earlier estimate.
+        val late = checkNotNull(store("2026-11-25T21:30:00Z").predictions(23222))
+        assertTrue(late.isFromCache)
+        assertEquals(LocalDate.of(2026, 11, 25), late.predictions.first().date)
+        assertNotNull(late.basis)
+        // The next day in Paris (no network in the mountains): tomorrow's estimate is today's.
+        val nextDay = checkNotNull(store("2026-11-25T23:30:00Z").predictions(23222))
+        assertTrue(nextDay.isFromCache)
+        assertEquals(listOf(LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 27)), nextDay.predictions.map { it.date })
+        assertEquals(listOf(0, 1), nextDay.predictions.map { it.horizonDays })
+        // The inputs were read for the file's first day: not shown with another day.
+        assertNull(nextDay.basis)
+        assertEquals(listOf(0), checkNotNull(store("2026-11-27T05:00:00Z").predictions(23222)).predictions.map { it.horizonDays })
+        // Two days later the file has nothing left to show.
+        assertNull(store("2026-11-27T07:00:01Z").predictions(23222))
+        assertNull(store("2026-11-27T07:00:01Z").lastReportDay(23222))
     }
 
     @Test
-    fun `the estimates of one day are read at once for a list, only from today's file`() {
+    fun `the estimates of one day are read at once for a list, any day still to come`() {
         store(MORNING).install(fixture, SHA)
         val ids = listOf(23222, 2257, 1)
 
@@ -86,9 +99,10 @@ class ServerPredictionStoreTest {
         assertEquals(2, dayAfter.getValue(23222).horizonDays)
 
         assertTrue(store(MORNING).dailyFor(ids, LocalDate.of(2026, 11, 28)).isEmpty())
-        // The next day (in Paris) or fourteen hours later, the file is not today's any more.
-        assertTrue(store("2026-11-25T23:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 26)).isEmpty())
-        assertTrue(store("2026-11-25T21:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 25)).isEmpty())
+        // The next day (in Paris): tomorrow's estimate is today's, yesterday's is gone.
+        assertEquals(0, store("2026-11-25T23:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 26)).getValue(23222).horizonDays)
+        assertTrue(store("2026-11-25T23:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 25)).isEmpty())
+        assertTrue(store("2026-11-27T07:00:01Z").dailyFor(ids, LocalDate.of(2026, 11, 27)).isEmpty())
     }
 
     @Test
@@ -119,10 +133,9 @@ class ServerPredictionStoreTest {
                     JsonPrimitive(0.27),
                 ),
             )
-            val canyon =
-                ServerCanyonPredictionDto(tz = "UTC", src = "ENTRY", lat = 45.0, lon = 6.0, lookup = "MASSIF", wx = 0, days = listOf(day))
+            val canyon = ServerCanyonPredictionDto(tz = "UTC", days = listOf(day))
             val file = ServerPredictionsDto(schema = 1, computedAt = 0, canyons = mapOf("1" to canyon))
-            return ServerPredictionStore.toDomain(file, canyon, null).predictions.single().level
+            return checkNotNull(ServerPredictionStore.toDomain(file, canyon, null, Instant.parse(MORNING))).predictions.single().level
         }
 
         assertEquals(PredictedDebitLevel.LOW, level(1, listOf(0.1, 0.6, 0.2, 0.05, 0.03, 0.02)))

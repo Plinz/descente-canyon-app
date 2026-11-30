@@ -82,7 +82,7 @@ bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTes
 | `evaluation.py` | Cumulative ordinal decision rule, threshold tuning, metrics. |
 | `train.py` | Walk-forward evaluation and final fit. |
 | `runtime_reference.py` | Single-prediction replica of the app path (golden vectors). |
-| `export_app_assets.py` | Writes `modele_statistique/` (with `canyon_reliability.json`: per-canyon walk-forward record of what the app shows) and `core/data/src/test/resources/debit/golden_vectors.json`. |
+| `export_app_assets.py` | Writes `modele_statistique/` (with `canyon_reliability.json`: per-canyon walk-forward record of what the app shows) and `modele_statistique/golden_vectors.json` (checked by `server/tests/test_predictions_model.py`). |
 | `tree_model.py` | Compact oblivious-tree format of the CatBoost models (`*.trees`, read by `ObliviousTreeModel.kt`); `export` converts final models alone. |
 | `network.py` | Network averaged with CatBoost: training (PyTorch), format `*.mlp` read by `NeuralNetworkModel.kt`, numpy reference. |
 

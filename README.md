@@ -12,9 +12,9 @@ estimer le débit probable d'un canyon pour les trois prochains jours.
   de débit, il lit le message publié (copie en lecture seule de « Ma liste de courses », oubliée à la déconnexion).
 - Données personnelles locales : favoris avec leur dernier débit connu, carnet de sorties, canyons consultés récemment, notes
   personnelles par canyon, nom et e-mail du dernier signalement.
-- Estimation du débit par un modèle exécuté sur l'appareil (moyenne d'un CatBoost et d'un petit réseau de neurones ;
-  météo Open-Meteo, pluviomètres Météo-France et MeteoSwiss, état hydrologique simulé), affichée en fourchette quand le
-  modèle hésite entre deux niveaux. Voir [docs/debit-prediction-model.md](docs/debit-prediction-model.md).
+- Estimation du débit calculée par le serveur de l'app pour tous les canyons (moyenne d'un CatBoost et d'un petit
+  réseau de neurones ; météo Open-Meteo, pluviomètres Météo-France et MeteoSwiss, état hydrologique simulé), de nouveau
+  dans le quart d'heure après un débit signalé, affichée en fourchette quand le modèle hésite entre deux niveaux. Voir [docs/debit-prediction-model.md](docs/debit-prediction-model.md).
 - Fiche canyon orientée décision : météo en une carte (alerte orage, pluie tombée sur 72 h et prévue sur 48 h avec
   graphique heure par heure et heures d'orage, 6 prochains jours, lever et coucher du soleil), canyons à moins de
   30 km avec leur dernier débit connu (plan B), répartition des débits signalés selon le mois. Les dernières
@@ -53,7 +53,7 @@ feature/settings         Réglages (thème, langue, notifications), sources des 
 feature/outing           Onglet Sorties (sorties, séjours, carnet en bref), préparation de sortie, sortie en cours, écran d'urgence
 feature/account          Onglet Moi (compte, suivis, contributions, mémos, données, accès aux réglages) et carnet : sorties, canyons, bilan, import de la liste de courses du site
 core/ui                  Design system, composants partagés, widget carte, ressources (chaînes en 6 langues)
-core/data                Bases Room, réseau (OkHttp + Jsoup), scraping, repositories, modèle de débit
+core/data                Bases Room, réseau (OkHttp + Jsoup), scraping, repositories, fichiers du serveur
 core/domain              Modèles, interfaces des repositories, cas d'usage, erreurs typées (Kotlin pur)
 core/testing             Outils de test partagés
 build-logic              Plugins de convention Gradle (descente.android.*, descente.jvm.library)
@@ -71,8 +71,8 @@ d'une autre fonctionnalité ; seul `app` assemble le tout (Hilt).
 | `user.db` (`UserDatabase`) | Favoris, débits en attente d'envoi, canyons récents, notes personnelles, caches (débits, photos, météo) | Conservée ; toute évolution du schéma exige une migration testée (`UserDatabaseMigrationTest`) |
 
 Les installations antérieures (base unique `descente_canyon_db`, versions ≤ 2.2) sont migrées une fois au démarrage
-par `LegacyDatabaseMigrator`. La sauvegarde Android (`data_extraction_rules.xml`) exclut le catalogue et le modèle,
-reconstruits depuis l'APK : sans cela, le quota de 25 Mo serait dépassé et aucune donnée ne serait sauvegardée.
+par `LegacyDatabaseMigrator`. La sauvegarde Android (`data_extraction_rules.xml`) exclut le catalogue et les fichiers
+du serveur, reconstruits depuis l'APK ou relus : sans cela, le quota de 25 Mo serait dépassé et aucune donnée ne serait sauvegardée.
 Une fiche dont le contenu a plus de 30 jours est rafraîchie depuis le site quand le réseau est disponible.
 
 ### Réseau et erreurs
@@ -111,7 +111,7 @@ schéma Room et intégrité, et l'installe au démarrage suivant ; tout échec l
 - JDK 25 (le démon Gradle le demande via `gradle/gradle-daemon-jvm.properties`)
 - Android SDK avec la plateforme 37 (compileSdk ; l'application cible Android 16, API 36)
 - Python 3 dans le `PATH` (`python3` ou `python`, sinon `-PpythonBinary=...`) : le build génère le catalogue embarqué
-  et les index du modèle à partir de `offline-data/` et `modele_statistique/`
+  à partir de `offline-data/`
 
 ## Commandes courantes
 
@@ -147,10 +147,10 @@ git config core.hooksPath .githooks
 | `offline-data/full/room-import/` | Export JSON du catalogue, source du `catalog.db` embarqué |
 | `data-overlay/`, `tools/overlay-merge/` | Canyons et enrichissements propres à l'application ([docs/overlay-architecture.md](docs/overlay-architecture.md)) |
 | `data-overlay/canyon-chains.json` | Enchaînements d'un canyon au suivant (à la suite, à pied avec le temps du topo, interdit dans le lit), relus à la main sur tout le catalogue ; après un nouveau scrap, `scripts/app/canyon_chain_candidates.py` liste les paires restant à relire |
-| `modele_statistique/` | Modèle de débit exporté (arbres CatBoost `*.trees`, réseaux `*.mlp`, seuils, tables de features) |
+| `modele_statistique/` | Modèle de débit exporté, lu par le serveur (arbres CatBoost `*.trees`, réseaux `*.mlp`, seuils, tables de features, vecteurs de référence) ; l'APK n'en garde que `metrics.json` et `canyon_reliability.json` |
 | `scripts/debit_model/` | Pipeline d'entraînement du modèle de débit ([README](scripts/debit_model/README.md)) |
 | `scripts/watersheds/`, `watershed-results/` | Calcul des bassins versants ([README](scripts/watersheds/README.md)) |
-| `scripts/app/` | Générateurs du catalogue embarqué et des index du modèle, appelés par le build |
+| `scripts/app/` | Générateurs du catalogue embarqué, appelés par le build |
 | `app/src/main/assets/canyon_seasonality.json` | Saison de chaque canyon (ses descentes « Parcouru » par mois et par débit, dès la première ; jamais celles des canyons voisins), précalculée par `scripts/app/generate_canyon_seasonality.py` à partir des débits de `scripts/debits/build_observation_dataset.py` ; à relancer après un nouveau scrap des débits |
 
 Le schéma du catalogue est exporté par Room dans `core/data/schemas/` ; le générateur

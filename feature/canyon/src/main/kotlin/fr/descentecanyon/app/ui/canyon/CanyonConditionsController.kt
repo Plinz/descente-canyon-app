@@ -223,7 +223,9 @@ class CanyonConditionsController @Inject constructor(
         val reportsChanged = predictionReports != null && detail.reportKey() != predictionReports
         // An estimate computed before midnight calls "today" what is now yesterday.
         val pastDay = !current.isLoadingPredictions && current.predictions?.isForAnEarlierDay() == true
-        val mustRecompute = (reportsChanged || predictionReloadRequested || pastDay) && online
+        // The page shows a report the estimate did not know: the server estimates it again within a quarter of an hour.
+        val behind = !current.isLoadingPredictions && current.predictions?.isBehind(detail) == true
+        val mustRecompute = (reportsChanged || predictionReloadRequested || pastDay || behind) && online
         val shouldLoad = current.predictions == null || current.predictionError != null ||
             (current.predictions.isFromCache && online) || mustRecompute
         if (!shouldLoad || (current.isLoadingPredictions && !mustRecompute)) return
@@ -295,6 +297,14 @@ class CanyonConditionsController @Inject constructor(
     private fun CanyonDebitPredictions.isForAnEarlierDay(): Boolean {
         val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("UTC"))
         return computedAt.atZone(zone).toLocalDate().isBefore(LocalDate.now(zone))
+    }
+
+    /** A report of a day before today (the reports the model reads) is newer than the last one the estimate knew. */
+    private fun CanyonDebitPredictions.isBehind(detail: CanyonDetail): Boolean {
+        val known = basis ?: return false
+        val today = LocalDate.now(runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("UTC")))
+        val newest = detail.debits.map { it.date }.filter { it.isBefore(today) }.maxOrNull() ?: return false
+        return known.lastReportDate?.isBefore(newest) ?: true
     }
 
     private companion object {

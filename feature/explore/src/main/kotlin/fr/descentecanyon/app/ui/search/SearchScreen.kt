@@ -528,13 +528,6 @@ fun SearchScreen(
                             }
                         }
                     }
-                    shownEstimates?.takeIf { it.isComputing }?.let { current ->
-                        Text(
-                            text = stringResource(R.string.search_estimate_progress, current.computedCount, current.computedIds.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
 
                     Spacer(modifier = Modifier.height(6.dp))
 

@@ -60,28 +60,16 @@ val hasReleaseSigning = listOf(
 
 val runtimeAssetsDirectory = layout.buildDirectory.dir("generated/runtime-assets/main")
 val prepackagedDatabaseAssetName = "catalog.db"
-val staticFeatureIndexAssetName = "canyon_static_features.index.json"
-val runtimeLookupCoreAssetName = "runtime_feature_lookups.core.json"
-val runtimeLookupCanyonsAssetName = "runtime_feature_lookups.canyons.json"
-val runtimeLookupIndexAssetName = "runtime_feature_lookups.canyons.index.json"
 val generatedPrepackagedDatabaseFile = layout.buildDirectory.file("generated/catalog-db/$prepackagedDatabaseAssetName")
 val prepackagedDatabaseGeneratorScript = rootProject.file("scripts/app/generate_prepackaged_room_db.py")
 val catalogHashesScript = rootProject.file("scripts/app/catalog_bundles.py")
 val generatedCatalogHashesFile = layout.buildDirectory.file("generated/catalog-db/catalog_hashes.json")
-val staticFeatureIndexGeneratorScript = rootProject.file("scripts/app/generate_static_feature_index.py")
-val runtimeLookupAssetGeneratorScript = rootProject.file("scripts/app/generate_runtime_lookup_assets.py")
 val prepackagedDatabaseSchemaFile = rootProject.file("core/data/schemas/fr.descentecanyon.app.data.local.catalog.CatalogDatabase/4.json")
 val canyonChainsFile = rootProject.file("data-overlay/canyon-chains.json")
 val recoveredGeoPointsFile = rootProject.file("data-overlay/recovered-geo-points.json")
 // Canyons added in the app and approved on its server (`dcserver canyons export`).
 val appCanyonsFile = rootProject.file("data-overlay/app-canyons.json")
 val prepackagedRoomImportDirectory = rootProject.file("offline-data/full/room-import")
-val staticFeaturesAssetFile = rootProject.file("modele_statistique/canyon_static_features.json")
-val runtimeLookupsAssetFile = rootProject.file("modele_statistique/runtime_feature_lookups.json")
-val generatedStaticFeatureIndexFile = layout.buildDirectory.file("generated/ml-indexes/$staticFeatureIndexAssetName")
-val generatedRuntimeLookupCoreFile = layout.buildDirectory.file("generated/ml-indexes/$runtimeLookupCoreAssetName")
-val generatedRuntimeLookupCanyonsFile = layout.buildDirectory.file("generated/ml-indexes/$runtimeLookupCanyonsAssetName")
-val generatedRuntimeLookupIndexFile = layout.buildDirectory.file("generated/ml-indexes/$runtimeLookupIndexAssetName")
 
 val generatePrepackagedRoomDatabase = tasks.register<Exec>("generatePrepackagedRoomDatabase") {
     group = "build"
@@ -131,53 +119,11 @@ val generateCatalogHashes = tasks.register<Exec>("generateCatalogHashes") {
     )
 }
 
-val generateStaticFeatureIndex = tasks.register<Exec>("generateStaticFeatureIndex") {
-    group = "build"
-    description = "Generates a byte-offset index for on-demand static feature loading."
-    inputs.file(staticFeatureIndexGeneratorScript)
-    inputs.file(staticFeaturesAssetFile)
-    outputs.file(generatedStaticFeatureIndexFile)
-
-    commandLine(
-        pythonBinary,
-        staticFeatureIndexGeneratorScript.path,
-        "--input",
-        staticFeaturesAssetFile.path,
-        "--output",
-        generatedStaticFeatureIndexFile.get().asFile.path,
-    )
-}
-
-val generateRuntimeLookupAssets = tasks.register<Exec>("generateRuntimeLookupAssets") {
-    group = "build"
-    description = "Generates split runtime lookup assets for on-demand canyon loading."
-    inputs.file(runtimeLookupAssetGeneratorScript)
-    inputs.file(runtimeLookupsAssetFile)
-    outputs.files(
-        generatedRuntimeLookupCoreFile,
-        generatedRuntimeLookupCanyonsFile,
-        generatedRuntimeLookupIndexFile,
-    )
-
-    commandLine(
-        pythonBinary,
-        runtimeLookupAssetGeneratorScript.path,
-        "--input",
-        runtimeLookupsAssetFile.path,
-        "--output-core",
-        generatedRuntimeLookupCoreFile.get().asFile.path,
-        "--output-canyons",
-        generatedRuntimeLookupCanyonsFile.get().asFile.path,
-        "--output-index",
-        generatedRuntimeLookupIndexFile.get().asFile.path,
-    )
-}
-
 val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
     group = "build"
     description = "Stages the exact runtime assets packaged into the Android app."
     into(runtimeAssetsDirectory)
-    dependsOn(generatePrepackagedRoomDatabase, generateCatalogHashes, generateStaticFeatureIndex, generateRuntimeLookupAssets)
+    dependsOn(generatePrepackagedRoomDatabase, generateCatalogHashes)
     dependsOn("generateMapStyle")
 
     from("src/main/assets")
@@ -189,17 +135,9 @@ val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
         into("databases")
     }
     from(generatedCatalogHashesFile)
-    from(generatedStaticFeatureIndexFile)
-    from(generatedRuntimeLookupCoreFile)
-    from(generatedRuntimeLookupCanyonsFile)
-    from(generatedRuntimeLookupIndexFile)
+    // The server estimates the flows: the APK keeps only what "Comprendre l'estimation" shows of its model.
     from("../modele_statistique") {
-        exclude(
-            "runtime_feature_lookups.json",
-            "runtime-lookups/**",
-            "high_risk_overlay_feature_spec.json",
-            "high_risk_overlay_metrics.json",
-        )
+        include("metrics.json", "canyon_reliability.json")
     }
 }
 
@@ -207,18 +145,23 @@ val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
 // its manifest key are public). A gradle property, local.properties or the environment points a
 // build at another one (a test server), or `none` builds an app that calls no server of its own.
 val defaultBackendUrl = "https://dc-app.fr"
-val defaultBackendPublicKeys = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEP1hkJ+MTSwIXKjUTJfLrAnjRcQjMdjJgiEWYHs0L7Ep1fgzRHh2jZhY9pQCgElZ/g9bNLqmyi09h/NtnzTfrFg=="
+val defaultBackendPublicKeys =
+    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEP1hkJ+MTSwIXKjUTJfLrAnjRcQ" +
+        "jMdjJgiEWYHs0L7Ep1fgzRHh2jZhY9pQCgElZ/g9bNLqmyi09h/NtnzTfrFg=="
 
-fun backendSetting(propertyName: String, envName: String, default: String = ""): String =
-    (
-        providers.gradleProperty(propertyName).orNull?.takeIf { it.isNotBlank() }
-            ?: localPropertyOrEnv(propertyName, envName)
-            ?: default
+fun backendSetting(propertyName: String, envName: String, default: String = ""): String = (
+    providers.gradleProperty(propertyName).orNull?.takeIf { it.isNotBlank() }
+        ?: localPropertyOrEnv(propertyName, envName)
+        ?: default
     ).takeUnless { it.trim() == "none" } ?: ""
 
 val backendUrl = backendSetting("dc.backendUrl", "DC_BACKEND_URL", defaultBackendUrl).trim().trimEnd('/')
 // The default key goes with the default server only.
-val backendPublicKeys = backendSetting("dc.backendPublicKey", "DC_BACKEND_PUBLIC_KEYS", if (backendUrl == defaultBackendUrl) defaultBackendPublicKeys else "")
+val backendPublicKeys = backendSetting(
+    "dc.backendPublicKey",
+    "DC_BACKEND_PUBLIC_KEYS",
+    if (backendUrl == defaultBackendUrl) defaultBackendPublicKeys else "",
+)
     .split(',')
     .map { it.trim() }
     .filter { it.isNotEmpty() }

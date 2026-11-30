@@ -369,6 +369,37 @@ class UserDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `version 10 drops the weather and the estimates the phone computed and keeps the other values`() = runTest {
+        createDatabase(schemaVersion = 9) { db ->
+            db.insert(
+                "daily_weather",
+                null,
+                values(
+                    "canyonId" to 26, "date" to "2026-11-29", "timezone" to "Europe/Paris", "targetLatitude" to 45.0,
+                    "targetLongitude" to 5.6, "targetSource" to "WATERSHED_CENTER", "sourceKind" to "ARCHIVE",
+                    "precipitationSum" to 3.5, "temperature2mMean" to 4.2, "fetchedAtEpochMs" to 1_000L,
+                ),
+            )
+            db.insert("key_values", null, values("key" to "prediction.26", "value" to "{}", "updatedAt" to 1_000L))
+            db.insert("key_values", null, values("key" to "outing.flowAlerts", "value" to "{}", "updatedAt" to 1_000L))
+        }
+
+        val database = Room.databaseBuilder(context, UserDatabase::class.java, TEST_DATABASE)
+            .addMigrations(*UserDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(null, database.keyValueDao().get("prediction.26"))
+            assertEquals("{}", database.keyValueDao().get("outing.flowAlerts"))
+            database.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE name = 'daily_weather'").use { cursor ->
+                assertEquals(0, cursor.count)
+            }
+        } finally {
+            database.close()
+        }
+    }
+
     private fun logbookRepository(database: UserDatabase) = fr.descentecanyon.app.data.repository.LogbookRepositoryImpl(
         database.logbookDao(),
         database.mySiteReportDao(),

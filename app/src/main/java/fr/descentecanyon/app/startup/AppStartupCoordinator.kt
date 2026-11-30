@@ -1,6 +1,8 @@
 package fr.descentecanyon.app.startup
 
+import android.content.Context
 import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.local.LocalDataInitializer
 import fr.descentecanyon.app.data.repository.LegacyPhotoStorageMigrator
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
@@ -15,6 +17,7 @@ import fr.descentecanyon.app.sync.AppServerSyncScheduler
 import fr.descentecanyon.app.sync.NotificationSyncScheduler
 import fr.descentecanyon.app.sync.PendingDebitSyncScheduler
 import fr.descentecanyon.app.sync.SiteReportsRefresher
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +32,8 @@ import kotlinx.coroutines.sync.withLock
 class AppStartupCoordinator @Inject constructor(
     private val localDataInitializer: LocalDataInitializer,
     private val authRepository: AuthRepository,
+    @param:ApplicationContext private val context: Context,
     private val searchCatalogWarmupCoordinator: SearchCatalogWarmupCoordinator,
-    private val predictionWarmupCoordinator: PredictionWarmupCoordinator,
     private val legacyPhotoStorageMigrator: LegacyPhotoStorageMigrator,
     private val notificationSyncScheduler: NotificationSyncScheduler,
     private val outingEstimateScheduler: OutingEstimateScheduler,
@@ -75,7 +78,6 @@ class AppStartupCoordinator @Inject constructor(
                     "pendingSubmissions" to report.pendingSubmissions,
                     "debits" to report.debits,
                     "photos" to report.photos,
-                    "dailyWeather" to report.dailyWeather,
                     "keyValues" to report.keyValues,
                 )
             }
@@ -122,13 +124,8 @@ class AppStartupCoordinator @Inject constructor(
                     Log.w(TAG, "Unable to warm up search catalog in background", throwable)
                 }
 
-                delay(PREDICTION_WARMUP_DELAY_AFTER_SEARCH_MS)
-                PerformanceTrace.logEvent("prediction_warmup_scheduled", "delayMs" to PREDICTION_WARMUP_DELAY_AFTER_SEARCH_MS)
-                suspendRunCatching {
-                    predictionWarmupCoordinator.warmupIfNeeded()
-                }.onFailure { throwable ->
-                    Log.w(TAG, "Unable to warm up prediction stack in background", throwable)
-                }
+                // The model files the versions <= 3.4 copied to compute the estimates on the phone.
+                File(context.filesDir, OLD_MODEL_CACHE).takeIf { it.exists() }?.deleteRecursively()
             }
         }
     }
@@ -136,7 +133,7 @@ class AppStartupCoordinator @Inject constructor(
     private companion object {
         const val TAG = "AppStartupCoordinator"
         const val SEARCH_CATALOG_WARMUP_DELAY_MS = 3_000L
-        const val PREDICTION_WARMUP_DELAY_AFTER_SEARCH_MS = 2_500L
+        const val OLD_MODEL_CACHE = "debit-model-cache"
         const val AUTH_RESTORE_TRACE_KEY = "startup.auth_restore"
     }
 }

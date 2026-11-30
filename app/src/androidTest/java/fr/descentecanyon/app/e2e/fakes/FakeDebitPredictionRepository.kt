@@ -4,12 +4,8 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DebitPredictionInfoSummary
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
-import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -22,16 +18,8 @@ class FakeDebitPredictionRepository @Inject constructor() : DebitPredictionRepos
 
     override suspend fun getPredictions(detail: CanyonDetail): Result<CanyonDebitPredictions> = Result.success(
         CanyonDebitPredictions(
-            target = WeatherTarget(
-                latitude = 0.0,
-                longitude = 0.0,
-                source = WeatherLocationSource.UNKNOWN,
-            ),
             timezone = "UTC",
-            fetchedAt = Instant.EPOCH,
-            lookupSource = RuntimeLookupSource.GLOBAL,
-            usedWeatherCache = false,
-            policy = DebitPredictionPolicy.BALANCED,
+            computedAt = Instant.EPOCH,
             predictions = listOf(
                 DailyDebitPrediction(
                     date = LocalDate.of(2026, 1, 1),

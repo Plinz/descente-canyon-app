@@ -345,7 +345,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="edf_status_not_interpreted">EDF publie ce spot mais ne fournit pas encore de statut interprétable.</string>
     <string name="edf_status_active_event">Un événement EDF est signalé en cours sur ce spot.</string>
     <string name="prediction_title">Estimation du débit</string>
-    <string name="prediction_loading">Calcul de l\'estimation…</string>
+    <string name="prediction_loading">Chargement de l\'estimation…</string>
     <string name="prediction_unavailable">Estimation indisponible pour ce canyon.</string>
     <string name="prediction_info_cta">Comprendre l\'estimation</string>
     <string name="prediction_today">Aujourd\'hui</string>
@@ -369,11 +369,11 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_info_training_title">Données d\'entraînement</string>
     <string name="prediction_info_stat_total_observations">%1$s observations passées exploitées au total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables prises en compte par le modèle</string>
-    <string name="prediction_info_stat_canyon_count">%1$s canyons représentés dans les données embarquées</string>
-    <string name="prediction_info_stat_massif_count">%1$s massifs représentés dans les données embarquées</string>
-    <string name="prediction_info_stat_region_count">%1$s régions représentées dans les données embarquées</string>
+    <string name="prediction_info_stat_canyon_count">%1$s canyons représentés dans les données du modèle</string>
+    <string name="prediction_info_stat_massif_count">%1$s massifs représentés dans les données du modèle</string>
+    <string name="prediction_info_stat_region_count">%1$s régions représentées dans les données du modèle</string>
     <string name="prediction_info_influence_title">Ce qui influence le plus l\'estimation</string>
-    <string name="prediction_info_influence_p1">Les facteurs ci-dessous font partie des familles de variables qui pèsent le plus dans le modèle embarqué actuellement.</string>
+    <string name="prediction_info_influence_p1">Les facteurs ci-dessous font partie des familles de variables qui pèsent le plus dans le modèle actuel.</string>
     <string name="prediction_info_limits_title">Limites importantes</string>
     <string name="prediction_info_limits_p1">Le modèle ne voit pas tout : il n\'observe pas directement l\'état réel du canyon, les prises d\'eau, les lâchers, les orages très locaux ou des changements terrain récents.</string>
     <string name="prediction_info_limits_p2">L\'estimation peut être moins pertinente si la météo est incomplète, si le bassin versant est inconnu, ou si le canyon dispose de peu d\'observations passées et repose sur un contexte plus général.</string>
@@ -426,14 +426,14 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="weather_unavailable_now">Météo indisponible pour le moment.</string>
     <string name="edf_status_load_error_network">Impossible de récupérer les conditions EDF pour le moment.</string>
     <string name="edf_status_unavailable_now">Conditions EDF indisponibles pour le moment.</string>
-    <string name="prediction_load_error_network">Impossible de calculer l\'estimation du débit pour le moment.</string>
+    <string name="prediction_load_error_network">Impossible de récupérer l\'estimation du débit pour le moment.</string>
     <string name="prediction_unavailable_now">Estimation du débit indisponible pour le moment.</string>
     <string name="debits_load_error_network">Impossible de charger les débits pour le moment.</string>
     <string name="debits_unavailable_now">Débits indisponibles pour le moment.</string>
     <string name="photos_load_error_network">Impossible de charger les photos pour le moment.</string>
     <string name="canyon_offline_banner">Hors connexion : fiche, débits, météo et estimation enregistrés sur le téléphone.</string>
     <string name="weather_offline">Hors connexion : aucune prévision enregistrée pour ce canyon.</string>
-    <string name="prediction_offline">Hors connexion : l\'estimation a besoin de la météo du jour.</string>
+    <string name="prediction_offline">Hors connexion : aucune estimation de ce canyon n\'est gardée sur le téléphone.</string>
     <string name="edf_status_offline">Hors connexion : conditions EDF indisponibles.</string>
     <string name="debits_offline">Hors connexion : aucun débit enregistré pour ce canyon.</string>
     <string name="photos_offline">Hors connexion : photos indisponibles.</string>
@@ -694,7 +694,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="other">D\'après %1$,d débits « Parcouru » signalés sur le site, toutes années confondues</item>
     </plurals>
     <string name="weather_storm_today_at">Orages prévus vers %1$s : une crue subite peut survenir même sans pluie sur place.</string>
-    <string name="prediction_offline_cached">Hors connexion : estimation calculée le %1$s</string>
+    <string name="prediction_offline_cached">Dernière estimation reçue : %1$s</string>
     <string name="outing_plan_action">Préparer la sortie</string>
     <string name="outing_plan_for_day">Prévoir pour %1$s</string>
     <string name="outing_underway_summary">En cours · retour vers %1$s</string>
@@ -1580,7 +1580,6 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_basis_snow_no_melt">Neige simulée sur le bassin : %1$s mm d\'eau</string>
     <string name="prediction_reliability">Sur ce canyon, de %1$d à %2$d, ce qui était affiché s\'est révélé juste %3$d fois sur %4$d.</string>
     <string name="search_estimate_filter">Débit correct probable</string>
-    <string name="search_estimate_progress">Estimation du débit… %1$d sur %2$d</string>
     <string name="notification_outing_high_flow_title_today">Gros débit possible aujourd\'hui</string>
     <string name="notification_outing_high_flow_title_tomorrow">Gros débit possible demain</string>
     <string name="notification_outing_high_flow_title_later">Gros débit possible après-demain</string>

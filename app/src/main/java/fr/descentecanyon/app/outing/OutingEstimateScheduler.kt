@@ -28,9 +28,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Runs [OutingEstimateWorker] every few hours while an outing is planned (the worker only computes
- * the outings of the days estimated, so the evening before and the morning of each), and once right
- * away when the outings change: the estimate is then saved on the phone before leaving. The shared
+ * Runs [OutingEstimateWorker] every few hours while an outing is planned (the worker reads the
+ * server's estimates again and checks the outings of the days estimated, so the evening before and
+ * the morning of each), and once right away when the outings change: the estimates are then kept on
+ * the phone before leaving. The shared
  * tracks of the canyons of the outings not over yet are read once the network is there
  * ([OutingTracksWorker]), whenever those canyons change, then again with the estimates, and the
  * base map around them is kept for use without network ([OfflineMapRepository]).

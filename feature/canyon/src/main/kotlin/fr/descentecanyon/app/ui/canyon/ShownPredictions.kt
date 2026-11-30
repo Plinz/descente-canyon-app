@@ -7,7 +7,7 @@ import javax.inject.Singleton
 
 /**
  * The estimate each canyon page shows, for the explanation screen opened from it: it tells what that
- * very estimate stands on (computed on the phone or by the server, fresh or kept offline).
+ * very estimate stands on (today's, or the days still to come of an earlier file).
  */
 @Singleton
 class ShownPredictions @Inject constructor() {

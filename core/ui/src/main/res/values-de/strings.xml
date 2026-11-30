@@ -344,7 +344,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="edf_status_not_interpreted">EDF veröffentlicht diesen Spot, liefert aber noch keinen interpretierbaren Status.</string>
     <string name="edf_status_active_event">Für diesen Spot wird derzeit ein EDF-Ereignis gemeldet.</string>
     <string name="prediction_title">Wasserstandsabschätzung</string>
-    <string name="prediction_loading">Abschätzung wird berechnet…</string>
+    <string name="prediction_loading">Schätzung wird geladen…</string>
     <string name="prediction_unavailable">Abschätzung für diesen Canyon nicht verfügbar.</string>
     <string name="prediction_info_cta">Abschätzung verstehen</string>
     <string name="prediction_today">Heute</string>
@@ -368,11 +368,11 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_info_training_title">Trainingsdaten</string>
     <string name="prediction_info_stat_total_observations">%1$s frühere Beobachtungen insgesamt ausgewertet</string>
     <string name="prediction_info_stat_feature_count">%1$s vom Modell berücksichtigte Variablen</string>
-    <string name="prediction_info_stat_canyon_count">%1$s Canyons in den eingebetteten Daten vertreten</string>
-    <string name="prediction_info_stat_massif_count">%1$s Massive in den eingebetteten Daten vertreten</string>
-    <string name="prediction_info_stat_region_count">%1$s Regionen in den eingebetteten Daten vertreten</string>
+    <string name="prediction_info_stat_canyon_count">%1$s Canyons in den Daten des Modells vertreten</string>
+    <string name="prediction_info_stat_massif_count">%1$s Massive in den Daten des Modells vertreten</string>
+    <string name="prediction_info_stat_region_count">%1$s Regionen in den Daten des Modells vertreten</string>
     <string name="prediction_info_influence_title">Was die Abschätzung am stärksten beeinflusst</string>
-    <string name="prediction_info_influence_p1">Die folgenden Faktoren gehören zu den Variablenfamilien, die im aktuell eingebetteten Modell am stärksten gewichtet werden.</string>
+    <string name="prediction_info_influence_p1">Die folgenden Faktoren gehören zu den Variablenfamilien, die im aktuellen Modell am stärksten gewichtet werden.</string>
     <string name="prediction_info_limits_title">Wichtige Grenzen</string>
     <string name="prediction_info_limits_p1">Das Modell sieht nicht alles: Es beobachtet nicht direkt den tatsächlichen Zustand des Canyons, Wasserentnahmen, Ablässe, sehr lokale Gewitter oder jüngste Veränderungen im Gelände.</string>
     <string name="prediction_info_limits_p2">Die Abschätzung kann weniger aussagekräftig sein, wenn das Wetter unvollständig ist, das Einzugsgebiet unbekannt ist oder es für den Canyon nur wenige frühere Beobachtungen gibt und er auf einem allgemeineren Kontext basiert.</string>
@@ -426,14 +426,14 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="weather_unavailable_now">Wetter derzeit nicht verfügbar.</string>
     <string name="edf_status_load_error_network">Die EDF-Bedingungen können derzeit nicht abgerufen werden.</string>
     <string name="edf_status_unavailable_now">EDF-Bedingungen derzeit nicht verfügbar.</string>
-    <string name="prediction_load_error_network">Die Wasserstandsschätzung kann derzeit nicht berechnet werden.</string>
+    <string name="prediction_load_error_network">Die Wasserstandsschätzung kann derzeit nicht abgerufen werden.</string>
     <string name="prediction_unavailable_now">Wasserstandsschätzung derzeit nicht verfügbar.</string>
     <string name="debits_load_error_network">Wasserstandsberichte können derzeit nicht geladen werden.</string>
     <string name="debits_unavailable_now">Wasserstandsberichte derzeit nicht verfügbar.</string>
     <string name="photos_load_error_network">Fotos können derzeit nicht geladen werden.</string>
     <string name="canyon_offline_banner">Offline: Canyon-Beschreibung, Wasserstandsberichte, Wetter und Schätzung auf dem Telefon gespeichert.</string>
     <string name="weather_offline">Offline: keine Vorhersage für diesen Canyon gespeichert.</string>
-    <string name="prediction_offline">Offline: Die Schätzung braucht das Wetter des Tages.</string>
+    <string name="prediction_offline">Offline: Für diesen Canyon ist keine Schätzung auf dem Telefon gespeichert.</string>
     <string name="edf_status_offline">Offline: EDF-Bedingungen nicht verfügbar.</string>
     <string name="debits_offline">Offline: kein Wasserstandsbericht für diesen Canyon gespeichert.</string>
     <string name="photos_offline">Offline: Fotos nicht verfügbar.</string>
@@ -680,7 +680,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
         <item quantity="other">Nach %1$,d auf der Website als „Begangen“ gemeldeten Wasserständen, alle Jahre zusammen</item>
     </plurals>
     <string name="weather_storm_today_at">Gewitter gegen %1$s erwartet: eine Sturzflut kann auch ohne Regen vor Ort kommen.</string>
-    <string name="prediction_offline_cached">Offline: Schätzung vom %1$s</string>
+    <string name="prediction_offline_cached">Letzte erhaltene Schätzung: %1$s</string>
     <string name="outing_plan_action">Tour planen</string>
     <string name="outing_plan_for_day">Für %1$s planen</string>
     <string name="outing_underway_summary">Unterwegs · zurück gegen %1$s</string>
@@ -1542,7 +1542,6 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_basis_snow_no_melt">Simulierter Schnee im Einzugsgebiet: %1$s mm Wasser</string>
     <string name="prediction_reliability">Bei diesem Canyon war das Angezeigte von %1$d bis %2$d in %3$d von %4$d Fällen richtig.</string>
     <string name="search_estimate_filter">Wahrscheinlich normaler Abfluss</string>
-    <string name="search_estimate_progress">Abfluss wird geschätzt … %1$d von %2$d</string>
     <string name="notification_outing_high_flow_title_today">Hoher Abfluss heute möglich</string>
     <string name="notification_outing_high_flow_title_tomorrow">Hoher Abfluss morgen möglich</string>
     <string name="notification_outing_high_flow_title_later">Hoher Abfluss übermorgen möglich</string>

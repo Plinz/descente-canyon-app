@@ -198,7 +198,7 @@ class AppServerRepositoryImplTest {
         assertEquals("/v1/manifest.json", backend.server.takeRequest().path)
         assertEquals("/v1/files/$sha.json.gz", backend.server.takeRequest().path)
         assertEquals(sha, predictionStore.installedSha256())
-        assertTrue(predictionStore.predictions(23222)?.computedOnServer == true)
+        assertTrue(predictionStore.predictions(23222) != null)
 
         // Checked again within the delay: nothing is read; after it, the same file is not downloaded again.
         repository.refreshIfOlderThan(java.time.Duration.ofMinutes(90)).getOrThrow()

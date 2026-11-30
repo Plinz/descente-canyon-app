@@ -22,7 +22,6 @@ import fr.descentecanyon.app.data.local.catalog.dao.SearchIndexDao
 import fr.descentecanyon.app.data.local.catalog.dao.WatershedDao
 import fr.descentecanyon.app.data.local.user.UserDatabase
 import fr.descentecanyon.app.data.local.user.dao.CanyonNoteDao
-import fr.descentecanyon.app.data.local.user.dao.DailyWeatherDao
 import fr.descentecanyon.app.data.local.user.dao.DebitDao
 import fr.descentecanyon.app.data.local.user.dao.DebitSendDao
 import fr.descentecanyon.app.data.local.user.dao.DriveTimeDao
@@ -94,8 +93,6 @@ object DatabaseModule {
     @Provides fun provideDebitDao(database: UserDatabase): DebitDao = database.debitDao()
 
     @Provides fun providePhotoDao(database: UserDatabase): PhotoDao = database.photoDao()
-
-    @Provides fun provideDailyWeatherDao(database: UserDatabase): DailyWeatherDao = database.dailyWeatherDao()
 
     @Provides fun provideKeyValueDao(database: UserDatabase): KeyValueDao = database.keyValueDao()
 

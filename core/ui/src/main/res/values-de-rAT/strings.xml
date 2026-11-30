@@ -267,7 +267,7 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="edf_status_not_interpreted">EDF veröffentlicht diesen Spot, stellt aber noch keinen interpretierbaren Status bereit.</string>
     <string name="edf_status_active_event">Für diesen Spot ist derzeit ein EDF-Ereignis gemeldet.</string>
     <string name="prediction_title">Wasserstandsschätzung</string>
-    <string name="prediction_loading">Schätzung wird berechnet…</string>
+    <string name="prediction_loading">Schätzung wird geladen…</string>
     <string name="prediction_unavailable">Schätzung für diesen Canyon nicht verfügbar.</string>
     <string name="prediction_info_cta">Schätzung verstehen</string>
     <string name="prediction_today">Heute</string>
@@ -291,11 +291,11 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_info_training_title">Trainingsdaten</string>
     <string name="prediction_info_stat_total_observations">Insgesamt %1$s frühere Beobachtungen ausgewertet</string>
     <string name="prediction_info_stat_feature_count">%1$s vom Modell berücksichtigte Variablen</string>
-    <string name="prediction_info_stat_canyon_count">%1$s Canyons in den mitgelieferten Daten vertreten</string>
-    <string name="prediction_info_stat_massif_count">%1$s Gebirgsgruppen in den mitgelieferten Daten vertreten</string>
-    <string name="prediction_info_stat_region_count">%1$s Regionen in den mitgelieferten Daten vertreten</string>
+    <string name="prediction_info_stat_canyon_count">%1$s Canyons in den Daten des Modells vertreten</string>
+    <string name="prediction_info_stat_massif_count">%1$s Gebirgsgruppen in den Daten des Modells vertreten</string>
+    <string name="prediction_info_stat_region_count">%1$s Regionen in den Daten des Modells vertreten</string>
     <string name="prediction_info_influence_title">Was die Schätzung am stärksten beeinflusst</string>
-    <string name="prediction_info_influence_p1">Die folgenden Faktoren gehören zu den Variablenfamilien, die im aktuell mitgelieferten Modell am stärksten gewichtet sind.</string>
+    <string name="prediction_info_influence_p1">Die folgenden Faktoren gehören zu den Variablenfamilien, die im aktuellen Modell am stärksten gewichtet sind.</string>
     <string name="prediction_info_limits_title">Wichtige Grenzen</string>
     <string name="prediction_info_limits_p1">Das Modell sieht nicht alles: Es beobachtet nicht direkt den tatsächlichen Zustand des Canyons, Wasserfassungen, Wasserablässe, sehr lokale Gewitter oder aktuelle Veränderungen im Gelände.</string>
     <string name="prediction_info_limits_p2">Die Schätzung kann weniger aussagekräftig sein, wenn die Wetterdaten unvollständig sind, das Einzugsgebiet unbekannt ist oder der Canyon nur wenige frühere Beobachtungen hat und auf einem allgemeineren Kontext beruht.</string>
@@ -339,7 +339,7 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="weather_unavailable_now">Wetter derzeit nicht verfügbar.</string>
     <string name="edf_status_load_error_network">Die EDF-Bedingungen können derzeit nicht abgerufen werden.</string>
     <string name="edf_status_unavailable_now">EDF-Bedingungen derzeit nicht verfügbar.</string>
-    <string name="prediction_load_error_network">Die Wasserstandsschätzung kann derzeit nicht berechnet werden.</string>
+    <string name="prediction_load_error_network">Die Wasserstandsschätzung kann derzeit nicht abgerufen werden.</string>
     <string name="prediction_unavailable_now">Wasserstandsschätzung derzeit nicht verfügbar.</string>
     <string name="debits_load_error_network">Wasserstandsberichte können derzeit nicht geladen werden.</string>
     <string name="debits_unavailable_now">Wasserstandsberichte derzeit nicht verfügbar.</string>

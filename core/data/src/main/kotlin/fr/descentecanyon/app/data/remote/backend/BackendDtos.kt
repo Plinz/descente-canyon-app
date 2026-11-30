@@ -202,11 +202,8 @@ data class VoteRequestDto(val value: Int)
 @Serializable
 data class ServerPredictionsDto(
     val schema: Int,
-    val generatedAt: String? = null,
-    /** Epoch second of the run. */
+    /** Epoch second of the full run (a later reports run keeps it: the weather is that run's). */
     val computedAt: Long,
-    val modelVersion: String? = null,
-    val policy: String = "BALANCED",
     val ordinalCutpoints: List<Double> = emptyList(),
     val liveCheck: LiveCheckDto? = null,
     val canyons: Map<String, ServerCanyonPredictionDto> = emptyMap(),
@@ -215,14 +212,6 @@ data class ServerPredictionsDto(
 @Serializable
 data class ServerCanyonPredictionDto(
     val tz: String,
-    /** WeatherLocationSource name. */
-    val src: String,
-    val lat: Double,
-    val lon: Double,
-    /** RuntimeLookupSource name. */
-    val lookup: String,
-    /** Epoch second of the forecast used. */
-    val wx: Long,
     /** Epoch day of the last report the server knew before today, null without any. */
     val last: Long? = null,
     /** J0 feature values shown with the estimate (feature_spec.json names). */

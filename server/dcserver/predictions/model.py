@@ -1,10 +1,9 @@
-"""The app's debit model, run on the server with the same assets and the same feature path.
+"""The debit model, run on the server: the only place where the estimates are computed.
 
-Everything comes from the app repository: the Python reference of the app's feature path
-(scripts/debit_model/runtime_reference.py, checked against the Kotlin code by golden vectors), the
-model files the APK ships (modele_statistique/) and the lookups. The estimate of a canyon is thus the
-one the phone would compute from the same inputs; a model retrained and pushed to the repository is
-used at the next run, without an app release.
+Everything comes from the app repository: the feature path (scripts/debit_model/runtime_reference.py,
+checked against the exported models by modele_statistique/golden_vectors.json), the model files and
+the lookups (modele_statistique/). A model retrained and pushed to the repository is used at the next
+run, without an app release.
 """
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ HIGH_RANK = 3
 LOW_RANK = 1
 HORIZONS = (0, 1, 2)
 
-# Fields of the J0 feature values the app shows in "Sur quoi repose l'estimation" (DebitPredictionRepositoryImpl.basisOf).
+# Fields of the J0 feature values the app shows in "Sur quoi repose l'estimation" (ServerPredictionStore.basisOf).
 BASIS_FEATURES = (
     "histDaysSinceLast",
     "histLastRank",
@@ -42,7 +41,7 @@ BASIS_FEATURES = (
 
 @dataclass
 class CanyonInputs:
-    """Everything the feature path reads for one canyon (the app's DebitPredictionSupport)."""
+    """Everything the feature path reads for one canyon."""
 
     canyon_id: int
     canyon: dict[str, Any]

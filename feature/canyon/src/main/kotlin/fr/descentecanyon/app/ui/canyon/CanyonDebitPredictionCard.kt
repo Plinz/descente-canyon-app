@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -143,7 +143,7 @@ fun CanyonDebitPredictionCard(
             }
 
             if (predictions?.isFromCache == true) {
-                OfflineEstimateLine(predictions, isRefreshing = isLoading)
+                EarlierEstimateLine(predictions, isRefreshing = isLoading)
             }
 
             AnimatedVisibility(visible = expanded) {
@@ -199,9 +199,9 @@ fun CanyonDebitPredictionCard(
     }
 }
 
-/** Shown when the network is unavailable and the last estimate computed is displayed. */
+/** Shown with the days still to come of an earlier file: no network, or no newer one yet. */
 @Composable
-private fun OfflineEstimateLine(predictions: CanyonDebitPredictions, isRefreshing: Boolean) {
+private fun EarlierEstimateLine(predictions: CanyonDebitPredictions, isRefreshing: Boolean) {
     val computedAt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
         .withLocale(LocalLocale.current.platformLocale)
         .format(predictions.computedAt.atZone(ZoneId.systemDefault()))
@@ -210,7 +210,7 @@ private fun OfflineEstimateLine(predictions: CanyonDebitPredictions, isRefreshin
             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
         } else {
             Icon(
-                imageVector = Icons.Default.CloudOff,
+                imageVector = Icons.Default.History,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

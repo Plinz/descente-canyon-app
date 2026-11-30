@@ -8,28 +8,30 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
+/**
+ * The flow estimates of the canyons. The app's server computes them all and publishes them in one
+ * file, kept on the phone: nothing is computed here.
+ */
 interface DebitPredictionRepository {
-    /** Computes the estimate (needs the network for the weather) and keeps it for offline use. */
+    /**
+     * The estimate of the canyon of [detail], once the server's file was checked for a newer one
+     * (at once when the page shows a report that the file did not know yet).
+     */
     suspend fun getPredictions(detail: CanyonDetail): Result<CanyonDebitPredictions>
 
-    /** Last estimate computed for the canyon if it still covers today. */
+    /** The estimate of the canyon in the file kept on the phone, if it still covers today. */
     suspend fun getCachedPredictions(canyonId: Int): CanyonDebitPredictions?
 
-    /** Facts about the embedded model (training data, main drivers) for the explanation screen. */
+    /** Facts about the model (training data, main drivers, live check) for the explanation screen. */
     suspend fun getModelSummary(): Result<DebitPredictionInfoSummary>
 
-    /**
-     * Estimates of several canyons for a list: those saved on the device at once, then the ones
-     * older than a few hours computed again (online), one by one in the order of [canyonIds], each
-     * emission holding every estimate known so far. The downloads are spaced out to stay within
-     * the free quota of the weather service.
-     */
+    /** Estimates of several canyons for a list: from the kept file at once, then from a fresher one. */
     fun observeEstimates(canyonIds: List<Int>): Flow<Map<Int, CanyonDebitPredictions>> = flowOf(emptyMap())
 
     /**
-     * The estimates of [date] that the app's server computed for [canyonIds], by canyon id: read at
-     * once from its file, so any number of canyons, nothing computed on the phone. The kept file
-     * first, then a fresher one when the check of the server brings it; empty without one for today.
+     * The estimates of [date] for [canyonIds], by canyon id, read without building the whole
+     * estimate of each canyon (any number of canyons): the kept file first, then a fresher one when
+     * the check of the server brings it; empty without one covering [date].
      */
     fun observeServerEstimates(canyonIds: List<Int>, date: LocalDate): Flow<Map<Int, DailyDebitPrediction>> = flowOf(emptyMap())
 }

@@ -344,7 +344,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="edf_status_not_interpreted">EDF pubblica questo spot ma non fornisce ancora uno stato interpretabile.</string>
     <string name="edf_status_active_event">È segnalato un evento EDF in corso su questo spot.</string>
     <string name="prediction_title">Stima della portata</string>
-    <string name="prediction_loading">Calcolo della stima…</string>
+    <string name="prediction_loading">Caricamento della stima…</string>
     <string name="prediction_unavailable">Stima non disponibile per questo canyon.</string>
     <string name="prediction_info_cta">Capire la stima</string>
     <string name="prediction_today">Oggi</string>
@@ -368,11 +368,11 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_info_training_title">Dati di addestramento</string>
     <string name="prediction_info_stat_total_observations">%1$s osservazioni passate utilizzate in totale</string>
     <string name="prediction_info_stat_feature_count">%1$s variabili prese in considerazione dal modello</string>
-    <string name="prediction_info_stat_canyon_count">%1$s canyon rappresentati nei dati integrati</string>
-    <string name="prediction_info_stat_massif_count">%1$s massicci rappresentati nei dati integrati</string>
-    <string name="prediction_info_stat_region_count">%1$s regioni rappresentate nei dati integrati</string>
+    <string name="prediction_info_stat_canyon_count">%1$s canyon rappresentati nei dati del modello</string>
+    <string name="prediction_info_stat_massif_count">%1$s massicci rappresentati nei dati del modello</string>
+    <string name="prediction_info_stat_region_count">%1$s regioni rappresentate nei dati del modello</string>
     <string name="prediction_info_influence_title">Che cosa influenza di più la stima</string>
-    <string name="prediction_info_influence_p1">I fattori qui sotto fanno parte delle famiglie di variabili che pesano di più nel modello integrato attuale.</string>
+    <string name="prediction_info_influence_p1">I fattori qui sotto fanno parte delle famiglie di variabili che pesano di più nel modello attuale.</string>
     <string name="prediction_info_limits_title">Limiti importanti</string>
     <string name="prediction_info_limits_p1">Il modello non vede tutto: non osserva direttamente lo stato reale del canyon, le prese d\'acqua, i rilasci, i temporali molto locali o cambiamenti recenti del terreno.</string>
     <string name="prediction_info_limits_p2">La stima può essere meno pertinente se la meteo è incompleta, se il bacino idrografico è sconosciuto o se il canyon dispone di poche osservazioni passate e si basa su un contesto più generale.</string>
@@ -426,14 +426,14 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="weather_unavailable_now">Meteo non disponibile al momento.</string>
     <string name="edf_status_load_error_network">Impossibile recuperare le condizioni EDF al momento.</string>
     <string name="edf_status_unavailable_now">Condizioni EDF non disponibili al momento.</string>
-    <string name="prediction_load_error_network">Impossibile calcolare la stima della portata al momento.</string>
+    <string name="prediction_load_error_network">Impossibile ottenere la stima della portata al momento.</string>
     <string name="prediction_unavailable_now">Stima della portata non disponibile al momento.</string>
     <string name="debits_load_error_network">Impossibile caricare le portate al momento.</string>
     <string name="debits_unavailable_now">Portate non disponibili al momento.</string>
     <string name="photos_load_error_network">Impossibile caricare le foto al momento.</string>
     <string name="canyon_offline_banner">Offline: scheda, portate, meteo e stima salvati sul telefono.</string>
     <string name="weather_offline">Offline: nessuna previsione salvata per questo canyon.</string>
-    <string name="prediction_offline">Offline: la stima ha bisogno del meteo del giorno.</string>
+    <string name="prediction_offline">Offline: nessuna stima di questo canyon è salvata sul telefono.</string>
     <string name="edf_status_offline">Offline: condizioni EDF non disponibili.</string>
     <string name="debits_offline">Offline: nessuna portata salvata per questo canyon.</string>
     <string name="photos_offline">Offline: foto non disponibili.</string>
@@ -694,7 +694,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="other">Secondo %1$,d portate «Percorso» segnalate sul sito, tutti gli anni insieme</item>
     </plurals>
     <string name="weather_storm_today_at">Temporali previsti verso le %1$s: una piena improvvisa può arrivare anche senza pioggia sul posto.</string>
-    <string name="prediction_offline_cached">Offline: stima calcolata il %1$s</string>
+    <string name="prediction_offline_cached">Ultima stima ricevuta: %1$s</string>
     <string name="outing_plan_action">Preparare l\'uscita</string>
     <string name="outing_plan_for_day">Prevedere per %1$s</string>
     <string name="outing_underway_summary">In corso · rientro verso le %1$s</string>
@@ -1580,7 +1580,6 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_basis_snow_no_melt">Neve simulata sul bacino: %1$s mm d\'acqua</string>
     <string name="prediction_reliability">In questo canyon, dal %1$d al %2$d, ciò che era mostrato si è rivelato giusto %3$d volte su %4$d.</string>
     <string name="search_estimate_filter">Portata normale probabile</string>
-    <string name="search_estimate_progress">Stima della portata… %1$d su %2$d</string>
     <string name="notification_outing_high_flow_title_today">Possibile portata alta oggi</string>
     <string name="notification_outing_high_flow_title_tomorrow">Possibile portata alta domani</string>
     <string name="notification_outing_high_flow_title_later">Possibile portata alta dopodomani</string>

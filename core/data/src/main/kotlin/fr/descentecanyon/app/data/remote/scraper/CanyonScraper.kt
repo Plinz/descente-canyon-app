@@ -10,7 +10,6 @@ import fr.descentecanyon.app.data.remote.dto.ScrapedForumUserPost
 import fr.descentecanyon.app.data.remote.dto.ScrapedGeoPoint
 import fr.descentecanyon.app.data.remote.dto.ScrapedPhoto
 import fr.descentecanyon.app.domain.error.suspendRunCatching
-import fr.descentecanyon.app.domain.model.RecentDebitCell
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -38,25 +37,8 @@ class CanyonScraper @Inject constructor(private val siteClient: SiteHttpClient) 
 
     suspend fun scrapeLatestDebits(): Result<List<ScrapedDebit>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.LATEST_DEBITS).document
-        parsing {
-            // The same page gives the grid of the debit model: kept to spare a second download.
-            latestDebitGrid = System.currentTimeMillis() to DebitParser.parseLatestDebitGrid(document)
-            DebitParser.parseLatestDebits(document)
-        }
+        parsing { DebitParser.parseLatestDebits(document) }
     }
-
-    /**
-     * Day grid of recent reports of every canyon (last ~16 days), used by the debit model; the one
-     * read with the latest reports is reused when it is less than [maxAgeMs] old.
-     */
-    suspend fun scrapeLatestDebitGrid(maxAgeMs: Long = LATEST_DEBIT_GRID_MAX_AGE_MS): Result<List<RecentDebitCell>> = suspendRunCatching {
-        latestDebitGrid?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs }?.let { return@suspendRunCatching it.second }
-        val document = siteClient.get(SiteUrls.LATEST_DEBITS).document
-        parsing { DebitParser.parseLatestDebitGrid(document) }.also { latestDebitGrid = System.currentTimeMillis() to it }
-    }
-
-    @Volatile
-    private var latestDebitGrid: Pair<Long, List<RecentDebitCell>>? = null
 
     suspend fun scrapeActiveForumTopics(): Result<List<ScrapedForumActiveTopic>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.FORUM_ACTIVE_TOPICS).document
@@ -90,10 +72,6 @@ class CanyonScraper @Inject constructor(private val siteClient: SiteHttpClient) 
             val description = descriptionPage.await().let { page -> parsing { DescriptionParser.parse(page, canyonId) } }
             summary.withDescription(description, geoPoints.await())
         }
-    }
-
-    private companion object {
-        const val LATEST_DEBIT_GRID_MAX_AGE_MS = 30L * 60 * 1000
     }
 
     private fun ScrapedCanyonDetail.withDescription(description: ScrapedCanyonDetail, geoPoints: List<ScrapedGeoPoint>) = copy(

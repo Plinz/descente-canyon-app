@@ -61,26 +61,6 @@ data class PhotoEntity(
     val localPath: String? = null,
 )
 
-/** Daily weather inputs of the debit model, cached per canyon. */
-@Entity(tableName = "daily_weather", primaryKeys = ["canyonId", "date"], indices = [Index("canyonId")])
-data class DailyWeatherEntity(
-    val canyonId: Int,
-    val date: String,
-    val timezone: String,
-    val targetLatitude: Double,
-    val targetLongitude: Double,
-    val targetSource: String,
-    val sourceKind: String,
-    val precipitationSum: Double? = null,
-    val rainSum: Double? = null,
-    val snowfallSum: Double? = null,
-    val temperature2mMean: Double? = null,
-    val temperature2mMin: Double? = null,
-    val temperature2mMax: Double? = null,
-    val precipitationHours: Double? = null,
-    val fetchedAtEpochMs: Long,
-)
-
 /** Small persisted values: home feed snapshots, selected feed... */
 @Entity(tableName = "key_values")
 data class KeyValueEntity(@PrimaryKey val key: String, val value: String, val updatedAt: Long = System.currentTimeMillis())

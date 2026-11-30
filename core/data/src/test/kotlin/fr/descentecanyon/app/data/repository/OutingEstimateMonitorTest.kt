@@ -5,19 +5,14 @@ import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
-import fr.descentecanyon.app.domain.model.Debit
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
 import fr.descentecanyon.app.domain.model.GeoPoint
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
-import fr.descentecanyon.app.domain.model.WeatherTarget
+import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
-import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.testutil.InMemoryKeyValueDao
 import io.mockk.coEvery
@@ -50,32 +45,31 @@ class OutingEstimateMonitorTest {
     private val outings = MutableStateFlow(listOf(outing))
     private val outingRepository = mockk<OutingRepository> { every { observeAll() } returns outings }
     private val canyonRepository = mockk<CanyonRepository> { coEvery { getCanyonPreview(42) } returns Result.success(detail()) }
-    private val freshReports = listOf(Debit(id = 1, canyonId = 42, date = LocalDate.of(2026, 7, 14), niveau = NiveauDebit.GROS))
-    private val debitRepository = mockk<DebitRepository> { coEvery { refreshDebits(42, any()) } returns Result.success(freshReports) }
     private var level = PredictedDebitLevel.HIGH
     private val predictionRepository = mockk<DebitPredictionRepository> {
-        coEvery { getPredictions(any()) } answers { Result.success(predictions(level)) }
+        coEvery { getCachedPredictions(42) } answers { predictions(level) }
     }
+    private val appServer = mockk<AppServerRepository> { coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit) }
     private val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
     private val monitor =
         OutingEstimateMonitor(
             outingRepository,
             canyonRepository,
-            debitRepository,
             predictionRepository,
+            appServer,
             InMemoryKeyValueDao(),
             online,
             clock,
         )
 
     @Test
-    fun `a high-flow risk on the day of an outing is told once, with the reports read again`() = runTest {
+    fun `a high-flow risk on the day of an outing is told once, from the server's file read again`() = runTest {
         val alerts = monitor.refresh()
 
         assertEquals(1, alerts.size)
         assertEquals(1, alerts.single().horizonDays)
         assertEquals("Riolan", alerts.single().canyonName)
-        coVerify { predictionRepository.getPredictions(match { it.debits == freshReports }) }
+        coVerify { appServer.refreshIfOlderThan(any()) }
 
         monitor.markAlerted(alerts.single())
         assertTrue(monitor.refresh().isEmpty())
@@ -99,16 +93,12 @@ class OutingEstimateMonitorTest {
         )
 
         assertTrue(monitor.refresh().isEmpty())
-        coVerify(exactly = 0) { predictionRepository.getPredictions(any()) }
+        coVerify(exactly = 0) { predictionRepository.getCachedPredictions(any()) }
     }
 
     private fun predictions(level: PredictedDebitLevel) = CanyonDebitPredictions(
-        target = WeatherTarget(43.0, 6.0, WeatherLocationSource.UNKNOWN),
         timezone = "Europe/Paris",
-        fetchedAt = clock.instant(),
-        lookupSource = RuntimeLookupSource.CANYON,
-        usedWeatherCache = false,
-        policy = DebitPredictionPolicy.BALANCED,
+        computedAt = clock.instant(),
         predictions = (0..2).map { horizon ->
             DailyDebitPrediction(
                 date = LocalDate.of(2026, 7, 14).plusDays(horizon.toLong()),

@@ -132,12 +132,12 @@ class FavoritesViewModel @Inject constructor(
         }
     }
 
-    /** Today's estimate of each favorite: saved ones at once, the others computed one after the other. */
+    /** Today's estimate of each favorite, from the server's file kept, then from a fresher one. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeEstimates() {
         viewModelScope.launch {
             favoritesRepository.getFavorites()
-                .map { favorites -> favorites.map { it.id }.take(MAX_ESTIMATED_FAVORITES) }
+                .map { favorites -> favorites.map { it.id } }
                 .distinctUntilChanged()
                 .flatMapLatest { ids -> debitPredictionRepository.observeEstimates(ids) }
                 .collect { estimates ->
@@ -182,10 +182,5 @@ class FavoritesViewModel @Inject constructor(
 
     fun clearError() {
         _uiState.update { it.copy(error = null) }
-    }
-
-    private companion object {
-        /** Estimating a canyon downloads its weather: the first favorites only, in the order they were added. */
-        const val MAX_ESTIMATED_FAVORITES = 40
     }
 }

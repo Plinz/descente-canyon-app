@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -88,33 +87,25 @@ data class SearchStayPick(
 
 /**
  * Flow estimates of the canyons listed for [date]: today or one of the next two days (chosen in the
- * list), or the day of the stay when it is within the days estimated. The server's estimates cover
- * every result at once; without them, the phone computes the nearest ones (sorted by distance, or
- * around the place of a stay).
+ * list), or the day of the stay when it is within the days estimated. The server's file covers every
+ * result at once.
  */
 data class SearchEstimates(
     val date: LocalDate,
     /** Days after today of [date]; null for the day of a stay (not chosen in the list). */
     val dayOffset: Int? = 0,
-    /** The canyons estimated or being estimated, in the order of the results. */
+    /** The canyons estimated, in the order of the results. */
     val candidateIds: List<Int>,
     val byCanyon: Map<Int, DailyDebitPrediction> = emptyMap(),
-    /** The nearest canyons the phone computes itself, the server having no estimate of them. */
-    val computedIds: List<Int> = emptyList(),
     /** Only the canyons whose flow is likely normal are listed. */
     val onlyLikelyNormal: Boolean = false,
-    /** Estimates are still being computed (online). */
-    val isComputing: Boolean = false,
 ) {
     fun listed(results: List<CanyonSearchItem>): List<CanyonSearchItem> =
         if (onlyLikelyNormal) results.filter { byCanyon[it.id]?.isLikelyNormal() == true } else results
-
-    /** How many of [computedIds] have their estimate. */
-    val computedCount: Int get() = computedIds.count { it in byCanyon }
 }
 
-/** The canyons to estimate for one day: all the results from the server, the nearest ones on the phone. */
-private data class EstimateRequest(val date: LocalDate, val dayOffset: Int?, val ids: List<Int>, val nearestIds: List<Int>)
+/** The canyons of the results to show the estimate of, for one day. */
+private data class EstimateRequest(val date: LocalDate, val dayOffset: Int?, val ids: List<Int>)
 
 data class SearchUiState(
     val queryDraft: String = "",
@@ -363,37 +354,10 @@ class SearchViewModel @Inject constructor(
         val requests = combine(uiState, estimateDayFlow) { state, dayOffset -> estimateRequest(state, dayOffset) }.distinctUntilChanged()
         val computed = requests.flatMapLatest { request ->
             request ?: return@flatMapLatest flowOf<SearchEstimates?>(null)
-            flow<SearchEstimates?> {
-                var fromServer = emptyMap<Int, DailyDebitPrediction>()
-                var fromPhone = emptyMap<Int, DailyDebitPrediction>()
-                var computedIds = emptyList<Int>()
-                fun current(computing: Boolean): SearchEstimates? {
-                    val estimated = fromServer.keys + computedIds
-                    val candidates = request.ids.filter { it in estimated }
-                    // Nothing estimated and nothing to compute: no estimate in this list (the server has none for it).
-                    if (candidates.isEmpty() && !computing) return null
-                    return SearchEstimates(
-                        date = request.date,
-                        dayOffset = request.dayOffset,
-                        candidateIds = candidates,
-                        byCanyon = fromServer + fromPhone,
-                        computedIds = computedIds,
-                        isComputing = computing,
-                    )
-                }
-                debitPredictionRepository.observeServerEstimates(request.ids, request.date).collect { estimates ->
-                    fromServer = estimates
-                    emit(current(computing = false))
-                }
-                computedIds = request.nearestIds.filterNot { it in fromServer }
-                if (computedIds.isNotEmpty()) {
-                    emit(current(computing = true))
-                    debitPredictionRepository.observeEstimates(computedIds).collect { estimates ->
-                        fromPhone =
-                            estimates.mapNotNull { (id, predictions) -> predictions.forDate(request.date)?.let { id to it } }.toMap()
-                        emit(current(computing = true))
-                    }
-                    emit(current(computing = false))
+            debitPredictionRepository.observeServerEstimates(request.ids, request.date).map { estimates ->
+                // No estimate in this list (the file has none of its canyons for that day): no estimate row.
+                request.ids.filter { it in estimates }.takeIf { it.isNotEmpty() }?.let { candidates ->
+                    SearchEstimates(date = request.date, dayOffset = request.dayOffset, candidateIds = candidates, byCanyon = estimates)
                 }
             }
         }
@@ -402,27 +366,17 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The day to estimate: the stay's (when estimated, up to J+2), else today plus the day chosen.
-     * The phone computes the nearest canyons only (each one downloads its weather): those of a stay,
-     * or the first results sorted by distance.
-     */
+    /** The day to show the estimates of: the stay's (when estimated, up to J+2), else today plus the day chosen. */
     private fun estimateRequest(state: SearchUiState, dayOffset: Int): EstimateRequest? {
         if (state.isResultListDeferred || state.results.isEmpty()) return null
         val today = LocalDate.now(clock)
         val ids = state.results.map { it.id }
         if (isStayPick) {
             val date = stayDate?.takeIf { !it.isBefore(today) && !it.isAfter(today.plusDays(LAST_ESTIMATED_DAY)) } ?: return null
-            return EstimateRequest(date, dayOffset = null, ids = ids, nearestIds = ids.take(ESTIMATED_RESULTS))
+            return EstimateRequest(date, dayOffset = null, ids = ids)
         }
         val offset = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY.toInt())
-        val byDistance = state.criteria.sortField == SearchSortField.DISTANCE && state.userLatitude != null && state.userLongitude != null
-        return EstimateRequest(
-            date = today.plusDays(offset.toLong()),
-            dayOffset = offset,
-            ids = ids,
-            nearestIds = if (byDistance) ids.take(ESTIMATED_RESULTS) else emptyList(),
-        )
+        return EstimateRequest(date = today.plusDays(offset.toLong()), dayOffset = offset, ids = ids)
     }
 
     /** Shows the estimates of today plus [dayOffset] days (0 to 2). */
@@ -616,9 +570,6 @@ class SearchViewModel @Inject constructor(
         /** Route argument of the search opened to prepare an outing. */
         private const val OUTING_PICK_KEY = "outingPick"
         private const val STOP_TIMEOUT_MS = 5_000L
-
-        /** The nearest canyons the phone estimates itself without the server's: each one downloads its weather. */
-        const val ESTIMATED_RESULTS = 30
 
         /** The nearest canyons shown before any query or filter. */
         const val NEARBY_SHOWN = 5

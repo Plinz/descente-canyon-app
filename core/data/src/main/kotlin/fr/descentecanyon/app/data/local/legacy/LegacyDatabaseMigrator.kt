@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.local.user.UserDatabase
-import fr.descentecanyon.app.data.local.user.entity.DailyWeatherEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitEntity
 import fr.descentecanyon.app.data.local.user.entity.FavoriteEntity
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
@@ -17,14 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** What was carried over from the single database of app versions <= 2.2. */
-data class LegacyMigrationReport(
-    val favorites: Int,
-    val pendingSubmissions: Int,
-    val debits: Int,
-    val photos: Int,
-    val dailyWeather: Int,
-    val keyValues: Int,
-)
+data class LegacyMigrationReport(val favorites: Int, val pendingSubmissions: Int, val debits: Int, val photos: Int, val keyValues: Int)
 
 /**
  * Moves the user data of the former single database (`descente_canyon_db`, Room versions 1 to 14,
@@ -51,7 +43,6 @@ class LegacyDatabaseMigrator @Inject constructor(
             userDatabase.pendingDebitSubmissionDao().insertAllIfAbsent(snapshot.pendingSubmissions)
             userDatabase.debitDao().insertAll(snapshot.debits)
             userDatabase.photoDao().insertAll(snapshot.photos)
-            userDatabase.dailyWeatherDao().insertAll(snapshot.dailyWeather)
             userDatabase.keyValueDao().putAllIfAbsent(snapshot.keyValues)
         }
         SQLiteDatabase.deleteDatabase(file)
@@ -61,7 +52,6 @@ class LegacyDatabaseMigrator @Inject constructor(
             pendingSubmissions = snapshot.pendingSubmissions.size,
             debits = snapshot.debits.size,
             photos = snapshot.photos.size,
-            dailyWeather = snapshot.dailyWeather.size,
             keyValues = snapshot.keyValues.size,
         )
     }
@@ -116,25 +106,6 @@ class LegacyDatabaseMigrator @Inject constructor(
                     localPath = string("localPath"),
                 )
             },
-            dailyWeather = db.rowsOf(tables, "daily_weather") {
-                DailyWeatherEntity(
-                    canyonId = int("canyonId") ?: return@rowsOf null,
-                    date = string("date") ?: return@rowsOf null,
-                    timezone = string("timezone") ?: "UTC",
-                    targetLatitude = double("targetLatitude") ?: return@rowsOf null,
-                    targetLongitude = double("targetLongitude") ?: return@rowsOf null,
-                    targetSource = string("targetSource").orEmpty(),
-                    sourceKind = string("sourceKind").orEmpty(),
-                    precipitationSum = double("precipitationSum"),
-                    rainSum = double("rainSum"),
-                    snowfallSum = double("snowfallSum"),
-                    temperature2mMean = double("temperature2mMean"),
-                    temperature2mMin = double("temperature2mMin"),
-                    temperature2mMax = double("temperature2mMax"),
-                    precipitationHours = double("precipitationHours"),
-                    fetchedAtEpochMs = long("fetchedAtEpochMs") ?: 0,
-                )
-            },
             keyValues = db.rowsOf(tables, "app_metadata") {
                 val key = string("key")?.takeIf { it in CARRIED_OVER_KEYS } ?: return@rowsOf null
                 KeyValueEntity(key = key, value = string("value") ?: return@rowsOf null)
@@ -147,7 +118,6 @@ class LegacyDatabaseMigrator @Inject constructor(
         val pendingSubmissions: List<PendingDebitSubmissionEntity>,
         val debits: List<DebitEntity>,
         val photos: List<PhotoEntity>,
-        val dailyWeather: List<DailyWeatherEntity>,
         val keyValues: List<KeyValueEntity>,
     )
 

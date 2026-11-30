@@ -3,8 +3,8 @@
     Auto-backup / device-to-device (API 31+).
     Backed up: user.db (favorites, reports waiting to be sent, caches) and preferences.
     Excluded: encrypted auth prefs (their key stays in the Keystore), and files rebuilt from the APK:
-    the catalogue (39 MB) and the extracted prediction model would exceed the 25 MB backup quota,
-    which makes Android skip the whole backup.
+    the catalogue (39 MB) and the prediction model the versions <= 3.4 extracted (deleted at the next
+    start) would exceed the 25 MB backup quota, which makes Android skip the whole backup.
 -->
 <data-extraction-rules>
     <cloud-backup>

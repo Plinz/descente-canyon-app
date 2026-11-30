@@ -96,7 +96,7 @@ def make_predictions_fixture(out: Path) -> None:
 
     repo = server_dir.parent
     runner = ModelRunner(repo)
-    golden = json.loads((repo / "core/data/src/test/resources/debit/golden_vectors.json").read_text())["vectors"]
+    golden = json.loads((repo / "modele_statistique/golden_vectors.json").read_text())["vectors"]
     today = date(2026, 11, 25)
     now = datetime(2026, 11, 25, 7, 0, tzinfo=timezone.utc).timestamp()
     entries = {}

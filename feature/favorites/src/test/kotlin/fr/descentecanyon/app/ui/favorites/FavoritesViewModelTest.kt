@@ -4,15 +4,11 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.Debit
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.PublishedShare
 import fr.descentecanyon.app.domain.model.ReceivedShare
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
 import fr.descentecanyon.app.domain.model.SharedContent
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
-import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
@@ -85,12 +81,8 @@ class FavoritesViewModelTest {
     }
 
     private fun predictions(today: LocalDate, vararg levels: NiveauDebit) = CanyonDebitPredictions(
-        target = WeatherTarget(45.0, 6.0, WeatherLocationSource.UNKNOWN),
         timezone = "Europe/Paris",
-        fetchedAt = Instant.EPOCH,
-        lookupSource = RuntimeLookupSource.CANYON,
-        usedWeatherCache = false,
-        policy = DebitPredictionPolicy.BALANCED,
+        computedAt = Instant.EPOCH,
         predictions = levels.mapIndexed { index, level ->
             DailyDebitPrediction(
                 date = today.plusDays(index.toLong()),

@@ -100,7 +100,6 @@ class LegacyDatabaseMigratorTest {
         val report = migrator.migrate()!!
 
         assertEquals(1, report.pendingSubmissions)
-        assertEquals(0, report.dailyWeather)
         val pending = userDatabase.pendingDebitSubmissionDao().getSendable().single()
         assertEquals("", pending.personalComment)
         assertFalse(pending.isDescended)

@@ -10,7 +10,7 @@ import pytest
 from dcserver.predictions.model import CanyonInputs, ModelRunner, weather_target
 
 REPO = Path(__file__).resolve().parents[2]
-GOLDEN = REPO / "core/data/src/test/resources/debit/golden_vectors.json"
+GOLDEN = REPO / "modele_statistique/golden_vectors.json"
 
 
 @pytest.fixture(scope="module")

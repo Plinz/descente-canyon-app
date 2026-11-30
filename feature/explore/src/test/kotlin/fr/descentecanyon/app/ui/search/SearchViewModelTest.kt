@@ -9,7 +9,6 @@ import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
-import fr.descentecanyon.app.domain.model.DebitPredictionPolicy
 import fr.descentecanyon.app.domain.model.DriveTime
 import fr.descentecanyon.app.domain.model.DriveTimeSource
 import fr.descentecanyon.app.domain.model.GeoPoint
@@ -19,13 +18,10 @@ import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.RuntimeLookupSource
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.domain.model.SortDirection
 import fr.descentecanyon.app.domain.model.Stay
-import fr.descentecanyon.app.domain.model.WeatherLocationSource
-import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
@@ -532,11 +528,11 @@ class SearchViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `for a day of a stay estimated, the nearest canyons get its flow estimate and can be kept to a likely normal flow`() = runTest {
+    fun `for a day of a stay estimated, the canyons get its flow estimate and can be kept to a likely normal flow`() = runTest {
         every { canyonRepository.observeSearchCatalog() } returns flowOf(stayCatalog)
         val day = LocalDate.of(2026, 7, 15)
-        every { predictions.observeEstimates(listOf(2, 1)) } returns flowOf(
-            mapOf(2 to estimate(day, NiveauDebit.CORRECT), 1 to estimate(day, NiveauDebit.GROS)),
+        every { predictions.observeServerEstimates(any(), day) } returns flowOf(
+            mapOf(2 to daily(day, NiveauDebit.CORRECT), 1 to daily(day, NiveauDebit.GROS)),
         )
         val viewModel = stayViewModel(stayChoice())
         backgroundScope.launch { viewModel.estimates.collect {} }
@@ -545,6 +541,7 @@ class SearchViewModelTest {
 
         val estimates = viewModel.estimates.value!!
         assertEquals(day, estimates.date)
+        assertNull(estimates.dayOffset)
         assertEquals(listOf(2, 1), estimates.candidateIds)
         assertEquals(NiveauDebit.CORRECT, estimates.byCanyon.getValue(2).ordinalLevel)
         assertEquals(listOf(2, 1), estimates.listed(viewModel.uiState.value.results).map { it.id })
@@ -589,9 +586,6 @@ class SearchViewModelTest {
         assertEquals(0, estimates.dayOffset)
         assertEquals(viewModel.uiState.value.results.map { it.id }, estimates.candidateIds)
         assertEquals(setOf(1, 2), estimates.byCanyon.keys)
-        // Not sorted by distance: nothing computed on the phone.
-        assertTrue(estimates.computedIds.isEmpty())
-        coVerify(exactly = 0) { predictions.observeEstimates(any()) }
 
         viewModel.selectEstimateDay(1)
         viewModel.toggleOnlyLikelyNormal()
@@ -603,37 +597,11 @@ class SearchViewModelTest {
         assertEquals(listOf(2), later.listed(viewModel.uiState.value.results).map { it.id })
     }
 
-    @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun `for a stay, the phone computes only the nearest canyons the server did not estimate`() = runTest {
-        every { canyonRepository.observeSearchCatalog() } returns flowOf(stayCatalog)
-        val day = LocalDate.of(2026, 7, 15)
-        every { predictions.observeServerEstimates(any(), day) } returns flowOf(mapOf(2 to daily(day, NiveauDebit.CORRECT)))
-        every { predictions.observeEstimates(listOf(1)) } returns flowOf(mapOf(1 to estimate(day, NiveauDebit.GROS)))
-        val viewModel = stayViewModel(stayChoice())
-        backgroundScope.launch { viewModel.estimates.collect {} }
-        advanceTimeBy(250)
-        advanceUntilIdle()
-
-        val estimates = viewModel.estimates.value!!
-        assertNull(estimates.dayOffset)
-        assertEquals(listOf(2, 1), estimates.candidateIds)
-        assertEquals(listOf(1), estimates.computedIds)
-        assertEquals(1, estimates.computedCount)
-        assertEquals(NiveauDebit.GROS, estimates.byCanyon.getValue(1).ordinalLevel)
-        assertEquals(NiveauDebit.CORRECT, estimates.byCanyon.getValue(2).ordinalLevel)
-        coVerify(exactly = 0) { predictions.observeEstimates(listOf(2, 1)) }
-    }
-
     private fun daily(day: LocalDate, level: NiveauDebit): DailyDebitPrediction = estimate(day, level).predictions.single()
 
     private fun estimate(day: LocalDate, level: NiveauDebit) = CanyonDebitPredictions(
-        target = WeatherTarget(44.0, 6.0, WeatherLocationSource.UNKNOWN),
         timezone = "Europe/Paris",
-        fetchedAt = clock.instant(),
-        lookupSource = RuntimeLookupSource.CANYON,
-        usedWeatherCache = false,
-        policy = DebitPredictionPolicy.BALANCED,
+        computedAt = clock.instant(),
         predictions = listOf(
             DailyDebitPrediction(
                 date = day,

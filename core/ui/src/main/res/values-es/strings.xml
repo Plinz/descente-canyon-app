@@ -344,7 +344,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="edf_status_not_interpreted">EDF publica este punto, pero aún no proporciona un estado interpretable.</string>
     <string name="edf_status_active_event">Hay un evento EDF en curso señalado en este punto.</string>
     <string name="prediction_title">Estimación del caudal</string>
-    <string name="prediction_loading">Calculando la estimación…</string>
+    <string name="prediction_loading">Cargando la estimación…</string>
     <string name="prediction_unavailable">Estimación no disponible para este barranco.</string>
     <string name="prediction_info_cta">Entender la estimación</string>
     <string name="prediction_today">Hoy</string>
@@ -368,11 +368,11 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_info_training_title">Datos de entrenamiento</string>
     <string name="prediction_info_stat_total_observations">%1$s observaciones pasadas utilizadas en total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables tenidas en cuenta por el modelo</string>
-    <string name="prediction_info_stat_canyon_count">%1$s barrancos representados en los datos incluidos</string>
-    <string name="prediction_info_stat_massif_count">%1$s macizos representados en los datos incluidos</string>
-    <string name="prediction_info_stat_region_count">%1$s regiones representadas en los datos incluidos</string>
+    <string name="prediction_info_stat_canyon_count">%1$s barrancos representados en los datos del modelo</string>
+    <string name="prediction_info_stat_massif_count">%1$s macizos representados en los datos del modelo</string>
+    <string name="prediction_info_stat_region_count">%1$s regiones representadas en los datos del modelo</string>
     <string name="prediction_info_influence_title">Qué influye más en la estimación</string>
-    <string name="prediction_info_influence_p1">Los factores siguientes forman parte de las familias de variables que más peso tienen actualmente en el modelo incluido.</string>
+    <string name="prediction_info_influence_p1">Los factores siguientes forman parte de las familias de variables que más peso tienen en el modelo actual.</string>
     <string name="prediction_info_limits_title">Límites importantes</string>
     <string name="prediction_info_limits_p1">El modelo no lo ve todo: no observa directamente el estado real del barranco, las tomas de agua, las sueltas, las tormentas muy locales ni cambios recientes sobre el terreno.</string>
     <string name="prediction_info_limits_p2">La estimación puede ser menos pertinente si la meteorología es incompleta, si la cuenca vertiente es desconocida o si el barranco dispone de pocas observaciones pasadas y se basa en un contexto más general.</string>
@@ -426,14 +426,14 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="weather_unavailable_now">Meteorología no disponible por el momento.</string>
     <string name="edf_status_load_error_network">No se pudieron recuperar las condiciones EDF por el momento.</string>
     <string name="edf_status_unavailable_now">Condiciones EDF no disponibles por el momento.</string>
-    <string name="prediction_load_error_network">No se pudo calcular la estimación del caudal por el momento.</string>
+    <string name="prediction_load_error_network">No se pudo obtener la estimación del caudal por el momento.</string>
     <string name="prediction_unavailable_now">Estimación del caudal no disponible por el momento.</string>
     <string name="debits_load_error_network">No se pudieron cargar los caudales por el momento.</string>
     <string name="debits_unavailable_now">Caudales no disponibles por el momento.</string>
     <string name="photos_load_error_network">No se pudieron cargar las fotos por el momento.</string>
     <string name="canyon_offline_banner">Sin conexión: ficha, caudales, tiempo y estimación guardados en el teléfono.</string>
     <string name="weather_offline">Sin conexión: ninguna previsión guardada para este barranco.</string>
-    <string name="prediction_offline">Sin conexión: la estimación necesita el tiempo del día.</string>
+    <string name="prediction_offline">Sin conexión: no hay ninguna estimación de este barranco guardada en el teléfono.</string>
     <string name="edf_status_offline">Sin conexión: condiciones de EDF no disponibles.</string>
     <string name="debits_offline">Sin conexión: ningún caudal guardado para este barranco.</string>
     <string name="photos_offline">Sin conexión: fotos no disponibles.</string>
@@ -694,7 +694,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="other">Según %1$,d caudales «Recorrido» señalados en el sitio, todos los años juntos</item>
     </plurals>
     <string name="weather_storm_today_at">Tormentas previstas hacia las %1$s: puede llegar una crecida súbita aunque no llueva donde estás.</string>
-    <string name="prediction_offline_cached">Sin conexión: estimación calculada el %1$s</string>
+    <string name="prediction_offline_cached">Última estimación recibida: %1$s</string>
     <string name="outing_plan_action">Preparar la salida</string>
     <string name="outing_plan_for_day">Prever para %1$s</string>
     <string name="outing_underway_summary">En curso · vuelta hacia las %1$s</string>
@@ -1580,7 +1580,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_basis_snow_no_melt">Nieve simulada en la cuenca: %1$s mm de agua</string>
     <string name="prediction_reliability">En este barranco, de %1$d a %2$d, lo que se mostraba resultó correcto %3$d veces de %4$d.</string>
     <string name="search_estimate_filter">Caudal normal probable</string>
-    <string name="search_estimate_progress">Estimando el caudal… %1$d de %2$d</string>
     <string name="notification_outing_high_flow_title_today">Posible caudal alto hoy</string>
     <string name="notification_outing_high_flow_title_tomorrow">Posible caudal alto mañana</string>
     <string name="notification_outing_high_flow_title_later">Posible caudal alto pasado mañana</string>

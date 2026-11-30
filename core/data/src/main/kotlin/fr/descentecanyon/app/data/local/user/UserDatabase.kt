@@ -7,7 +7,6 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import fr.descentecanyon.app.data.local.user.dao.CanyonNoteDao
-import fr.descentecanyon.app.data.local.user.dao.DailyWeatherDao
 import fr.descentecanyon.app.data.local.user.dao.DebitDao
 import fr.descentecanyon.app.data.local.user.dao.DebitSendDao
 import fr.descentecanyon.app.data.local.user.dao.DriveTimeDao
@@ -22,7 +21,6 @@ import fr.descentecanyon.app.data.local.user.dao.PlannedOutingDao
 import fr.descentecanyon.app.data.local.user.dao.RecentCanyonDao
 import fr.descentecanyon.app.data.local.user.dao.StayDao
 import fr.descentecanyon.app.data.local.user.entity.CanyonNoteEntity
-import fr.descentecanyon.app.data.local.user.entity.DailyWeatherEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitSendEntity
 import fr.descentecanyon.app.data.local.user.entity.DriveTimeEntity
@@ -50,7 +48,6 @@ import kotlinx.serialization.json.Json
         PendingDebitSubmissionEntity::class,
         DebitEntity::class,
         PhotoEntity::class,
-        DailyWeatherEntity::class,
         KeyValueEntity::class,
         RecentCanyonEntity::class,
         CanyonNoteEntity::class,
@@ -62,7 +59,7 @@ import kotlinx.serialization.json.Json
         MySiteReportEntity::class,
         DebitSendEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -70,7 +67,6 @@ abstract class UserDatabase : RoomDatabase() {
     abstract fun pendingDebitSubmissionDao(): PendingDebitSubmissionDao
     abstract fun debitDao(): DebitDao
     abstract fun photoDao(): PhotoDao
-    abstract fun dailyWeatherDao(): DailyWeatherDao
     abstract fun keyValueDao(): KeyValueDao
     abstract fun recentCanyonDao(): RecentCanyonDao
     abstract fun canyonNoteDao(): CanyonNoteDao
@@ -294,6 +290,17 @@ abstract class UserDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * The flow estimates come from the app's server: the weather the phone kept for its own
+         * estimates and the estimates it computed are dropped.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `daily_weather`")
+                db.execSQL("DELETE FROM `key_values` WHERE `key` LIKE 'prediction.%'")
+            }
+        }
+
         /** Migrations of the user database, oldest first. */
         val MIGRATIONS = arrayOf<Migration>(
             MIGRATION_1_2,
@@ -304,6 +311,7 @@ abstract class UserDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         )
 
         /** Key of the single outing of version 5. */

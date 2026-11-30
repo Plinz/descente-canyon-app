@@ -163,6 +163,25 @@ moyenne avec les arbres, avec le poids donné par `thresholds.json` ; sans entr�
 n'utilise que les arbres. Les deux réseaux pèsent 0,96 Mo chacun et s'écartent de PyTorch de
 4·10⁻⁷ au plus.
 
+### Calcul sur le serveur seul (30/11/2026)
+
+Depuis le 30/11/2026, l'app ne calcule plus aucune estimation : le serveur de l'app
+(`server/dcserver/predictions/`) les calcule toutes, quatre fois par jour, puis de nouveau dans le
+quart d'heure pour un canyon qui reçoit un débit signalé (et ceux qui le comptent parmi leurs
+voisins). L'app lit le fichier publié et le garde : sans réseau, ou tant qu'aucun fichier plus récent
+n'est arrivé, elle montre les jours restants du dernier fichier (jusqu'à deux jours) comme une
+estimation antérieure. Elle relit le manifeste toutes les 90 min, et toutes les 5 min tant qu'une
+fiche montre un débit signalé que le fichier ne connaît pas encore.
+
+Ont quitté l'app : l'évaluateur d'arbres et le réseau en Kotlin, le calcul des variables
+(`DebitFeatureBuilder`, son test de référence), les téléchargements de météo (archive ERA5 de 400
+jours, prévisions IFS) et des pluviomètres (fichiers Météo-France jusqu'à 33 Mo par département),
+les fichiers du modèle (12,5 Mo de l'APK) et la table `daily_weather` (user.db v10). L'APK ne garde
+que `metrics.json` et `canyon_reliability.json` pour « Comprendre l'estimation ». Les vecteurs de
+référence (`modele_statistique/golden_vectors.json`) vérifient maintenant le chemin Python du
+serveur (`server/tests/test_predictions_model.py`). Les sections ci-dessous décrivent les étapes
+précédentes, quand l'app faisait le calcul.
+
 ### Dans l'app : historique, listes, sorties prévues (v8, novembre 2026)
 
 * **Historique du canyon à jour.** L'estimation partait de la liste de débits enregistrée sur le

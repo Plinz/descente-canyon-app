@@ -1,6 +1,7 @@
-"""Export the v3 debit model and its runtime data to ``modele_statistique/`` (Android assets).
+"""Export the debit model and its runtime data to ``modele_statistique/``, which the server's
+estimates job reads (the APK keeps only ``metrics.json`` and ``canyon_reliability.json``).
 
-Also writes the golden vectors checked by the Kotlin unit test and verifies that the exported tree
+Also writes the golden vectors checked by the server's tests and verifies that the exported tree
 models (``tree_model.py``) reproduce CatBoost probabilities. Each model is CatBoost averaged with the
 network of ``network.py`` (``model.mlp``, ``model_horizon.mlp``).
 """
@@ -301,7 +302,7 @@ def main() -> None:
     parser.add_argument("--weather", default="build/debit-model/weather/era5_daily-2026-10-29.npz")
     parser.add_argument("--targets", default="build/debit-pipeline/weather-planning-2026-10-29/weather_targets.jsonl")
     parser.add_argument("--output-dir", default="modele_statistique")
-    parser.add_argument("--golden-path", default="core/data/src/test/resources/debit/golden_vectors.json")
+    parser.add_argument("--golden-path", default="modele_statistique/golden_vectors.json")
     parser.add_argument("--golden-count", type=int, default=24)
     parser.add_argument("--history-observations", default="build/debit-pipeline/descente-refresh-2026-10-13/all_debit_observations.jsonl")
     parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch.pkl")
