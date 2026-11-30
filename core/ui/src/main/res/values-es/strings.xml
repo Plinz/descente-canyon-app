@@ -676,8 +676,8 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="other">%1$d barrancos a menos de %2$d km</item>
     </plurals>
     <string name="season_title">Temporada</string>
-    <string name="season_correct">Temporada de caudal correcto: %1$s</string>
-    <string name="season_correct_all_year">Temporada de caudal correcto: todo el año</string>
+    <string name="season_all_year">todo el año</string>
+    <string name="season_mostly_in">%1$s, sobre todo %2$s</string>
     <string name="season_months">de %1$s a %2$s</string>
     <string name="season_two_periods">%1$s, %2$s</string>
     <string name="season_usual_flow">Caudal habitual: %1$s</string>
@@ -689,9 +689,9 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="other">%1$d descensos</item>
     </plurals>
     <plurals name="season_from_descents">
-        <item quantity="one">Según %1$,d descenso avisado en el sitio, todos los años juntos</item>
-        <item quantity="many">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
-        <item quantity="other">Según %1$,d descensos avisados en el sitio, todos los años juntos</item>
+        <item quantity="one">Según %1$,d caudal «Recorrido» señalado en el sitio, todos los años juntos</item>
+        <item quantity="many">Según %1$,d caudales «Recorrido» señalados en el sitio, todos los años juntos</item>
+        <item quantity="other">Según %1$,d caudales «Recorrido» señalados en el sitio, todos los años juntos</item>
     </plurals>
     <string name="weather_storm_today_at">Tormentas previstas hacia las %1$s: puede llegar una crecida súbita aunque no llueva donde estás.</string>
     <string name="prediction_offline_cached">Sin conexión: estimación calculada el %1$s</string>
@@ -1557,7 +1557,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="search_around_me">Barrancos cerca de mí</string>
     <string name="startup_preparing_catalog">Preparando el catálogo sin conexión…</string>
     <string name="startup_preparing_catalog_hint">Solo una vez tras la instalación o una actualización: después las fichas de los barrancos se consultan sin conexión.</string>
-    <string name="outing_conditions_off_season">Fuera de temporada: pocos caudales señalados en %1$s (%2$d de %3$d). Temporada habitual: %4$s – %5$s. Croquis, anclajes y agua pueden ser los de otra estación.</string>
+    <string name="outing_conditions_off_season">Fuera de temporada: pocos descensos señalados en %1$s (%2$d de %3$d). Temporada habitual: %4$s. Croquis, anclajes y agua pueden ser los de otra estación.</string>
     <string name="outing_conditions_cold">Día frío (%1$s como máximo): neopreno grueso, capucha, guantes y ropa seca de recambio.</string>
     <string name="prediction_info_stat_checked_rows">de ellas, %1$s para comprobar la estimación en temporadas que no conocía</string>
     <string name="prediction_driver_neighbor_reports_title">Caudales señalados en los barrancos vecinos</string>

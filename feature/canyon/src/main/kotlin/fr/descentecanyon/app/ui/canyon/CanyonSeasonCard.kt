@@ -31,13 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
-import fr.descentecanyon.app.domain.model.FlowSeason
-import fr.descentecanyon.app.domain.model.MonthPeriod
+import fr.descentecanyon.app.domain.model.DescentSeason
 import fr.descentecanyon.app.domain.model.MonthlyDebitProfile
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.components.debitRangeWord
+import fr.descentecanyon.app.ui.components.seasonPeriodsText
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
@@ -48,15 +48,15 @@ import kotlin.math.roundToInt
 
 /**
  * When the canyon is descended and with what flow, in the Conditions tab: the descents of each month
- * as bars split by the flow reported (the month of [today] outlined), then the months the flow is
- * usually correct when they are enough to tell it. Only the canyon's own descents ("Parcouru"),
- * computed in advance from every report of the site (shown offline and at once); a single one is
- * shown too, its count said under the chart.
+ * as bars split by the flow reported (the month of [today] outlined), then the months it is usually
+ * descended in when they are enough to tell it ([DescentSeason]). Only the canyon's own descents (the
+ * reports "Parcouru", which the count under the chart says), computed in advance from every report of
+ * the site (shown offline and at once); a single one is shown too.
  */
 @Composable
 internal fun CanyonSeasonCard(seasonality: CanyonSeasonality, today: LocalDate, modifier: Modifier = Modifier) {
     if (!seasonality.hasDescents) return
-    val season = seasonality.flowSeason()
+    val season = seasonality.season()
     val locale = LocalLocale.current.platformLocale
 
     Card(
@@ -79,10 +79,16 @@ internal fun CanyonSeasonCard(seasonality: CanyonSeasonality, today: LocalDate, 
             FlowLegend()
             season?.let {
                 Text(
-                    text = flowSeasonLine(it, locale),
+                    text = seasonLine(it, locale),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
+                it.usualFlow?.let { level ->
+                    Text(
+                        text = stringResource(R.string.season_usual_flow, debitRangeWord(level)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
             Text(
                 text = pluralStringResource(R.plurals.season_from_descents, seasonality.descentCount, seasonality.descentCount),
@@ -206,26 +212,12 @@ private fun LegendDot(level: NiveauDebit) {
     }
 }
 
+/** "Avril à octobre, surtout mai à septembre": the season, then its busiest months when they say more. */
 @Composable
-private fun flowSeasonLine(season: FlowSeason, locale: Locale): String = when (season) {
-    FlowSeason.AllYear -> stringResource(R.string.season_correct_all_year)
-
-    is FlowSeason.Periods -> {
-        val periods = season.periods.map { periodText(it, locale) }
-        stringResource(
-            R.string.season_correct,
-            if (periods.size == 1) periods.single() else stringResource(R.string.season_two_periods, periods[0], periods[1]),
-        )
-    }
-
-    is FlowSeason.Usual -> stringResource(R.string.season_usual_flow, debitRangeWord(season.level))
-}
-
-@Composable
-private fun periodText(period: MonthPeriod, locale: Locale): String = if (period.from == period.to) {
-    monthName(period.from, locale)
-} else {
-    stringResource(R.string.season_months, monthName(period.from, locale), monthName(period.to, locale))
+private fun seasonLine(season: DescentSeason, locale: Locale): String {
+    val months = seasonPeriodsText(season.periods)
+    val line = season.busiest?.let { stringResource(R.string.season_mostly_in, months, seasonPeriodsText(listOf(it))) } ?: months
+    return line.replaceFirstChar { it.titlecase(locale) }
 }
 
 private fun monthName(month: Month, locale: Locale): String = month.getDisplayName(TextStyle.FULL_STANDALONE, locale)

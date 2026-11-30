@@ -676,8 +676,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="other">%1$d forre entro %2$d km</item>
     </plurals>
     <string name="season_title">Stagione</string>
-    <string name="season_correct">Stagione di portata corretta: %1$s</string>
-    <string name="season_correct_all_year">Stagione di portata corretta: tutto l\'anno</string>
+    <string name="season_all_year">tutto l\'anno</string>
+    <string name="season_mostly_in">%1$s, soprattutto %2$s</string>
     <string name="season_months">da %1$s a %2$s</string>
     <string name="season_two_periods">%1$s, %2$s</string>
     <string name="season_usual_flow">Portata abituale: %1$s</string>
@@ -689,9 +689,9 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="other">%1$d discese</item>
     </plurals>
     <plurals name="season_from_descents">
-        <item quantity="one">Secondo %1$,d discesa segnalata sul sito, tutti gli anni insieme</item>
-        <item quantity="many">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
-        <item quantity="other">Secondo %1$,d discese segnalate sul sito, tutti gli anni insieme</item>
+        <item quantity="one">Secondo %1$,d portata «Percorso» segnalata sul sito, tutti gli anni insieme</item>
+        <item quantity="many">Secondo %1$,d portate «Percorso» segnalate sul sito, tutti gli anni insieme</item>
+        <item quantity="other">Secondo %1$,d portate «Percorso» segnalate sul sito, tutti gli anni insieme</item>
     </plurals>
     <string name="weather_storm_today_at">Temporali previsti verso le %1$s: una piena improvvisa può arrivare anche senza pioggia sul posto.</string>
     <string name="prediction_offline_cached">Offline: stima calcolata il %1$s</string>
@@ -1557,7 +1557,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="search_around_me">Canyon vicino a me</string>
     <string name="startup_preparing_catalog">Preparazione del catalogo offline…</string>
     <string name="startup_preparing_catalog_hint">Solo una volta dopo l\'installazione o un aggiornamento: poi le schede dei canyon si consultano senza rete.</string>
-    <string name="outing_conditions_off_season">Fuori stagione: poche portate segnalate a %1$s (%2$d su %3$d). Stagione abituale: %4$s – %5$s. Topo, ancoraggi e acqua possono essere quelli di un\'altra stagione.</string>
+    <string name="outing_conditions_off_season">Fuori stagione: poche discese segnalate a %1$s (%2$d su %3$d). Stagione abituale: %4$s. Topo, ancoraggi e acqua possono essere quelli di un\'altra stagione.</string>
     <string name="outing_conditions_cold">Giornata fredda (%1$s al massimo): muta spessa, cappuccio, guanti e vestiti asciutti di ricambio.</string>
     <string name="prediction_info_stat_checked_rows">di cui %1$s per verificare la stima su stagioni che non conosceva</string>
     <string name="prediction_driver_neighbor_reports_title">Portate segnalate nei canyon vicini</string>

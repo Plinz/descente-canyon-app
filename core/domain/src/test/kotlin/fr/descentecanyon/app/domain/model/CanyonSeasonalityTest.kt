@@ -15,106 +15,97 @@ class CanyonSeasonalityTest {
     private val summer = listOf(0, 0, 1, 3, 8, 20, 40, 42, 15, 4, 1, 0)
 
     @Test
-    fun `the correct flow season is the run of months where correct is reported most`() {
-        // Ecouges II: April already correct (4 of 8, the rest high), the summer correct, nothing in winter.
-        val season = seasonality(
-            Month.APRIL to levels(correct = 4, gros = 1, tresGros = 3),
-            Month.MAY to levels(filet = 4, correct = 217, gros = 66),
-            Month.JUNE to levels(correct = 305, gros = 49),
-            Month.JULY to levels(correct = 422, gros = 42),
-            Month.AUGUST to levels(filet = 5, correct = 365),
-            Month.SEPTEMBER to levels(filet = 3, correct = 177),
-        ).flowSeason()
-        assertEquals(FlowSeason.Periods(listOf(MonthPeriod(Month.APRIL, Month.SEPTEMBER))), season)
-    }
-
-    @Test
-    fun `a month with few descents between two correct ones does not cut the season`() {
-        val season = seasonality(
-            Month.MARCH to levels(correct = 2, gros = 2),
-            Month.APRIL to levels(correct = 2),
-            Month.MAY to levels(correct = 25, gros = 9),
-            Month.JUNE to levels(correct = 30),
-        ).flowSeason()
-        assertEquals(FlowSeason.Periods(listOf(MonthPeriod(Month.MARCH, Month.JUNE))), season)
-    }
-
-    @Test
-    fun `spring and autumn, a trickle in summer, make two periods in the order of the year`() {
-        val season = seasonality(
-            Month.MARCH to levels(correct = 8),
-            Month.APRIL to levels(correct = 12, gros = 3),
-            Month.MAY to levels(correct = 10, filet = 4),
-            Month.JUNE to levels(correct = 3, filet = 9),
-            Month.JULY to levels(filet = 15, sec = 6),
-            Month.AUGUST to levels(filet = 8, sec = 10),
-            Month.OCTOBER to levels(correct = 6, filet = 2),
-            Month.NOVEMBER to levels(correct = 4),
-        ).flowSeason()
+    fun `the season is the months descended often, not the months with a correct flow`() {
+        // Furon (partie basse): correct nearly every month, but descended ten times in January
+        // against two hundred in July; April is often high and still in the season.
+        val furon = seasonality(
+            Month.JANUARY to levels(correct = 9, tresGros = 1),
+            Month.FEBRUARY to levels(correct = 2, gros = 1),
+            Month.MARCH to levels(correct = 12, gros = 2, tresGros = 3),
+            Month.APRIL to levels(correct = 16, gros = 19, tresGros = 5),
+            Month.MAY to levels(correct = 72, gros = 29, tresGros = 5),
+            Month.JUNE to levels(filet = 1, correct = 147, gros = 41, tresGros = 4),
+            Month.JULY to levels(correct = 195, gros = 15),
+            Month.AUGUST to levels(correct = 161, gros = 11, tresGros = 2),
+            Month.SEPTEMBER to levels(filet = 1, correct = 127, gros = 4),
+            Month.OCTOBER to levels(correct = 39, gros = 7, tresGros = 1),
+            Month.NOVEMBER to levels(correct = 8, tresGros = 1),
+            Month.DECEMBER to levels(correct = 5),
+        )
+        val season = furon.season()!!
         assertEquals(
-            FlowSeason.Periods(listOf(MonthPeriod(Month.MARCH, Month.MAY), MonthPeriod(Month.OCTOBER, Month.NOVEMBER))),
+            DescentSeason(listOf(MonthPeriod(Month.APRIL, Month.OCTOBER)), busiest = MonthPeriod(Month.MAY, Month.SEPTEMBER)),
             season,
         )
+        assertTrue(Month.APRIL in season)
+        assertFalse(Month.MARCH in season)
+        assertFalse(season.isAllYear)
     }
 
     @Test
-    fun `only the two longest periods are told, and a lone month needs more descents`() {
-        val season = seasonality(
-            Month.JANUARY to levels(correct = 4),
-            Month.FEBRUARY to levels(filet = 3),
-            Month.MARCH to levels(correct = 5),
-            Month.APRIL to levels(correct = 5),
-            Month.MAY to levels(correct = 5),
-            Month.JUNE to levels(filet = 3),
-            Month.JULY to levels(correct = 5),
-            Month.AUGUST to levels(correct = 5),
-            Month.SEPTEMBER to levels(filet = 3),
-            Month.OCTOBER to levels(correct = 5),
-            Month.NOVEMBER to levels(filet = 5),
-        ).flowSeason()
-        // January (4 descents) is too thin alone, October is a lone month beaten by longer periods.
+    fun `a month descended less between two of the season does not cut it`() {
+        val season = counts(0, 0, 0, 0, 30, 40, 5, 40, 30, 0, 0, 0).season()!!
+        assertEquals(listOf(MonthPeriod(Month.MAY, Month.SEPTEMBER)), season.periods)
+        // Its busiest months are the season itself: not told twice.
+        assertNull(season.busiest)
+    }
+
+    @Test
+    fun `spring and autumn make two periods in the order of the year`() {
+        // Dry in summer.
+        val season = counts(0, 0, 0, 20, 30, 12, 0, 0, 0, 14, 20, 8).season()!!
+        assertEquals(listOf(MonthPeriod(Month.APRIL, Month.JUNE), MonthPeriod(Month.OCTOBER, Month.DECEMBER)), season.periods)
+        // Busiest in April-May and in November: two periods, not told.
+        assertNull(season.busiest)
+        // A period with less than a tenth of the descents is left out, even alone beside the season.
+        assertEquals(listOf(MonthPeriod(Month.JULY, Month.SEPTEMBER)), counts(0, 8, 0, 0, 0, 0, 30, 40, 30, 0, 0, 0).season()!!.periods)
+        // At most the two periods descended most.
         assertEquals(
-            FlowSeason.Periods(listOf(MonthPeriod(Month.MARCH, Month.MAY), MonthPeriod(Month.JULY, Month.AUGUST))),
-            season,
+            listOf(MonthPeriod(Month.MAY, Month.JUNE), MonthPeriod(Month.SEPTEMBER, Month.OCTOBER)),
+            counts(10, 10, 0, 0, 20, 20, 0, 0, 15, 15, 0, 0).season()!!.periods,
         )
     }
 
     @Test
     fun `a southern season runs over the new year`() {
-        val season = seasonality(
-            Month.NOVEMBER to levels(correct = 6),
-            Month.DECEMBER to levels(correct = 9),
-            Month.JANUARY to levels(correct = 12),
-            Month.FEBRUARY to levels(correct = 7),
-            Month.MARCH to levels(filet = 5),
-        ).flowSeason()
-        assertEquals(FlowSeason.Periods(listOf(MonthPeriod(Month.NOVEMBER, Month.FEBRUARY))), season)
+        val season = counts(30, 25, 10, 1, 0, 0, 0, 0, 0, 2, 6, 20).season()!!
+        assertEquals(listOf(MonthPeriod(Month.NOVEMBER, Month.MARCH)), season.periods)
+        assertEquals(MonthPeriod(Month.DECEMBER, Month.FEBRUARY), season.busiest)
+        assertTrue(Month.JANUARY in season)
+        assertFalse(Month.JULY in season)
     }
 
     @Test
-    fun `correct every month is all year, and never correct tells the usual flow`() {
-        assertEquals(FlowSeason.AllYear, seasonality(*Month.entries.map { it to levels(correct = 3) }.toTypedArray()).flowSeason())
+    fun `a canyon descended every month is in season all year, busiest in autumn`() {
+        // Réunion: done all year, most of all after the rains.
+        val season = counts(9, 6, 7, 8, 17, 6, 8, 9, 13, 42, 39, 16).season()!!
+        assertTrue(season.isAllYear)
+        assertEquals(MonthPeriod(Month.OCTOBER, Month.NOVEMBER), season.busiest)
+        assertTrue(Month.FEBRUARY in season)
+    }
+
+    @Test
+    fun `the usual flow is told when it is not correct`() {
         val dry = seasonality(
-            Month.JUNE to levels(filet = 6, correct = 2),
-            Month.JULY to levels(filet = 9, sec = 4),
-            Month.AUGUST to levels(sec = 8, filet = 3),
+            Month.MARCH to levels(sec = 8, correct = 4),
+            Month.APRIL to levels(sec = 10, correct = 5),
+            Month.MAY to levels(sec = 6, filet = 2, correct = 3),
         )
-        assertEquals(FlowSeason.Usual(NiveauDebit.FILET), dry.flowSeason())
-        assertNull(CanyonSeasonality(profiles = emptyList()).flowSeason())
+        assertEquals(NiveauDebit.SEC, dry.season()!!.usualFlow)
+        // A tie leaves it correct.
+        val even = seasonality(Month.JULY to levels(filet = 10, correct = 10))
+        assertNull(even.season()!!.usualFlow)
     }
 
     @Test
-    fun `a single descent shows the months, without a season told from it`() {
+    fun `a few descents show the months, without a season told from them`() {
         val once = seasonality(Month.JULY to levels(correct = 1))
         assertTrue(once.hasDescents)
-        assertNull(once.flowSeason())
+        assertNull(once.season())
         assertFalse(seasonality().hasDescents)
-        // The flow reported most needs twelve descents; a correct month with three already makes a period.
-        assertNull(seasonality(Month.JULY to levels(filet = 6), Month.AUGUST to levels(sec = 5)).flowSeason())
-        val twelve = seasonality(Month.JULY to levels(filet = 7), Month.AUGUST to levels(sec = 5))
-        assertEquals(FlowSeason.Usual(NiveauDebit.FILET), twelve.flowSeason())
-        val sixCorrect = seasonality(Month.JULY to levels(correct = 3), Month.AUGUST to levels(correct = 3))
-        assertEquals(FlowSeason.Periods(listOf(MonthPeriod(Month.JULY, Month.AUGUST))), sixCorrect.flowSeason())
+        assertNull(CanyonSeasonality(profiles = emptyList()).season())
+        assertNull(counts(0, 0, 0, 0, 0, 4, 8, 7, 0, 0, 0, 0).season())
+        assertEquals(listOf(MonthPeriod(Month.JUNE, Month.AUGUST)), counts(0, 0, 0, 0, 0, 5, 8, 7, 0, 0, 0, 0).season()!!.periods)
     }
 
     @Test
@@ -141,7 +132,7 @@ class CanyonSeasonalityTest {
     fun `the off-season check reads the precomputed descents`() {
         val profiles = summer.mapIndexed { index, count -> profile(Month.of(index + 1), levels(correct = count)) }
         val check = CanyonSeasonality(profiles = profiles).seasonCheck(LocalDate.of(2026, 1, 10))
-        assertEquals(SeasonCheck.OffSeason(Month.JANUARY, 0, summer.sum(), Month.MAY, Month.SEPTEMBER), check)
+        assertEquals(SeasonCheck.OffSeason(Month.JANUARY, 0, summer.sum(), listOf(MonthPeriod(Month.MAY, Month.SEPTEMBER))), check)
     }
 
     private fun levels(sec: Int = 0, filet: Int = 0, correct: Int = 0, gros: Int = 0, tresGros: Int = 0): Map<NiveauDebit, Int> = mapOf(
@@ -153,6 +144,10 @@ class CanyonSeasonalityTest {
     ).filterValues { it > 0 }
 
     private fun profile(month: Month, counts: Map<NiveauDebit, Int>) = MonthlyDebitProfile(month, counts.values.sum(), counts)
+
+    /** Correct descents of each month, January first. */
+    private fun counts(vararg perMonth: Int): CanyonSeasonality =
+        CanyonSeasonality(profiles = Month.entries.map { profile(it, levels(correct = perMonth[it.ordinal])) })
 
     private fun seasonality(vararg months: Pair<Month, Map<NiveauDebit, Int>>): CanyonSeasonality {
         val byMonth = months.toMap()

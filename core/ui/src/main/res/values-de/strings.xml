@@ -664,8 +664,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
         <item quantity="other">%1$d Canyons im Umkreis von %2$d km</item>
     </plurals>
     <string name="season_title">Saison</string>
-    <string name="season_correct">Saison mit normalem Wasserstand: %1$s</string>
-    <string name="season_correct_all_year">Saison mit normalem Wasserstand: ganzjährig</string>
+    <string name="season_all_year">ganzjährig</string>
+    <string name="season_mostly_in">%1$s, vor allem %2$s</string>
     <string name="season_months">%1$s bis %2$s</string>
     <string name="season_two_periods">%1$s, %2$s</string>
     <string name="season_usual_flow">Üblicher Wasserstand: %1$s</string>
@@ -676,8 +676,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
         <item quantity="other">%1$d Begehungen</item>
     </plurals>
     <plurals name="season_from_descents">
-        <item quantity="one">Nach %1$,d auf der Website gemeldeten Begehung, alle Jahre zusammen</item>
-        <item quantity="other">Nach %1$,d auf der Website gemeldeten Begehungen, alle Jahre zusammen</item>
+        <item quantity="one">Nach %1$,d auf der Website als „Begangen“ gemeldeten Wasserstand, alle Jahre zusammen</item>
+        <item quantity="other">Nach %1$,d auf der Website als „Begangen“ gemeldeten Wasserständen, alle Jahre zusammen</item>
     </plurals>
     <string name="weather_storm_today_at">Gewitter gegen %1$s erwartet: eine Sturzflut kann auch ohne Regen vor Ort kommen.</string>
     <string name="prediction_offline_cached">Offline: Schätzung vom %1$s</string>
@@ -1519,7 +1519,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="search_around_me">Canyons in meiner Nähe</string>
     <string name="startup_preparing_catalog">Offline-Katalog wird vorbereitet…</string>
     <string name="startup_preparing_catalog_hint">Nur einmal nach der Installation oder einem Update: Die Canyon-Seiten sind danach ohne Netz lesbar.</string>
-    <string name="outing_conditions_off_season">Außerhalb der Saison: wenige Abflussmeldungen im %1$s (%2$d von %3$d). Übliche Saison: %4$s – %5$s. Topo, Verankerungen und Wasser können anders sein als in der Saison.</string>
+    <string name="outing_conditions_off_season">Außerhalb der Saison: wenige gemeldete Begehungen im %1$s (%2$d von %3$d). Übliche Saison: %4$s. Topo, Verankerungen und Wasser können anders sein als in der Saison.</string>
     <string name="outing_conditions_cold">Kalter Tag (höchstens %1$s): dicker Neopren, Haube, Handschuhe und trockene Wechselkleidung.</string>
     <string name="prediction_info_stat_checked_rows">davon %1$s, um die Schätzung an Saisons zu prüfen, die sie nicht kannte</string>
     <string name="prediction_driver_neighbor_reports_title">Gemeldete Abflüsse benachbarter Canyons</string>

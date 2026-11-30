@@ -676,8 +676,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="other">%1$d canyons à moins de %2$d km</item>
     </plurals>
     <string name="season_title">Saison</string>
-    <string name="season_correct">Saison débit correct : %1$s</string>
-    <string name="season_correct_all_year">Saison débit correct : toute l\'année</string>
+    <string name="season_all_year">toute l\'année</string>
+    <string name="season_mostly_in">%1$s, surtout %2$s</string>
     <string name="season_months">%1$s à %2$s</string>
     <string name="season_two_periods">%1$s, %2$s</string>
     <string name="season_usual_flow">Débit habituel : %1$s</string>
@@ -689,9 +689,9 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="other">%1$d descentes</item>
     </plurals>
     <plurals name="season_from_descents">
-        <item quantity="one">D\'après %1$,d descente signalée sur le site, toutes années confondues</item>
-        <item quantity="many">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
-        <item quantity="other">D\'après %1$,d descentes signalées sur le site, toutes années confondues</item>
+        <item quantity="one">D\'après %1$,d débit « Parcouru » signalé sur le site, toutes années confondues</item>
+        <item quantity="many">D\'après %1$,d débits « Parcouru » signalés sur le site, toutes années confondues</item>
+        <item quantity="other">D\'après %1$,d débits « Parcouru » signalés sur le site, toutes années confondues</item>
     </plurals>
     <string name="weather_storm_today_at">Orages prévus vers %1$s : une crue subite peut survenir même sans pluie sur place.</string>
     <string name="prediction_offline_cached">Hors connexion : estimation calculée le %1$s</string>
@@ -1557,7 +1557,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="search_around_me">Canyons autour de moi</string>
     <string name="startup_preparing_catalog">Préparation du catalogue hors ligne…</string>
     <string name="startup_preparing_catalog_hint">Une seule fois après l\'installation ou une mise à jour : les fiches des canyons se consultent ensuite sans réseau.</string>
-    <string name="outing_conditions_off_season">Hors saison : peu de débits signalés en %1$s (%2$d sur %3$d). Saison habituelle : %4$s – %5$s. Topo, amarrages et eau peuvent être ceux d\'une autre saison.</string>
+    <string name="outing_conditions_off_season">Hors saison : peu de descentes signalées en %1$s (%2$d sur %3$d). Saison habituelle : %4$s. Topo, amarrages et eau peuvent être ceux d\'une autre saison.</string>
     <string name="outing_conditions_cold">Journée froide (%1$s au plus) : néoprène épais, cagoule, gants et vêtements secs de rechange.</string>
     <string name="prediction_info_stat_checked_rows">dont %1$s pour vérifier l\'estimation sur des saisons qu\'elle ne connaissait pas</string>
     <string name="prediction_driver_neighbor_reports_title">Débits signalés sur les canyons voisins</string>

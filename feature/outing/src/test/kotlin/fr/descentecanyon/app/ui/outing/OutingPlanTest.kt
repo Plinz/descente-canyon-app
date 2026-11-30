@@ -27,6 +27,7 @@ import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.LogbookSource
 import fr.descentecanyon.app.domain.model.MessageAudience
 import fr.descentecanyon.app.domain.model.MessageSection
+import fr.descentecanyon.app.domain.model.MonthPeriod
 import fr.descentecanyon.app.domain.model.NextCanyon
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.OutingAnchor
@@ -271,7 +272,7 @@ class OutingPlanTest {
         viewModel.selectDate(LocalDate.of(2026, 11, 7))
         advanceUntilIdle()
         assertEquals(
-            SeasonCheck.OffSeason(Month.NOVEMBER, 0, 40, Month.JUNE, Month.SEPTEMBER),
+            SeasonCheck.OffSeason(Month.NOVEMBER, 0, 40, listOf(MonthPeriod(Month.JUNE, Month.SEPTEMBER))),
             viewModel.uiState.value.season,
         )
     }

@@ -22,40 +22,59 @@ class SeasonCheckTest {
     )
 
     @Test
-    fun `a month with few reports is off season, with the usual months`() {
+    fun `a month with few descents is off season, with the usual months`() {
         assertEquals(
-            SeasonCheck.OffSeason(Month.NOVEMBER, 1, 127, Month.JUNE, Month.SEPTEMBER),
+            SeasonCheck.OffSeason(Month.NOVEMBER, 1, 127, listOf(MonthPeriod(Month.JUNE, Month.SEPTEMBER))),
             SeasonCheck.of(summerCanyon, LocalDate.of(2026, 11, 1)),
         )
         assertEquals(
-            SeasonCheck.OffSeason(Month.FEBRUARY, 0, 127, Month.JUNE, Month.SEPTEMBER),
+            SeasonCheck.OffSeason(Month.FEBRUARY, 0, 127, listOf(MonthPeriod(Month.JUNE, Month.SEPTEMBER))),
             SeasonCheck.of(summerCanyon, LocalDate.of(2027, 2, 14)),
+        )
+        // The months of the canyon page: May, 4 descents against 45 in August, is not one of them.
+        assertEquals(
+            SeasonCheck.OffSeason(Month.MAY, 4, 127, listOf(MonthPeriod(Month.JUNE, Month.SEPTEMBER))),
+            SeasonCheck.of(summerCanyon, LocalDate.of(2026, 5, 20)),
         )
     }
 
     @Test
     fun `a month of the season is in season`() {
         assertEquals(SeasonCheck.InSeason, SeasonCheck.of(summerCanyon, LocalDate.of(2026, 7, 14)))
-        // 4 of 127 reports: still a month people go.
-        assertEquals(SeasonCheck.InSeason, SeasonCheck.of(summerCanyon, LocalDate.of(2026, 5, 20)))
+        assertEquals(SeasonCheck.InSeason, SeasonCheck.of(summerCanyon, LocalDate.of(2026, 9, 30)))
     }
 
     @Test
     fun `a southern summer runs over the new year`() {
         val southern = reports(Month.DECEMBER to 20, Month.JANUARY to 30, Month.FEBRUARY to 25, Month.MARCH to 10, Month.APRIL to 1)
         assertEquals(
-            SeasonCheck.OffSeason(Month.JULY, 0, 86, Month.DECEMBER, Month.MARCH),
+            SeasonCheck.OffSeason(Month.JULY, 0, 86, listOf(MonthPeriod(Month.DECEMBER, Month.MARCH))),
             SeasonCheck.of(southern, LocalDate.of(2026, 7, 1)),
         )
     }
 
     @Test
+    fun `spring and autumn are both in season`() {
+        val mediterranean = reports(Month.APRIL to 20, Month.MAY to 30, Month.JUNE to 12, Month.OCTOBER to 14, Month.NOVEMBER to 20)
+        assertEquals(SeasonCheck.InSeason, SeasonCheck.of(mediterranean, LocalDate.of(2026, 11, 2)))
+        assertEquals(
+            SeasonCheck.OffSeason(
+                Month.AUGUST,
+                0,
+                96,
+                listOf(MonthPeriod(Month.APRIL, Month.JUNE), MonthPeriod(Month.OCTOBER, Month.NOVEMBER)),
+            ),
+            SeasonCheck.of(mediterranean, LocalDate.of(2026, 8, 2)),
+        )
+    }
+
+    @Test
     fun `a flow only looked at is not a descent`() {
-        // Glacier-fed: looked at in July (too much water), descended from August to February.
-        val glacier = reports(Month.AUGUST to 20, Month.SEPTEMBER to 40, Month.OCTOBER to 30, Month.JANUARY to 10) +
+        // Glacier-fed: looked at in July (too much water), descended from August to October.
+        val glacier = reports(Month.AUGUST to 20, Month.SEPTEMBER to 40, Month.OCTOBER to 30, Month.JANUARY to 2) +
             List(8) { Debit(canyonId = 1, date = LocalDate.of(2024, 7, 1 + it), niveau = NiveauDebit.TRES_GROS, isDescended = false) }
         assertEquals(
-            SeasonCheck.OffSeason(Month.JULY, 0, 100, Month.AUGUST, Month.OCTOBER),
+            SeasonCheck.OffSeason(Month.JULY, 0, 92, listOf(MonthPeriod(Month.AUGUST, Month.OCTOBER))),
             SeasonCheck.of(glacier, LocalDate.of(2026, 7, 10)),
         )
     }

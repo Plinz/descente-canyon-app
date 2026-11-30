@@ -1,6 +1,6 @@
 package fr.descentecanyon.app.data.repository
 
-import fr.descentecanyon.app.domain.model.FlowSeason
+import fr.descentecanyon.app.domain.model.DescentSeason
 import fr.descentecanyon.app.domain.model.MonthPeriod
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import java.io.File
@@ -40,9 +40,13 @@ class SeasonalityTableTest {
         assertTrue("missing ${asset.absolutePath}", asset.exists())
         val table = parseSeasonalityTable(json, asset.readText())
         assertTrue(table.canyons.size > 3000)
-        // Ecouges II (Vercors): correct from April, when the first descents find it high, to September.
-        val ecouges = table.seasonality(212)!!
-        assertTrue(ecouges.hasDescents)
-        assertEquals(FlowSeason.Periods(listOf(MonthPeriod(Month.APRIL, Month.SEPTEMBER))), ecouges.flowSeason())
+        // Furon (partie basse): descended from April to October, mostly from May to September; the few
+        // descents of winter, correct as nearly all of them, do not make it a season.
+        val furon = table.seasonality(27)!!
+        assertTrue(furon.hasDescents)
+        assertEquals(
+            DescentSeason(listOf(MonthPeriod(Month.APRIL, Month.OCTOBER)), busiest = MonthPeriod(Month.MAY, Month.SEPTEMBER)),
+            furon.season(),
+        )
     }
 }

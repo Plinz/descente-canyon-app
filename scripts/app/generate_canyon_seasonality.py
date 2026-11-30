@@ -13,8 +13,8 @@ say nothing of a glacier-fed or spring-fed one next to them.
 "canyons": per canyon with at least one descent with a level, twelve months (January first), each
 [SEC, FILET, CORRECT, GROS, TRES_GROS, CRUE]: the descents of the month at each level, or 0 for a
 month without any (most of them, for the canyons little descended). The app draws the months from
-them, even a single descent, and tells when the flow is usually correct when they are enough
-(FlowSeason).
+them, even a single descent, and tells the season from how often each month is descended when they
+are enough (DescentSeason).
 
 Run from the repository root:
     python3 scripts/app/generate_canyon_seasonality.py \

@@ -664,8 +664,8 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="other">%1$d canyons within %2$d km</item>
     </plurals>
     <string name="season_title">Season</string>
-    <string name="season_correct">Normal flow season: %1$s</string>
-    <string name="season_correct_all_year">Normal flow season: all year round</string>
+    <string name="season_all_year">all year round</string>
+    <string name="season_mostly_in">%1$s, mostly %2$s</string>
     <string name="season_months">%1$s to %2$s</string>
     <string name="season_two_periods">%1$s, %2$s</string>
     <string name="season_usual_flow">Usual flow: %1$s</string>
@@ -676,8 +676,8 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="other">%1$d descents</item>
     </plurals>
     <plurals name="season_from_descents">
-        <item quantity="one">Based on %1$,d descent reported on the site, all years together</item>
-        <item quantity="other">Based on %1$,d descents reported on the site, all years together</item>
+        <item quantity="one">Based on %1$,d flow report marked “Descended” on the site, all years together</item>
+        <item quantity="other">Based on %1$,d flow reports marked “Descended” on the site, all years together</item>
     </plurals>
     <string name="weather_storm_today_at">Thunderstorms forecast around %1$s: a flash flood can come even without rain where you are.</string>
     <string name="prediction_offline_cached">Offline: estimate computed on %1$s</string>
@@ -1519,7 +1519,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="search_around_me">Canyons around me</string>
     <string name="startup_preparing_catalog">Preparing the offline catalog…</string>
     <string name="startup_preparing_catalog_hint">Only once after installing or updating: the canyon sheets can then be read without a network.</string>
-    <string name="outing_conditions_off_season">Off season: few flows reported in %1$s (%2$d of %3$d). Usual season: %4$s – %5$s. Topo, anchors and water may be those of another season.</string>
+    <string name="outing_conditions_off_season">Off season: few descents reported in %1$s (%2$d of %3$d). Usual season: %4$s. Topo, anchors and water may be those of another season.</string>
     <string name="outing_conditions_cold">Cold day (%1$s at most): thick wetsuit, hood, gloves and dry spare clothes.</string>
     <string name="prediction_info_stat_checked_rows">of which %1$s to check the estimate on seasons it had not seen</string>
     <string name="prediction_driver_neighbor_reports_title">Flows reported on nearby canyons</string>

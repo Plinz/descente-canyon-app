@@ -23,8 +23,8 @@ data class CanyonSeasonality(
     /** Twelve months with at least one descent: the months are shown, even from a single one. */
     val hasDescents: Boolean get() = profiles.size == 12 && descentCount > 0
 
-    /** When the flow is usually correct; null when the descents are too few to tell. */
-    fun flowSeason(): FlowSeason? = FlowSeason.of(profiles)
+    /** When the canyon is usually descended; null when the descents are too few to tell. */
+    fun season(): DescentSeason? = DescentSeason.of(profiles)
 
     /** Whether [date] is in the usual season, from the canyon's descents (a warning quotes them). */
     fun seasonCheck(date: LocalDate): SeasonCheck = SeasonCheck.ofDescents(descentsByMonth, date)
@@ -47,56 +47,90 @@ data class CanyonSeasonality(
 }
 
 /**
- * The months a canyon is usually descended with a correct flow: those with at least
- * [MIN_MONTH_DESCENTS] descents where "Correct" is the flow reported most (a tie counts), a month
- * with fewer descents between two of them not cutting the period. At most the two longest periods
- * (spring and autumn for a Mediterranean canyon at a trickle in summer); a single month needs
- * [MIN_LONE_MONTH_DESCENTS]. Without any, the flow reported most, from [MIN_USUAL_DESCENTS] descents.
+ * When a canyon is usually descended, told from how often it is descended each month (the bars of
+ * its chart), not from the flow reported: a canyon is descended when its flow is correct, so
+ * "Correct" is the flow of two descents in three whatever the month, and a month descended ten
+ * times would weigh as much as one descended two hundred times.
+ *
+ * The season: the months descended at least [SEASON_SHARE_OF_BUSIEST] as often as the busiest one
+ * (and [MIN_MONTH_DESCENTS] times), a month below it between two of them not cutting the period. At
+ * most the two periods descended most, each with [MIN_PERIOD_SHARE] of the descents (spring and
+ * autumn for a Mediterranean canyon dry in summer). Told from [MIN_DESCENTS] descents.
  */
-sealed interface FlowSeason {
-    data object AllYear : FlowSeason
+data class DescentSeason(
+    /** One or two periods in the order of the year (one may run over the new year), or the whole year. */
+    val periods: List<MonthPeriod>,
+    /**
+     * The months descended at least [BUSY_SHARE_OF_BUSIEST] as often as the busiest one, when they
+     * make a single period shorter than the season.
+     */
+    val busiest: MonthPeriod? = null,
+    /** The flow reported most in the season when it is not correct: a canyon most often dry. */
+    val usualFlow: NiveauDebit? = null,
+) {
+    val isAllYear: Boolean get() = periods.singleOrNull()?.isAllYear == true
 
-    /** One or two periods in the order of the year; one may run over the new year. */
-    data class Periods(val periods: List<MonthPeriod>) : FlowSeason
-
-    /** No month with a correct flow: the flow reported most, all months together. */
-    data class Usual(val level: NiveauDebit) : FlowSeason
+    operator fun contains(month: Month): Boolean = periods.any { month in it }
 
     companion object {
-        const val MIN_MONTH_DESCENTS = 3
-        const val MIN_LONE_MONTH_DESCENTS = 5
-
-        /** Below this many descents, the flow reported most is not told: two reports make no habit. */
-        const val MIN_USUAL_DESCENTS = 12
+        /** Below this many descents, no season is told: the chart and its count only. */
+        const val MIN_DESCENTS = 20
+        const val MIN_MONTH_DESCENTS = 2
+        const val SEASON_SHARE_OF_BUSIEST = 1.0 / 6
+        const val BUSY_SHARE_OF_BUSIEST = 0.5
+        const val MIN_PERIOD_SHARE = 0.10
         private const val MAX_PERIODS = 2
 
-        fun of(profiles: List<MonthlyDebitProfile>): FlowSeason? {
-            if (profiles.size != 12 || profiles.all { it.reportCount == 0 }) return null
-            val thin = profiles.map { it.reportCount < MIN_MONTH_DESCENTS }
-            val correct = profiles.map { profile ->
-                val counts = ORDINAL_DEBIT_LEVELS.map { profile.levelCounts[it] ?: 0 }
-                profile.reportCount >= MIN_MONTH_DESCENTS && (profile.levelCounts[NiveauDebit.CORRECT] ?: 0) == counts.max()
+        fun of(profiles: List<MonthlyDebitProfile>): DescentSeason? {
+            if (profiles.size != 12) return null
+            val descents = profiles.map { it.reportCount }
+            val periods = seasonPeriods(descents)
+            if (periods.isEmpty()) return null
+            val months = periods.flatMap { it.months() }.toSet()
+            val busiest = seasonPeriods(descents, BUSY_SHARE_OF_BUSIEST).singleOrNull()
+                ?.takeIf { busy -> busy.months().toSet().let { it != months && months.containsAll(it) } }
+            val inSeason = ORDINAL_DEBIT_LEVELS.associateWith { level ->
+                profiles.filter { it.month.ordinal in months }.sumOf { it.levelCounts[level] ?: 0 }
             }
-            val flags = List(12) { month -> correct[month] || (thin[month] && correct[(month + 11) % 12] && correct[(month + 1) % 12]) }
-            if (flags.all { it }) return AllYear
-            fun descents(run: MonthRun): Int = run.months().sumOf { profiles[it].reportCount }
-            val periods = circularRuns(flags)
-                .filter { run -> run.length >= 2 || descents(run) >= MIN_LONE_MONTH_DESCENTS }
-                // The longest first, then the most descended.
-                .sortedWith(compareByDescending(MonthRun::length).thenByDescending(::descents))
+            // Correct wins a tie.
+            val usual = ORDINAL_DEBIT_LEVELS.filter { it != NiveauDebit.CORRECT }.maxBy { inSeason.getValue(it) }
+                .takeIf { inSeason.getValue(it) > inSeason.getValue(NiveauDebit.CORRECT) }
+            return DescentSeason(periods, busiest, usual)
+        }
+
+        /**
+         * The periods of the months descended at least [share] as often as the busiest one, from
+         * the descents of each month (January first); empty below [MIN_DESCENTS].
+         */
+        fun seasonPeriods(descents: List<Int>, share: Double = SEASON_SHARE_OF_BUSIEST): List<MonthPeriod> {
+            val total = descents.sum()
+            if (descents.size != 12 || total < MIN_DESCENTS) return emptyList()
+            val threshold = maxOf(descents.max() * share, MIN_MONTH_DESCENTS.toDouble())
+            val busy = descents.map { it >= threshold }
+            val flags = List(12) { month -> busy[month] || (busy[(month + 11) % 12] && busy[(month + 1) % 12]) }
+            fun descentsIn(run: MonthRun): Int = run.months().sumOf { descents[it] }
+            return circularRuns(flags)
+                .filter { descentsIn(it) >= MIN_PERIOD_SHARE * total }
+                .sortedByDescending(::descentsIn)
                 .take(MAX_PERIODS)
                 .sortedBy { it.start }
                 .map { MonthPeriod(Month.of(it.start + 1), Month.of(it.last + 1)) }
-            if (periods.isNotEmpty()) return Periods(periods)
-            if (profiles.sumOf { it.reportCount } < MIN_USUAL_DESCENTS) return null
-            val usual = ORDINAL_DEBIT_LEVELS.maxBy { level -> profiles.sumOf { it.levelCounts[level] ?: 0 } }
-            return Usual(usual)
         }
     }
 }
 
 /** From [from] to [to], both included; [to] may come before [from] over the new year. */
-data class MonthPeriod(val from: Month, val to: Month)
+data class MonthPeriod(val from: Month, val to: Month) {
+    val isAllYear: Boolean get() = from == Month.JANUARY && to == Month.DECEMBER
+
+    operator fun contains(month: Month): Boolean = if (from <= to) month in from..to else month >= from || month <= to
+
+    /** Month indexes (January = 0), in the order of the period. */
+    internal fun months(): List<Int> {
+        val length = (to.value - from.value + 12) % 12 + 1
+        return List(length) { (from.value - 1 + it) % 12 }
+    }
+}
 
 /** Months from index [start] (January = 0) for [length] months, the year going round. */
 internal data class MonthRun(val start: Int, val length: Int) {
@@ -127,10 +161,3 @@ fun List<Debit>.descentsByMonth(): List<Int> {
     }
     return counts.toList()
 }
-
-/**
- * The longest run of months flagged in [flags] (January first), the year going round: a southern
- * summer runs from December to March. Its first and last month indexes (the last may be below the
- * first), null if none.
- */
-internal fun longestCircularRun(flags: List<Boolean>): IntRange? = circularRuns(flags).maxByOrNull { it.length }?.let { it.start..it.last }

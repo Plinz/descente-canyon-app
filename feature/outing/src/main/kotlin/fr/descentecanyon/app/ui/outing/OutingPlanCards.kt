@@ -102,6 +102,7 @@ import fr.descentecanyon.app.ui.components.EmergencyIconButton
 import fr.descentecanyon.app.ui.components.debitLevelLabel
 import fr.descentecanyon.app.ui.components.debitRangeLabel
 import fr.descentecanyon.app.ui.components.relativeDayPhrase
+import fr.descentecanyon.app.ui.components.seasonPeriodsText
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
@@ -689,8 +690,7 @@ private fun Signals(state: OutingPlanUiState, timeFormatter: DateTimeFormatter) 
                     month(season.month),
                     season.reportsInMonth,
                     season.totalReports,
-                    month(season.usualFrom),
-                    month(season.usualTo),
+                    seasonPeriodsText(season.season),
                 ),
                 colors.warning,
                 modifier = Modifier.testTag(TestTags.OUTING_OFF_SEASON),
