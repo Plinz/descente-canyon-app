@@ -1,5 +1,6 @@
 """SQLite storage of the community tracks, their votes, the canyons added in the app and their
-proposals, the messages of the idea box, the links shared from the app, and the rate-limit events."""
+proposals, the messages of the idea box, the links shared from the app, the rate-limit events and the
+sessions of the admin tool."""
 from __future__ import annotations
 
 import sqlite3
@@ -120,6 +121,17 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX shares_by_expiry ON shares(expires_at);
     CREATE INDEX shares_by_author ON shares(author_key, created_at)
+    """,
+    # 5: sessions of the operator in the admin tool (hash of the cookie only, bound to the admin token)
+    """
+    CREATE TABLE admin_sessions (
+        id_hash TEXT PRIMARY KEY,
+        token_tag TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        last_seen_at REAL NOT NULL,
+        client TEXT NOT NULL
+    );
+    CREATE INDEX tracks_by_date ON tracks(created_at)
     """,
 ]
 

@@ -51,9 +51,10 @@ class Settings:
     debit_pages_per_run: int = 200
     forecast_max_age_h: float = 5.0
     admin_token: str | None = None
-    """Token of the review tool (`dcserver admin`); without it the tool refuses every request."""
+    """Token of the admin tool (`dcserver admin`); without it the tool refuses every request."""
     admin_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "::1")
-    """Host names the review tool answers to (it is reached through an SSH tunnel)."""
+    """Host names the admin tool answers to: the loopback (SSH tunnel) and the server's domain (Caddy
+    forwards https://<domain>/admin to it)."""
     public_url: str = DEFAULT_PUBLIC_URL
     """Address of the links the app shares (https://<domain>, no trailing slash)."""
     android_package: str = DEFAULT_ANDROID_PACKAGE
@@ -121,6 +122,15 @@ def _admin_token(raw: str | None) -> str | None:
     return token
 
 
+def _admin_hosts(env: Mapping[str, str]) -> tuple[str, ...]:
+    """DC_ADMIN_HOSTS when set; else the loopback names (SSH tunnel) and DC_DOMAIN (through Caddy)."""
+    raw = env.get("DC_ADMIN_HOSTS")
+    if raw is not None and raw.strip():
+        return tuple(h.strip().lower() for h in raw.split(",") if h.strip())
+    domain = (env.get("DC_DOMAIN") or "").strip().lower().rstrip(".")
+    return ("localhost", "127.0.0.1", "::1", *((domain,) if domain else ()))
+
+
 _FINGERPRINT = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){31}$")
 
 
@@ -179,7 +189,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         debit_pages_per_run=int(env.get("DC_DEBIT_PAGES_PER_RUN", "200")),
         forecast_max_age_h=float(env.get("DC_FORECAST_MAX_AGE_H", "5")),
         admin_token=_admin_token(env.get("DC_ADMIN_TOKEN")),
-        admin_hosts=tuple(h.strip().lower() for h in env.get("DC_ADMIN_HOSTS", "localhost,127.0.0.1,::1").split(",") if h.strip()),
+        admin_hosts=_admin_hosts(env),
         public_url=_public_url(env),
         android_package=(env.get("DC_ANDROID_PACKAGE") or DEFAULT_ANDROID_PACKAGE).strip(),
         android_cert_sha256=_fingerprints(env.get("DC_ANDROID_CERT_SHA256"), (RELEASE_CERT_SHA256,)),

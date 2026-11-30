@@ -147,7 +147,11 @@ else
     echo "Links: https://$domain/.well-known/assetlinks.json does not answer: the app would open the shared links in the browser (docker compose logs --tail 50 api caddy)" >&2
 fi
 if ! grep -q '^DC_ADMIN_TOKEN=.\+' "$SRV/env" 2>/dev/null; then
-    echo "Note: DC_ADMIN_TOKEN is empty in /srv/dc/env: the review tool of the proposed canyons refuses every request (openssl rand -hex 24, then docker compose up -d admin)."
+    echo "Note: DC_ADMIN_TOKEN is empty in /srv/dc/env: the admin tool refuses every request (openssl rand -hex 32, then docker compose up -d admin)."
+elif curl -fsS --max-time 5 -o /dev/null "https://$domain/admin/" 2>/dev/null; then
+    echo "Admin: https://$domain/admin/ answers"
+else
+    echo "Admin: https://$domain/admin/ does not answer (docker compose logs --tail 50 admin caddy; DC_ADMIN_HOSTS in /srv/dc/env must name $domain or be empty)" >&2
 fi
 if ! grep -q '^DC_HEALTHCHECKS_PREDICTIONS_URL=.\+' "$SRV/env" 2>/dev/null; then
     echo "Note: DC_HEALTHCHECKS_PREDICTIONS_URL is empty in /srv/dc/env (optional alert when the estimates job fails)."

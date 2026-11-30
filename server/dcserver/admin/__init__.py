@@ -1,1 +1,1 @@
-"""Review tool of the canyons proposed in the app (served on the loopback, reached over SSH)."""
+"""Admin tool of the operator: proposed canyons, canyons added in the app, tracks, idea box (under /admin)."""

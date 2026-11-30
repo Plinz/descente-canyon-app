@@ -36,7 +36,7 @@ MeteoSwiss, débits du site ──► tâche estimations (00:20, 06:40, 12:40, 1
                                                                          │
 App ◄── Caddy (HTTPS automatique, journaux masqués) ◄────────────────────┘
 App ──► Caddy ──► API (FastAPI) ──► SQLite (traces, votes, canyons proposés, quotas)
-Vous ──► tunnel SSH ──► outil d'admin (127.0.0.1:8090) ──► SQLite ──► tâche app-canyons (10 min) ──► catalogue
+Vous ──► Caddy /admin ──► outil d'admin ──► SQLite ──► tâche app-canyons (10 min) ──► catalogue
 restic ──► sauvegarde chiffrée chez un autre fournisseur        healthchecks.io ◄── fin de chaque tâche
 ```
 
@@ -141,29 +141,52 @@ restic ──► sauvegarde chiffrée chez un autre fournisseur        healthche
   hors du serveur. Le catalogue du serveur prend les deux sources (la base gagne, un canyon masqué reste
   dehors) et numérote les nouveaux canyons au-dessus de la copie du dépôt.
 
-#### Relire les canyons proposés
+#### Outil d'admin
 
-L'outil n'écoute que sur la boucle locale du VPS (`127.0.0.1:8090`, service `admin` du compose) : il n'est
-pas exposé sur Internet. Une fois : `openssl rand -hex 24`, la valeur dans `DC_ADMIN_TOKEN` de
-`/srv/dc/env`, puis `docker compose up -d admin` (ou `update.sh`). Ensuite, depuis votre PC :
+`https://<domaine>/admin/` (Caddy le transmet au service `admin` du compose). Une fois :
+`openssl rand -hex 32`, la valeur dans `DC_ADMIN_TOKEN` de `/srv/dc/env`, puis `update.sh` (ou
+`docker compose up -d admin`). Le jeton se tape une fois par navigateur (le gestionnaire de mots de passe
+peut le retenir) : la page ouvre une session de 30 jours (7 jours sans utilisation), un cookie
+`HttpOnly`, `Secure`, `SameSite=Strict` limité à `/admin`, dont le serveur ne garde que l'empreinte.
+Changer `DC_ADMIN_TOKEN` (puis `docker compose up -d admin`) ferme toutes les sessions ; la page
+« Serveur » les liste et ferme les autres. Comme fail2ban : après 10 jetons faux en une heure depuis une
+même adresse (IPv4, ou bloc /64 en IPv6), cette adresse seule est bannie une heure, sans même que le
+jeton soit comparé. Il n'y a pas de limite globale : une attaque venue d'ailleurs ne vous bloque pas. Le
+jeton aléatoire de 32 octets rend de toute façon l'essai au hasard sans espoir. Le tunnel SSH reste
+possible, et n'est jamais bloqué par des échecs venus d'Internet :
 
 ```bash
-ssh -N -L 8090:127.0.0.1:8090 dc@<domaine>
+ssh -N -L 8090:127.0.0.1:8090 dc@<domaine>      # puis http://localhost:8090/admin/
 ```
 
-puis ouvrir http://localhost:8090 et coller le jeton (gardé par l'onglet seulement). Les onglets
-« Retours » et « Retours clos » sont la boîte à idées : ouvrir un message nouveau le passe en « Lu »,
-le statut et la réponse enregistrés sont ceux que l'auteur voit dans l'app (notifié au plus tard à la
-lecture suivante du manifeste, deux fois par jour). Le contact (compte descente-canyon.com et e-mail) n'y
-figure que si la personne, connectée dans l'app, l'a laissé joint. Un message fait ou non retenu est
-effacé un an après ; « Bloquer l'auteur » vaut aussi pour ses propositions de canyons. Pour fermer les
-propositions sans mise à jour de l'app (vacances, afflux de spam) : `… manifest feature canyonProposals off`
-(l'app masque alors « Proposer un canyon » ; `on` pour rouvrir), de même `… manifest feature feedback off`
-pour la boîte à idées (l'app ne la montre que si le manifeste l'annonce : un serveur plus ancien ne la
-nomme pas). La page vérifie le nom
-d'hôte (`DC_ADMIN_HOSTS`, par défaut `localhost`) pour qu'aucun autre site ouvert dans le navigateur ne
-puisse l'atteindre. `docker compose run --rm --no-deps jobs canyons list` liste les canyons ajoutés et
-compte les propositions en attente.
+Pour fermer l'accès depuis Internet : `DC_ADMIN_HOSTS=localhost,127.0.0.1,::1` dans `/srv/dc/env` (par
+défaut l'outil répond à `localhost` et à `DC_DOMAIN`). Le nom d'hôte est vérifié pour qu'aucun autre site
+ouvert dans le navigateur ne puisse atteindre l'outil, et chaque appel de la page porte l'en-tête
+`X-DC-Admin` (un script peut envoyer le jeton dans `X-Admin-Token` à la place, que les journaux de Caddy
+effacent).
+
+- **Tableau de bord** : ce qui attend (propositions, retours non lus), traces et votes de la semaine,
+  liens partagés actifs, activité des 30 derniers jours, état des tâches, du manifeste et du disque.
+- **Propositions** et **Canyons ajoutés** : voir ci-dessus. Après une décision, la page passe à la
+  proposition suivante ; `j` / `k` vont d'un élément à l'autre, `/` cherche.
+- **Traces** : les traces partagées, les plus récentes d'abord (filtres par période, statut des votes,
+  rôle, canyon), sur une carte d'ensemble ; le détail montre la trace, les votes reçus et comptés, ce que
+  son auteur a envoyé d'autre, et donne le GPX. Les votes trient les traces sans modération : « Retirer
+  la trace » (comme `dcserver track delete`) est réservé aux demandes légales et aux abus manifestes.
+- **Retours** : la boîte à idées. Ouvrir un message nouveau le passe en « Lu » ; le statut et la réponse
+  enregistrés sont ceux que l'auteur voit dans l'app (notifié au plus tard à la lecture suivante du
+  manifeste, deux fois par jour). Le contact (compte descente-canyon.com et e-mail) n'y figure que si la
+  personne, connectée dans l'app, l'a laissé joint. Un message fait ou non retenu est effacé un an après ;
+  « Bloquer l'auteur » vaut aussi pour ses propositions de canyons.
+- **Serveur** : derniers rapports des tâches catalogue et estimations, manifeste signé (fonctions,
+  messages), stockage, sessions.
+
+L'outil ne signe rien : fonctions et messages du manifeste se changent toujours en ligne de commande. Pour
+fermer les propositions sans mise à jour de l'app (vacances, afflux de spam) :
+`… manifest feature canyonProposals off` (l'app masque alors « Proposer un canyon » ; `on` pour rouvrir),
+de même `… manifest feature feedback off` pour la boîte à idées (l'app ne la montre que si le manifeste
+l'annonce : un serveur plus ancien ne la nomme pas). `docker compose run --rm --no-deps jobs canyons list`
+liste les canyons ajoutés et compte les propositions en attente.
 
 ### Liens partagés
 
@@ -269,7 +292,7 @@ prépare sa sortie du matin la calculerait lui-même. Interrupteur : `manifest f
    `curl https://<domaine>/v1/health` et `curl https://<domaine>/v1/manifest.json`.
 6. **Timers** : `sudo systemctl enable --now dc-catalog.timer dc-predictions.timer dc-app-canyons.timer dc-backup.timer`
    (après l'étape 7 pour le dernier). La tâche des estimations attend le premier catalogue
-   (`data/catalog/current.db`). Pour l'outil d'admin, voir « Relire les canyons proposés ».
+   (`data/catalog/current.db`). Pour l'outil d'admin, voir « Outil d'admin ».
 7. **Sauvegarde** : créer un dépôt restic chez un autre fournisseur (Storage Box en SFTP, ou un bucket
    S3), `cp backup.env.example /srv/dc/backup.env`, le mot de passe restic dans
    `/srv/dc/secrets/restic-password` (et une copie ailleurs), puis `restic init`. Tester une restauration.

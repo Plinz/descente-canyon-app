@@ -42,6 +42,20 @@ def _iso(moment: float) -> str:
     return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def _sketch(segments: list[list[list[float]]], points: int) -> list[list[list[float]]]:
+    """[segments] ([lon, lat(, ele)] coordinates) cut to about [points] positions in all, ends kept."""
+    total = sum(len(segment) for segment in segments)
+    step = max(1, -(-total // max(points, 2)))
+    sketch = []
+    for segment in segments:
+        kept = [coordinate[:2] for coordinate in segment[::step]]
+        if segment and (len(segment) - 1) % step:
+            kept.append(segment[-1][:2])
+        if kept:
+            sketch.append(kept)
+    return sketch
+
+
 class TrackService:
     def __init__(
         self,
@@ -280,6 +294,127 @@ class TrackService:
             if not self._limiter.allow(connection, [("delete:key", key_hash)], now=self._clock()):
                 raise TrackError("RATE_LIMITED", 429)
             connection.execute("DELETE FROM tracks WHERE id = ?", (track_id,))
+
+    # The operator's view (admin tool): read only, but for the takedown
+
+    def recent(
+        self,
+        *,
+        since: str | None = None,
+        canyon_id: int | None = None,
+        role: str | None = None,
+        standing_of: str | None = None,
+        limit: int = 300,
+        preview_points: int = 0,
+    ) -> list[dict]:
+        """Tracks newest first, without their geometry (a [preview_points] sketch of it at most)."""
+        where: list[str] = []
+        params: list[object] = []
+        if since:
+            where.append("created_at >= ?")
+            params.append(since)
+        if canyon_id is not None:
+            where.append("canyon_id = ?")
+            params.append(canyon_id)
+        if role:
+            where.append("role = ?")
+            params.append(role)
+        columns = "id, canyon_id, role, created_at, recorded_month, length_m, ascent_m, descent_m, point_count, min_lon, min_lat, max_lon, max_lat, author_key"
+        if preview_points:
+            columns += ", geometry"
+        sql = f"SELECT {columns} FROM tracks{' WHERE ' + ' AND '.join(where) if where else ''} ORDER BY created_at DESC, rowid DESC"
+        with self._lock:
+            rows = self._connection.execute(sql, params).fetchall()
+            votes = self._votes_of([row["id"] for row in rows])
+            authors = {row["author_key"] for row in rows}
+            per_author: dict[str, int] = {}
+            if authors:
+                placeholders = ",".join("?" * len(authors))
+                per_author = {
+                    r[0]: r[1]
+                    for r in self._connection.execute(
+                        f"SELECT author_key, COUNT(*) FROM tracks WHERE author_key IN ({placeholders}) GROUP BY author_key", list(authors)
+                    )
+                }
+        result = []
+        for row in rows:
+            track_votes = votes.get(row["id"], [])
+            counts = standing.effective_counts(track_votes, self._rules)
+            state = standing.standing(counts, self._rules)
+            if standing_of and state != standing_of:
+                continue
+            item = {
+                "id": row["id"],
+                "canyonId": row["canyon_id"],
+                "role": row["role"],
+                "createdAt": row["created_at"],
+                "recordedMonth": row["recorded_month"],
+                "lengthM": row["length_m"],
+                "ascentM": row["ascent_m"],
+                "descentM": row["descent_m"],
+                "pointCount": row["point_count"],
+                "bbox": [row["min_lon"], row["min_lat"], row["max_lon"], row["max_lat"]],
+                "up": counts.up,
+                "down": counts.down,
+                "votes": len(track_votes),
+                "standing": state,
+                "score": round(standing.score(counts), 4),
+                "author": row["author_key"][:12],
+                "authorTracks": per_author.get(row["author_key"], 1),
+            }
+            if preview_points:
+                item["preview"] = _sketch(json.loads(row["geometry"]), preview_points)
+            result.append(item)
+            if len(result) >= limit:
+                break
+        return result
+
+    def admin_detail(self, track_id: str) -> dict:
+        """One track with its geometry, its raw votes and what its author sent."""
+        with self._lock:
+            row = self._connection.execute("SELECT author_key, author_net FROM tracks WHERE id = ?", (track_id,)).fetchone()
+            if row is None:
+                raise TrackError("NOT_FOUND", 404)
+            track = self._track_json(self._connection, track_id)
+            raw = self._connection.execute(
+                "SELECT SUM(value > 0) AS up, SUM(value < 0) AS down, COUNT(DISTINCT voter_net) AS networks, MAX(updated_at) AS last FROM votes WHERE track_id = ?",
+                (track_id,),
+            ).fetchone()
+            others = self._connection.execute(
+                "SELECT id, canyon_id, role, created_at, length_m FROM tracks WHERE author_key = ? ORDER BY created_at DESC LIMIT 50",
+                (row["author_key"],),
+            ).fetchall()
+            authors_on_network = self._connection.execute(
+                "SELECT COUNT(DISTINCT author_key) FROM tracks WHERE author_net = ?", (row["author_net"],)
+            ).fetchone()[0]
+            siblings = self._connection.execute("SELECT COUNT(*) FROM tracks WHERE canyon_id = ?", (track["canyonId"],)).fetchone()[0]
+        return {
+            **track,
+            "author": row["author_key"][:12],
+            "rawVotes": {"up": raw["up"] or 0, "down": raw["down"] or 0, "networks": raw["networks"] or 0, "lastAt": raw["last"]},
+            "authorTracks": [
+                {"id": o["id"], "canyonId": o["canyon_id"], "role": o["role"], "createdAt": o["created_at"], "lengthM": o["length_m"]} for o in others
+            ],
+            "authorsOnSameNetwork": authors_on_network,
+            "canyonTrackCount": siblings,
+        }
+
+    def counts(self, since: dict[str, str]) -> dict:
+        """Numbers of the admin dashboard: tracks in total, per standing, and sent / votes since each date of [since]."""
+        tracks = self.recent(limit=1_000_000)
+        by_standing: dict[str, int] = {}
+        for track in tracks:
+            by_standing[track["standing"]] = by_standing.get(track["standing"], 0) + 1
+        with self._lock:
+            sent = {
+                name: self._connection.execute("SELECT COUNT(*) FROM tracks WHERE created_at >= ?", (moment,)).fetchone()[0]
+                for name, moment in since.items()
+            }
+            votes = {
+                name: self._connection.execute("SELECT COUNT(*) FROM votes WHERE updated_at >= ?", (moment,)).fetchone()[0]
+                for name, moment in since.items()
+            }
+        return {"total": len(tracks), "byStanding": by_standing, "sent": sent, "votes": votes}
 
     def takedown(self, track_id: str) -> bool:
         """Removal by the operator after a legal notice (the only manual action there is)."""

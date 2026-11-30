@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi.routing import APIRoute
 from starlette.routing import Mount
 
+from dcserver.admin.app import create_admin_app
 from dcserver.api import create_app
 
 CADDYFILE = Path(__file__).resolve().parents[1] / "deploy" / "Caddyfile"
@@ -40,3 +41,15 @@ def test_every_api_route_is_forwarded_by_caddy(settings) -> None:
     missed = [path for path in paths if not any(fnmatchcase(path, pattern) for pattern in patterns)]
 
     assert missed == [], f"paths that Caddy would not forward to the API: {missed}"
+
+
+def test_every_admin_route_is_forwarded_by_caddy(settings) -> None:
+    patterns = caddy_patterns("admin")
+    app = create_admin_app(settings)
+    # "/" only redirects the SSH tunnel's bare address to /admin/.
+    paths = [sample_path(route.path) for route in app.routes if isinstance(route, APIRoute) and route.path != "/"]
+    assert any(path.startswith("/admin/api/tracks") for path in paths), "the route list looks wrong"
+
+    missed = [path for path in paths if not any(fnmatchcase(path, pattern) for pattern in patterns)]
+
+    assert missed == [], f"paths that Caddy would not forward to the admin tool: {missed}"

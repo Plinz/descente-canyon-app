@@ -32,6 +32,7 @@
 					ipv6 48
 				}
 				request>headers>X-Install-Key delete
+				request>headers>X-Admin-Token delete
 				request>headers>X-Forwarded-For delete
 			}
 		}
@@ -43,6 +44,14 @@
 	handle @api {
 		encode zstd gzip
 		reverse_proxy api:8080
+	}
+
+	# Admin tool of the operator (sign-in with DC_ADMIN_TOKEN, see dcserver/admin/auth.py). Cookie and
+	# Authorization values never reach the log (Caddy hides them), nor does X-Admin-Token (above).
+	@admin path /admin /admin/*
+	handle @admin {
+		encode zstd gzip
+		reverse_proxy admin:8090
 	}
 
 	# Pages of the links the app shares (canyon, its map, point or track, shared outing or stay), the file that lets

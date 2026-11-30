@@ -453,44 +453,50 @@ def test_the_generator_credits_the_sources(tmp_path, service):
 def test_the_review_tool_needs_its_token_and_a_local_host(settings, service):
     reference = CanyonReference(settings.canyon_reference_path)
     with TestClient(create_admin_app(settings, service, reference), base_url="http://localhost:8090") as test_client:
-        assert test_client.get("/api/status").json() == {"error": "ADMIN_TOKEN_NOT_SET"}
+        assert test_client.get("/admin/api/status").json() == {"error": "ADMIN_TOKEN_NOT_SET"}
     settings = dataclasses.replace(settings, admin_token=TOKEN)
     with TestClient(create_admin_app(settings, service, reference), base_url="http://localhost:8090") as test_client:
-        assert test_client.get("/api/status").status_code == 401
-        assert test_client.get("/api/status", headers={"X-Admin-Token": "x" * 32}).status_code == 401
-        page = test_client.get("/")
-        assert page.status_code == 200 and "Relecture des canyons" in page.text
+        # The page sends X-DC-Admin with every call: a request without it comes from elsewhere.
+        assert test_client.get("/admin/api/status").status_code == 403
+        assert test_client.get("/admin/api/status", headers={"X-DC-Admin": "1"}).status_code == 401
+        assert test_client.get("/admin/api/status", headers={"X-Admin-Token": "x" * 32}).status_code == 401
+        page = test_client.get("/admin/")
+        assert page.status_code == 200 and "static/admin.js" in page.text
         assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+        assert "'unsafe-inline'" not in page.headers["content-security-policy"].split("script-src", 1)[1].split(";", 1)[0]
+        assert test_client.get("/", follow_redirects=False).headers["location"] == "/admin/"
+        assert test_client.get("/admin/static/admin.js").headers["content-type"].startswith("text/javascript")
+        assert test_client.get("/admin/static/index.html").status_code == 404
     with TestClient(create_admin_app(settings, service, reference), base_url="http://evil.example") as test_client:
-        assert test_client.get("/", headers={"X-Admin-Token": TOKEN}).status_code == 421
+        assert test_client.get("/admin/", headers={"X-Admin-Token": TOKEN}).status_code == 421
     assert host_name("[::1]:8090") == "::1" and host_name("localhost:8090") == "localhost" and host_name("127.0.0.1") == "127.0.0.1"
 
 
 def test_review_through_the_tool(client, admin):
     proposal = propose(client, new_install_key(), content=sheet(points=[{"type": "ENTREE", "latitude": 45.0005, "longitude": 6.0}])).json()
-    status = admin.get("/api/status").json()
+    status = admin.get("/admin/api/status").json()
     # A pending proposal is not published: nothing waits for the catalog yet.
     assert status["pendingProposals"] == 1 and status["publicationUpToDate"] is True
-    listed = admin.get("/api/proposals").json()
+    listed = admin.get("/admin/api/proposals").json()
     assert [p["id"] for p in listed] == [proposal["id"]]
-    detail = admin.get(f"/api/proposals/{proposal['id']}").json()
+    detail = admin.get(f"/admin/api/proposals/{proposal['id']}").json()
     # The test reference holds canyon 21 at 45.0, 6.0.
     assert detail["nearby"][0]["id"] == 21 and detail["nearby"][0]["distanceM"] == 56
-    bad = admin.post(f"/api/proposals/{proposal['id']}/approve", json={"content": {**detail["content"], "cotation": "x"}})
+    bad = admin.post(f"/admin/api/proposals/{proposal['id']}/approve", json={"content": {**detail["content"], "cotation": "x"}})
     assert bad.status_code == 422 and bad.json() == {"error": "INVALID_BAD_FORMAT", "field": "cotation"}
-    approved = admin.post(f"/api/proposals/{proposal['id']}/approve", json={"note": "Merci"}).json()
+    approved = admin.post(f"/admin/api/proposals/{proposal['id']}/approve", json={"note": "Merci"}).json()
     canyon_id = approved["id"]
-    assert admin.get("/api/status").json()["publicationUpToDate"] is False
-    assert admin.get("/api/proposals?status=DECIDED").json()[0]["status"] == "APPROVED"
-    edited = admin.put(f"/api/canyons/{canyon_id}", json={"content": {**approved["content"], "cordeMin": 50}, "note": "corde"}).json()
+    assert admin.get("/admin/api/status").json()["publicationUpToDate"] is False
+    assert admin.get("/admin/api/proposals?status=DECIDED").json()[0]["status"] == "APPROVED"
+    edited = admin.put(f"/admin/api/canyons/{canyon_id}", json={"content": {**approved["content"], "cordeMin": 50}, "note": "corde"}).json()
     assert edited["revision"] == 2
-    assert admin.get(f"/api/canyons/{canyon_id}/revisions/1").json()["diffWithCurrent"] == [{"field": "cordeMin", "before": 50, "after": 35}]
-    assert admin.post(f"/api/canyons/{canyon_id}/restore", json={"revision": 1}).json()["revision"] == 3
-    assert admin.post(f"/api/canyons/{canyon_id}/hidden", json={"hidden": True}).json()["status"] == "HIDDEN"
-    assert admin.get("/api/canyons").json()[0]["status"] == "HIDDEN"
-    created = admin.post("/api/canyons", json={"content": sheet(nom="Ajouté par l'admin")})
+    assert admin.get(f"/admin/api/canyons/{canyon_id}/revisions/1").json()["diffWithCurrent"] == [{"field": "cordeMin", "before": 50, "after": 35}]
+    assert admin.post(f"/admin/api/canyons/{canyon_id}/restore", json={"revision": 1}).json()["revision"] == 3
+    assert admin.post(f"/admin/api/canyons/{canyon_id}/hidden", json={"hidden": True}).json()["status"] == "HIDDEN"
+    assert admin.get("/admin/api/canyons").json()[0]["status"] == "HIDDEN"
+    created = admin.post("/admin/api/canyons", json={"content": sheet(nom="Ajouté par l'admin")})
     assert created.status_code == 201 and created.json()["revisions"][0]["origin"] == "ADMIN"
-    around = admin.get("/api/nearby", params={"lat": 45.0, "lon": 6.0, "radius": 2000}).json()
+    around = admin.get("/admin/api/nearby", params={"lat": 45.0, "lon": 6.0, "radius": 2000}).json()
     assert [c["id"] for c in around] == [21]
 
 

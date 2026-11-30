@@ -37,13 +37,17 @@ services:
       - /srv/dc/repo:/srv/dc/repo:ro
     # No published port: only Caddy reaches the API, on the compose network.
 
-  # Review tool of the proposed canyons: on the VPS's loopback only, reached through an SSH tunnel
-  # (server/README.md, « Relire les canyons proposés »). It signs nothing either.
+  # Admin tool (proposed canyons, tracks, idea box): Caddy forwards https://<domain>/admin to it, and
+  # it stays on the VPS's loopback for an SSH tunnel (server/README.md, « Outil d'admin »). It signs
+  # nothing either.
   admin:
     image: dcserver:local
     restart: unless-stopped
     user: "${DC_UID:-1000}:${DC_GID:-1000}"
     env_file: /srv/dc/env
+    environment:
+      # The tool answers to this host name (and to localhost for the tunnel).
+      DC_DOMAIN: ${DC_DOMAIN:?set DC_DOMAIN in .env}
     command: ["admin", "--host", "0.0.0.0", "--port", "8090"]
     ports:
       - "127.0.0.1:8090:8090"

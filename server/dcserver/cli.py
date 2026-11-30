@@ -58,7 +58,7 @@ def cmd_admin(settings: Settings, args: argparse.Namespace) -> int:
     from .admin.app import create_admin_app
 
     if not settings.admin_token:
-        print("DC_ADMIN_TOKEN is not set: the review tool will refuse every request (openssl rand -hex 24).", file=sys.stderr)
+        print("DC_ADMIN_TOKEN is not set: the admin tool will refuse every request (openssl rand -hex 32).", file=sys.stderr)
     uvicorn.run(create_admin_app(settings), host=args.host, port=args.port, access_log=False, proxy_headers=False, server_header=False)
     return 0
 
@@ -206,7 +206,7 @@ def build_parser() -> argparse.ArgumentParser:
     api.add_argument("--host", default="127.0.0.1")
     api.add_argument("--port", type=int, default=8080)
 
-    admin = sub.add_parser("admin", help="run the review tool of the proposed canyons (loopback only, see README)")
+    admin = sub.add_parser("admin", help="run the admin tool (proposals, added canyons, tracks, idea box; see README)")
     admin.add_argument("--host", default="127.0.0.1")
     admin.add_argument("--port", type=int, default=8090)
 

@@ -29,7 +29,7 @@ dcserver = "dcserver.cli:main"
 include = ["dcserver*"]
 
 [tool.setuptools.package-data]
-"dcserver.admin" = ["static/*.html"]
+"dcserver.admin" = ["static/*.html", "static/*.js", "static/*.css"]
 "dcserver.web" = ["static/*"]
 
 [tool.pytest.ini_options]

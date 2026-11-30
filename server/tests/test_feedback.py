@@ -221,17 +221,17 @@ def test_the_review_tool_reads_answers_and_closes_messages(settings):
         sent = public.post("/v1/feedback", json=message(), headers={"X-Install-Key": key}).json()
     admin_headers = {"X-Admin-Token": TOKEN, "Host": "localhost"}
     with TestClient(create_admin_app(settings), base_url="http://localhost") as admin:
-        assert admin.get("/api/feedback", headers={"Host": "localhost"}).status_code == 401
-        assert admin.get("/api/status", headers=admin_headers).json()["newFeedback"] == 1
-        listed = admin.get("/api/feedback", headers=admin_headers).json()
+        assert admin.get("/admin/api/feedback", headers={"Host": "localhost", "X-DC-Admin": "1"}).status_code == 401
+        assert admin.get("/admin/api/status", headers=admin_headers).json()["newFeedback"] == 1
+        listed = admin.get("/admin/api/feedback", headers=admin_headers).json()
         assert [m["id"] for m in listed] == [sent["id"]]
-        detail = admin.get(f"/api/feedback/{sent['id']}", headers=admin_headers).json()
+        detail = admin.get(f"/admin/api/feedback/{sent['id']}", headers=admin_headers).json()
         assert detail["contact"]["email"] == "someone@example.org"
-        answered = admin.post(f"/api/feedback/{sent['id']}", json={"status": "PLANNED", "reply": "Bonne idée, prévu."}, headers=admin_headers)
+        answered = admin.post(f"/admin/api/feedback/{sent['id']}", json={"status": "PLANNED", "reply": "Bonne idée, prévu."}, headers=admin_headers)
         assert answered.status_code == 200
         assert answered.json()["status"] == "PLANNED"
-        assert admin.post(f"/api/feedback/{sent['id']}", json={"status": "NOPE"}, headers=admin_headers).status_code == 400
-        assert admin.post(f"/api/feedback/{sent['id']}/block", headers=admin_headers).json() == {"declined": 1}
-        assert admin.post(f"/api/feedback/{sent['id']}/unblock", headers=admin_headers).json() == {"unblocked": True}
-        assert admin.delete(f"/api/feedback/{sent['id']}", headers=admin_headers).status_code == 204
-        assert admin.get(f"/api/feedback/{sent['id']}", headers=admin_headers).status_code == 404
+        assert admin.post(f"/admin/api/feedback/{sent['id']}", json={"status": "NOPE"}, headers=admin_headers).status_code == 400
+        assert admin.post(f"/admin/api/feedback/{sent['id']}/block", headers=admin_headers).json() == {"declined": 1}
+        assert admin.post(f"/admin/api/feedback/{sent['id']}/unblock", headers=admin_headers).json() == {"unblocked": True}
+        assert admin.delete(f"/admin/api/feedback/{sent['id']}", headers=admin_headers).status_code == 204
+        assert admin.get(f"/admin/api/feedback/{sent['id']}", headers=admin_headers).status_code == 404
