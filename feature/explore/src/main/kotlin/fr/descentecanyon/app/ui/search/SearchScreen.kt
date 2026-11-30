@@ -65,12 +65,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -119,8 +123,10 @@ import fr.descentecanyon.app.ui.location.requestLocationSettings
 import fr.descentecanyon.app.ui.map.ExploreMap
 import fr.descentecanyon.app.ui.map.MapLibreView
 import fr.descentecanyon.app.ui.onboarding.DcHint
+import fr.descentecanyon.app.ui.onboarding.LocalOnboarding
 import fr.descentecanyon.app.ui.test.TestTags
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /**
  * Explorer: the canyons of the catalog by name, filters and sort, as a list or on a map that share
@@ -138,6 +144,9 @@ fun SearchScreen(
     /** Opened on its map (launcher shortcut, home): shown once, then [onOpenMapHandled]. */
     openMapRequested: Boolean = false,
     onOpenMapHandled: () -> Unit = {},
+    /** Opened from the search bar of the home screen: the list, its field focused with the keyboard up, then [onFocusQueryHandled]. */
+    focusQueryRequested: Boolean = false,
+    onFocusQueryHandled: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(),
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -150,6 +159,10 @@ fun SearchScreen(
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
     var pendingDistanceSort by rememberSaveable { mutableStateOf(false) }
     var lastHandledScrollResetId by rememberSaveable { mutableIntStateOf(uiState.scrollResetRequestId) }
+    // Not saved: after a rotation or a return to the screen the keyboard does not come back by itself.
+    var pendingQueryFocus by remember { mutableStateOf(false) }
+    val queryFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
         PerformanceTrace.logEvent("search_screen_visible")
@@ -245,6 +258,15 @@ fun SearchScreen(
         if (openMapRequested) {
             viewModel.onResultViewModeChanged(SearchResultViewMode.MAP)
             onOpenMapHandled()
+        }
+    }
+
+    LaunchedEffect(focusQueryRequested) {
+        if (focusQueryRequested) {
+            // The field is on the list only: left on the map, Explorer comes back to the list.
+            viewModel.onResultViewModeChanged(SearchResultViewMode.LIST)
+            pendingQueryFocus = true
+            onFocusQueryHandled()
         }
     }
 
@@ -350,11 +372,24 @@ fun SearchScreen(
                         )
                     }
 
+                    // Once the field is laid out (the list may only just replace the map).
+                    if (pendingQueryFocus) {
+                        val onboarding = LocalOnboarding.current
+                        LaunchedEffect(Unit) {
+                            // A hint of the first visit dims the screen over the field: the keyboard once it is closed.
+                            snapshotFlow { onboarding.currentHint }.first { it == null }
+                            queryFocusRequester.requestFocus()
+                            keyboardController?.show()
+                            pendingQueryFocus = false
+                        }
+                    }
+
                     OutlinedTextField(
                         value = uiState.queryDraft,
                         onValueChange = viewModel::onQueryChanged,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(queryFocusRequester)
                             .testTag(TestTags.SEARCH_QUERY_FIELD),
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },

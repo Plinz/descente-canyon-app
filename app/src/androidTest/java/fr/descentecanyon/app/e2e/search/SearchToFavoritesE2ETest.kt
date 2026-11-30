@@ -1,6 +1,7 @@
 package fr.descentecanyon.app.e2e.search
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,7 +24,10 @@ class SearchToFavoritesE2ETest : BaseE2eTest() {
             .performClick()
 
         waitForTag(TestTags.SEARCH_QUERY_FIELD)
+        // The search bar of the home screen opens Explorer ready to type: no second tap on its field.
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(TestTags.SEARCH_QUERY_FIELD, useUnmergedTree = true)
+            .assertIsFocused()
             .performTextInput("Riolan")
 
         waitForTag(TestTags.canyonCard(101))

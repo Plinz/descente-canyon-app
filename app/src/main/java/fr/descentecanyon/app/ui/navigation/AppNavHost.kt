@@ -93,8 +93,10 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
                 onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
                     navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
                 },
+                // A search bar: Explorer opens ready to type, without a second tap on its field.
                 onQuickSearchClick = dropUnlessResumed {
                     navController.navigateSingleTop(Screen.Search)
+                    navController.requestExplorerQueryFocus()
                 },
                 onMapClick = dropUnlessResumed {
                     navController.navigateSingleTop(Screen.Search)
@@ -129,6 +131,9 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
             val openMapRequested by backStackEntry.savedStateHandle
                 .getStateFlow(EXPLORER_OPEN_MAP_KEY, false)
                 .collectAsStateWithLifecycle()
+            val focusQueryRequested by backStackEntry.savedStateHandle
+                .getStateFlow(EXPLORER_FOCUS_QUERY_KEY, false)
+                .collectAsStateWithLifecycle()
             SearchScreen(
                 onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
                     navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
@@ -138,6 +143,8 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
                 },
                 openMapRequested = openMapRequested,
                 onOpenMapHandled = { backStackEntry.savedStateHandle[EXPLORER_OPEN_MAP_KEY] = false },
+                focusQueryRequested = focusQueryRequested,
+                onFocusQueryHandled = { backStackEntry.savedStateHandle[EXPLORER_FOCUS_QUERY_KEY] = false },
                 contentPadding = topLevelContentPadding,
             )
         }
@@ -536,10 +543,16 @@ private fun NavHostController.openOutingPlan(request: OutingPlanRequest) = navig
 
 private const val DEBIT_SUBMISSION_REFRESH_KEY = "debit_submission_refresh"
 private const val EXPLORER_OPEN_MAP_KEY = "explorer_open_map"
+private const val EXPLORER_FOCUS_QUERY_KEY = "explorer_focus_query"
 
 /** Explorer, just opened (the current screen), shows its map rather than its list. */
 internal fun NavHostController.requestExplorerMap() {
     currentBackStackEntry?.takeIf { it.destination.hasRoute(Screen.Search::class) }?.savedStateHandle?.set(EXPLORER_OPEN_MAP_KEY, true)
+}
+
+/** Explorer, just opened (the current screen), shows its list with the search field focused and the keyboard up. */
+internal fun NavHostController.requestExplorerQueryFocus() {
+    currentBackStackEntry?.takeIf { it.destination.hasRoute(Screen.Search::class) }?.savedStateHandle?.set(EXPLORER_FOCUS_QUERY_KEY, true)
 }
 private const val INTEREST_RATING_REFRESH_KEY = "interest_rating_refresh"
 
