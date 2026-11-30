@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.AppServerState
+import fr.descentecanyon.app.domain.model.OfflineMapArea
 import fr.descentecanyon.app.domain.model.ThemeMode
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
+import fr.descentecanyon.app.domain.repository.OfflineMapRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,8 @@ data class SettingsUiState(
     val catalogSize: Int? = null,
     val server: AppServerState = AppServerState(),
     val isCheckingServer: Boolean = false,
+    /** The base map areas kept on the phone (only with the server's map tiles). */
+    val offlineMaps: List<OfflineMapArea> = emptyList(),
 )
 
 @HiltViewModel
@@ -30,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     canyonRepository: CanyonRepository,
     private val appServerRepository: AppServerRepository,
+    private val offlineMapRepository: OfflineMapRepository,
 ) : ViewModel() {
 
     private val catalogSize = flow { emit(suspendRunCatching { canyonRepository.getCatalogSize() }.getOrNull()) }
@@ -40,13 +45,18 @@ class SettingsViewModel @Inject constructor(
         catalogSize,
         appServerRepository.observeState(),
         checkingServer,
-    ) { themeMode, size, server, checking ->
-        SettingsUiState(themeMode = themeMode, catalogSize = size, server = server, isCheckingServer = checking)
+        offlineMapRepository.observeAreas(),
+    ) { themeMode, size, server, checking, offlineMaps ->
+        SettingsUiState(themeMode = themeMode, catalogSize = size, server = server, isCheckingServer = checking, offlineMaps = offlineMaps)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = SettingsUiState(themeMode = preferencesRepository.getThemeMode()),
     )
+
+    fun deleteOfflineMap(canyonId: Int) {
+        viewModelScope.launch { offlineMapRepository.delete(canyonId) }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferencesRepository.setThemeMode(mode) }

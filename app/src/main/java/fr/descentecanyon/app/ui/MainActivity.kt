@@ -64,8 +64,12 @@ import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.AppLinks
 import fr.descentecanyon.app.domain.model.ThemeMode
+import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
+import fr.descentecanyon.app.map.LocalMapStyleUri
+import fr.descentecanyon.app.map.MAP_STYLE_URI
+import fr.descentecanyon.app.map.MAP_TOPO_STYLE_URI
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.startup.AppStartupCoordinator
 import fr.descentecanyon.app.startup.StartupLaunchMode
@@ -92,7 +96,10 @@ import fr.descentecanyon.app.ui.welcome.OnboardingTourScreen
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -104,6 +111,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var endOutingUseCase: EndOutingUseCase
 
     @Inject lateinit var appLinks: AppLinks
+
+    @Inject lateinit var appServerRepository: AppServerRepository
 
     private val incomingLaunchTargets = MutableSharedFlow<AppLaunchTarget>(extraBufferCapacity = 1)
 
@@ -142,8 +151,20 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
+            // The server's topo tiles once it says they are built (remembered for the next start, so a
+            // map opened at once does not switch style), else the online OpenTopoMap tiles.
+            val mapStylePrefs = remember { getSharedPreferences(MAP_STYLE_PREFS, MODE_PRIVATE) }
+            val serverTiles by remember {
+                appServerRepository.observeState()
+                    .map { it.mapTilesAvailable }
+                    .distinctUntilChanged()
+                    .onEach { mapStylePrefs.edit().putBoolean(KEY_SERVER_TILES, it).apply() }
+            }.collectAsStateWithLifecycle(initialValue = mapStylePrefs.getBoolean(KEY_SERVER_TILES, false))
             DescenteCanyonTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(LocalAppLinks provides appLinks) {
+                CompositionLocalProvider(
+                    LocalAppLinks provides appLinks,
+                    LocalMapStyleUri provides if (serverTiles) MAP_TOPO_STYLE_URI else MAP_STYLE_URI,
+                ) {
                     AppStartupScreen(
                         appStartupCoordinator = appStartupCoordinator,
                         initialLaunchTarget = initialLaunchTarget,
@@ -300,6 +321,8 @@ private sealed interface StartupUiState {
 private const val TAG = "MainActivity"
 
 // Default scrims of enableEdgeToEdge() for 3-button navigation bars (ARGB).
+private const val MAP_STYLE_PREFS = "map_style"
+private const val KEY_SERVER_TILES = "server_tiles"
 private const val LIGHT_NAVIGATION_SCRIM = 0xE6FFFFFF.toInt()
 private const val DARK_NAVIGATION_SCRIM = 0x801B1B1B.toInt()
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -77,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.AppServerState
 import fr.descentecanyon.app.domain.model.CatalogSource
+import fr.descentecanyon.app.domain.model.OfflineMapArea
 import fr.descentecanyon.app.domain.model.ThemeMode
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.common.startActivitySafely
@@ -93,6 +96,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -187,6 +191,9 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalDcColors.current.textSecondary,
                         )
+                        if (uiState.server.mapTilesAvailable) {
+                            OfflineMapsList(areas = uiState.offlineMaps, onDelete = viewModel::deleteOfflineMap)
+                        }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -299,6 +306,47 @@ private enum class SettingsDialog {
     DATA_SOURCES,
     LICENSES,
     PRIVACY,
+}
+
+/** The canyon maps kept on the phone, with their size; each can be removed. */
+@Composable
+private fun OfflineMapsList(areas: List<OfflineMapArea>, onDelete: (Int) -> Unit) {
+    val context = LocalContext.current
+    Text(
+        text = stringResource(R.string.settings_offline_maps_title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    if (areas.isEmpty()) {
+        Text(
+            text = stringResource(R.string.settings_offline_maps_empty),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalDcColors.current.textSecondary,
+        )
+        return
+    }
+    Text(
+        text = stringResource(R.string.settings_offline_maps_total, Formatter.formatShortFileSize(context, areas.sumOf { it.sizeBytes })),
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalDcColors.current.textSecondary,
+    )
+    areas.forEach { area ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = area.name, style = MaterialTheme.typography.bodyMedium)
+                val status = when {
+                    area.complete -> Formatter.formatShortFileSize(context, area.sizeBytes)
+                    area.failed -> stringResource(R.string.map_offline_failed)
+                    else -> stringResource(R.string.map_offline_progress, (area.progress * 100).roundToInt())
+                }
+                val detail = if (area.forOuting) "$status · ${stringResource(R.string.settings_offline_map_outing)}" else status
+                Text(text = detail, style = MaterialTheme.typography.bodySmall, color = LocalDcColors.current.textSecondary)
+            }
+            IconButton(onClick = { onDelete(area.canyonId) }) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_offline_map_delete, area.name))
+            }
+        }
+    }
 }
 
 @Composable
@@ -470,6 +518,7 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
     "Coil — Apache 2.0",
     "jsoup — MIT",
     "MapLibre Native — BSD 2-Clause",
+    "Noto Sans (map labels) — SIL Open Font License 1.1",
     "Google Play services Location — Android SDK License",
 )
 

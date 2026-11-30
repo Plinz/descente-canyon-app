@@ -594,7 +594,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Fichas, caudales y foro originales</string>
     <string name="settings_data_sources">Fuentes de datos</string>
-    <string name="settings_data_sources_body">• Fichas, caudales, fotos y foro: descente-canyon.com y sus colaboradores.\n• Meteorología: Open-Meteo.com (CC BY 4.0).\n• Pluviómetros: Météo-France (Licence Ouverte Etalab 2.0) y MeteoSuiza (datos abiertos).\n• Desembalses de presas: EDF, «Ma rivière et moi».\n• Mapas: © colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA), SRTM.\n• Cuencas vertientes: modelos del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Puntos GPS de algunos barrancos sin puntos en el sitio: OpenCanyon.org (CC BY-NC-SA 4.0), o posición estimada a partir de los cursos de agua © colaboradores de OpenStreetMap (ODbL) y del relieve.\n• Estimación del caudal: modelo entrenado con los caudales publicados en descente-canyon.com, solo orientativa. Meteorología pasada: ERA5 (Copernicus Climate Change Service); descriptores de las cuencas: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinerarios: OSRM en los servidores de FOSSGIS, datos © colaboradores de OpenStreetMap (ODbL).</string>
+    <string name="settings_data_sources_body">• Fichas, caudales, fotos y foro: descente-canyon.com y sus colaboradores.\n• Meteorología: Open-Meteo.com (CC BY 4.0).\n• Pluviómetros: Météo-France (Licence Ouverte Etalab 2.0) y MeteoSuiza (datos abiertos).\n• Desembalses de presas: EDF, «Ma rivière et moi».\n• Mapas: © colaboradores de OpenStreetMap (ODbL), mediante Protomaps en el servidor de la app u OpenTopoMap (CC BY-SA); relieve y curvas de nivel: Mapterhorn (Copernicus DEM y modelos nacionales, ver mapterhorn.com/attribution), SRTM; fuentes Noto Sans (SIL OFL).\n• Cuencas vertientes: modelos del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Puntos GPS de algunos barrancos sin puntos en el sitio: OpenCanyon.org (CC BY-NC-SA 4.0), o posición estimada a partir de los cursos de agua © colaboradores de OpenStreetMap (ODbL) y del relieve.\n• Estimación del caudal: modelo entrenado con los caudales publicados en descente-canyon.com, solo orientativa. Meteorología pasada: ERA5 (Copernicus Climate Change Service); descriptores de las cuencas: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinerarios: OSRM en los servidores de FOSSGIS, datos © colaboradores de OpenStreetMap (ODbL).</string>
     <string name="settings_licenses">Bibliotecas de código abierto</string>
     <string name="settings_licenses_intro">La aplicación usa, entre otras:</string>
     <string name="settings_privacy">Privacidad</string>
@@ -2005,4 +2005,18 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="many">Caudales altos o más señalados: %1$,d; anunciados por la estimación del mismo día: %2$d.</item>
         <item quantity="other">Caudales altos o más señalados: %1$,d; anunciados por la estimación del mismo día: %2$d.</item>
     </plurals>
+    <!-- Offline base map (server tiles) -->
+    <string name="map_offline_title">Mapa sin conexión</string>
+    <string name="map_offline_hint">Guarda el mapa alrededor del barranco en el teléfono para verlo sin red (unos MB).</string>
+    <string name="map_offline_download">Descargar</string>
+    <string name="map_offline_progress">Descargando… %1$d %%</string>
+    <string name="map_offline_ready">En el teléfono · %1$s</string>
+    <string name="map_offline_for_outing">Guardado para tu salida, se quita después</string>
+    <string name="map_offline_delete">Quitar</string>
+    <string name="map_offline_failed">Interrumpido: seguirá con la red</string>
+    <string name="settings_offline_maps_title">Mapas sin conexión</string>
+    <string name="settings_offline_maps_empty">Ningún mapa guardado. El mapa de los barrancos de tus salidas previstas se guarda solo; para otro barranco, abre su mapa y luego Capas.</string>
+    <string name="settings_offline_maps_total">%1$s en el teléfono</string>
+    <string name="settings_offline_map_outing">Salida prevista</string>
+    <string name="settings_offline_map_delete">Quitar el mapa de %1$s</string>
 </resources>

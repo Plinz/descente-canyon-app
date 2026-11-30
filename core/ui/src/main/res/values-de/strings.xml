@@ -586,7 +586,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Originale Beschreibungen, Wasserstände und Forum</string>
     <string name="settings_data_sources">Datenquellen</string>
-    <string name="settings_data_sources_body">• Beschreibungen, Wasserstände, Fotos und Forum: descente-canyon.com und seine Mitwirkenden.\n• Wetter: Open-Meteo.com (CC BY 4.0).\n• Regenmesser: Météo-France (Licence Ouverte Etalab 2.0) und MeteoSchweiz (offene Daten).\n• Wasserabgaben der Staudämme: EDF, „Ma rivière et moi“.\n• Karten: © OpenStreetMap-Mitwirkende (ODbL), OpenTopoMap (CC BY-SA), SRTM.\n• Einzugsgebiete: Geländemodelle © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS-Punkte einiger Canyons ohne Punkte auf der Website: OpenCanyon.org (CC BY-NC-SA 4.0) oder Position geschätzt aus den Gewässern © OpenStreetMap-Mitwirkende (ODbL) und dem Gelände.\n• Abflussschätzung: Modell, trainiert mit den auf descente-canyon.com veröffentlichten Wasserständen, nur zur Orientierung. Vergangenes Wetter: ERA5 (Copernicus Climate Change Service); Merkmale der Einzugsgebiete: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routen: OSRM auf den Servern von FOSSGIS, Daten © OpenStreetMap-Mitwirkende (ODbL).</string>
+    <string name="settings_data_sources_body">• Beschreibungen, Wasserstände, Fotos und Forum: descente-canyon.com und seine Mitwirkenden.\n• Wetter: Open-Meteo.com (CC BY 4.0).\n• Regenmesser: Météo-France (Licence Ouverte Etalab 2.0) und MeteoSchweiz (offene Daten).\n• Wasserabgaben der Staudämme: EDF, „Ma rivière et moi“.\n• Karten: © OpenStreetMap-Mitwirkende (ODbL), über Protomaps auf dem Server der App oder OpenTopoMap (CC BY-SA); Relief und Höhenlinien: Mapterhorn (Copernicus DEM und nationale Modelle, siehe mapterhorn.com/attribution), SRTM; Schriften Noto Sans (SIL OFL).\n• Einzugsgebiete: Geländemodelle © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS-Punkte einiger Canyons ohne Punkte auf der Website: OpenCanyon.org (CC BY-NC-SA 4.0) oder Position geschätzt aus den Gewässern © OpenStreetMap-Mitwirkende (ODbL) und dem Gelände.\n• Abflussschätzung: Modell, trainiert mit den auf descente-canyon.com veröffentlichten Wasserständen, nur zur Orientierung. Vergangenes Wetter: ERA5 (Copernicus Climate Change Service); Merkmale der Einzugsgebiete: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routen: OSRM auf den Servern von FOSSGIS, Daten © OpenStreetMap-Mitwirkende (ODbL).</string>
     <string name="settings_licenses">Open-Source-Bibliotheken</string>
     <string name="settings_licenses_intro">Die App verwendet unter anderem:</string>
     <string name="settings_privacy">Datenschutz</string>
@@ -1956,4 +1956,18 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
         <item quantity="one">Gemeldete hohe oder höhere Wasserstände: %1$,d; davon von der Schätzung am selben Tag angekündigt: %2$d.</item>
         <item quantity="other">Gemeldete hohe oder höhere Wasserstände: %1$,d; davon von der Schätzung am selben Tag angekündigt: %2$d.</item>
     </plurals>
+    <!-- Offline base map (server tiles) -->
+    <string name="map_offline_title">Offline-Karte</string>
+    <string name="map_offline_hint">Die Karte rund um den Canyon auf dem Telefon behalten, um sie ohne Netz zu lesen (einige MB).</string>
+    <string name="map_offline_download">Herunterladen</string>
+    <string name="map_offline_progress">Wird geladen… %1$d %%</string>
+    <string name="map_offline_ready">Auf dem Telefon · %1$s</string>
+    <string name="map_offline_for_outing">Für Ihre Tour behalten, danach entfernt</string>
+    <string name="map_offline_delete">Entfernen</string>
+    <string name="map_offline_failed">Unterbrochen: geht mit dem Netz weiter</string>
+    <string name="settings_offline_maps_title">Offline-Karten</string>
+    <string name="settings_offline_maps_empty">Keine Karte gespeichert. Die Karte der Canyons Ihrer geplanten Touren wird von selbst behalten; für einen anderen Canyon dessen Karte öffnen, dann Ebenen.</string>
+    <string name="settings_offline_maps_total">%1$s auf dem Telefon</string>
+    <string name="settings_offline_map_outing">Geplante Tour</string>
+    <string name="settings_offline_map_delete">Karte von %1$s entfernen</string>
 </resources>

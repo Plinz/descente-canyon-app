@@ -98,7 +98,6 @@ import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.domain.model.SortDirection
 import fr.descentecanyon.app.domain.model.haversineKm
 import fr.descentecanyon.app.domain.model.toSummary
-import fr.descentecanyon.app.map.MAP_SEARCH_STYLE_URI
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.AppFloatingActionButton

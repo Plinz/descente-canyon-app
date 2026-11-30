@@ -586,7 +586,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Original topos, flow reports and forum</string>
     <string name="settings_data_sources">Data sources</string>
-    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0) and MeteoSwiss (open data).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), OpenTopoMap (CC BY-SA), SRTM.\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
+    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0) and MeteoSwiss (open data).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), through Protomaps on the app\'s server or OpenTopoMap (CC BY-SA); relief and contour lines: Mapterhorn (Copernicus DEM and national models, see mapterhorn.com/attribution), SRTM; Noto Sans fonts (SIL OFL).\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
     <string name="settings_licenses">Open source libraries</string>
     <string name="settings_licenses_intro">The app notably uses:</string>
     <string name="settings_privacy">Privacy</string>
@@ -1956,4 +1956,18 @@ Search for a canyon and add it to your favorites.</string>
         <item quantity="one">Of %1$,d high or higher flow reported, the same-day estimate had announced %2$d.</item>
         <item quantity="other">Of the %1$,d high or higher flows reported, the same-day estimate had announced %2$d.</item>
     </plurals>
+    <!-- Offline base map (server tiles) -->
+    <string name="map_offline_title">Offline map</string>
+    <string name="map_offline_hint">Keep the map around the canyon on the phone to read it without network (a few MB).</string>
+    <string name="map_offline_download">Download</string>
+    <string name="map_offline_progress">Downloading… %1$d%%</string>
+    <string name="map_offline_ready">On the phone · %1$s</string>
+    <string name="map_offline_for_outing">Kept for your outing, removed afterwards</string>
+    <string name="map_offline_delete">Remove</string>
+    <string name="map_offline_failed">Interrupted: resumes with the network</string>
+    <string name="settings_offline_maps_title">Offline maps</string>
+    <string name="settings_offline_maps_empty">No map kept. The map of the canyons of your planned outings is kept by itself; for another canyon, open its map, then Layers.</string>
+    <string name="settings_offline_maps_total">%1$s on the phone</string>
+    <string name="settings_offline_map_outing">Planned outing</string>
+    <string name="settings_offline_map_delete">Remove the map of %1$s</string>
 </resources>

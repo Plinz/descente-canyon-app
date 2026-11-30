@@ -13,6 +13,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
+import android.text.format.Formatter
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,9 +48,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.WaterDrop
@@ -62,6 +65,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -70,6 +74,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,6 +110,7 @@ import fr.descentecanyon.app.domain.model.CommunityTracks
 import fr.descentecanyon.app.domain.model.GeoBounds
 import fr.descentecanyon.app.domain.model.GeoPoint
 import fr.descentecanyon.app.domain.model.Hint
+import fr.descentecanyon.app.domain.model.OfflineMapArea
 import fr.descentecanyon.app.domain.model.TrackStanding
 import fr.descentecanyon.app.domain.model.haversineKm
 import fr.descentecanyon.app.ui.common.LocalAppLinks
@@ -146,9 +152,12 @@ fun CanyonPointsMapScreen(
     contentPadding: PaddingValues = PaddingValues(),
     viewModel: CanyonDetailViewModel = hiltViewModel(),
     tracksViewModel: CommunityTracksViewModel = hiltViewModel(),
+    offlineViewModel: CanyonOfflineMapViewModel = hiltViewModel(),
 ) {
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
     val tracksState = tracksViewModel.uiState.collectAsStateWithLifecycle().value
+    val offlineAvailable = offlineViewModel.available.collectAsStateWithLifecycle().value
+    val offlineAreas = offlineViewModel.areas.collectAsStateWithLifecycle().value
 
     LaunchedEffect(canyonId) {
         viewModel.ensureWatershedGeometryLoaded()
@@ -175,6 +184,11 @@ fun CanyonPointsMapScreen(
                     lat.toDoubleOrNull()?.let { latitude -> lon.toDoubleOrNull()?.let { longitude -> latitude to longitude } }
                 },
                 linkTrackId = trackId,
+                offlineMap = OfflineMapUi(
+                    area = offlineAreas.firstOrNull { it.canyonId == uiState.canyonDetail.canyon.id },
+                    onDownload = { offlineViewModel.download(uiState.canyonDetail.canyon.id) },
+                    onDelete = { offlineViewModel.delete(uiState.canyonDetail.canyon.id) },
+                ).takeIf { offlineAvailable && uiState.canyonDetail.geoPoints.isNotEmpty() },
             )
 
             else -> Box(
@@ -207,6 +221,7 @@ private fun CanyonPointsMapContent(
     modifier: Modifier = Modifier,
     linkFocus: Pair<Double, Double>? = null,
     linkTrackId: String? = null,
+    offlineMap: OfflineMapUi? = null,
 ) {
     val context = LocalContext.current
     val appLinks = LocalAppLinks.current
@@ -226,7 +241,7 @@ private fun CanyonPointsMapContent(
             track.toMapTrackLine(index).takeIf { shown }
         }
     }
-    val hasLayers = hasWatershedPolygon || orderedTracks.isNotEmpty()
+    val hasLayers = hasWatershedPolygon || orderedTracks.isNotEmpty() || offlineMap != null
     // The points in the order of a day out (parkings, start, exit, the others); the map knows them by rank + 1.
     val points = remember(detail.geoPoints) { detail.geoPoints.sortedBy { it.type.navigationPriority() } }
     val mapPoints = remember(points, context) {
@@ -568,6 +583,7 @@ private fun CanyonPointsMapContent(
                 showDiscredited = showDiscreditedTracks,
                 onToggleTrack = { id -> hiddenTrackIds = if (id in hiddenTrackIds) hiddenTrackIds - id else hiddenTrackIds + id },
                 onShowDiscreditedChange = { showDiscreditedTracks = it },
+                offlineMap = offlineMap,
                 onClose = { layersOpen = false },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -778,6 +794,59 @@ private fun PointCard(
     }
 }
 
+/** The offline map of the canyon (only with the server's tiles), as the Layers panel shows it. */
+internal data class OfflineMapUi(val area: OfflineMapArea?, val onDownload: () -> Unit, val onDelete: () -> Unit)
+
+/** Download, progress, or what is on the phone and how to remove it. */
+@Composable
+private fun OfflineMapRow(offline: OfflineMapUi) {
+    val context = LocalContext.current
+    val area = offline.area
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(
+                if (area?.complete == true) Icons.Default.OfflinePin else Icons.Default.Download,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.map_offline_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val status = when {
+                    area == null -> stringResource(R.string.map_offline_hint)
+                    area.complete -> stringResource(R.string.map_offline_ready, Formatter.formatShortFileSize(context, area.sizeBytes))
+                    area.failed -> stringResource(R.string.map_offline_failed)
+                    else -> stringResource(R.string.map_offline_progress, (area.progress * 100).roundToInt())
+                }
+                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (area?.forOuting == true) {
+                    Text(
+                        stringResource(R.string.map_offline_for_outing),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (area != null && !area.complete && !area.failed) {
+            LinearProgressIndicator(progress = { area.progress }, modifier = Modifier.fillMaxWidth())
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (area == null) {
+                TextButton(onClick = offline.onDownload) { Text(stringResource(R.string.map_offline_download)) }
+            } else {
+                TextButton(onClick = offline.onDelete) { Text(stringResource(R.string.map_offline_delete)) }
+            }
+        }
+    }
+}
+
 /** What the map draws besides the points: the watershed and the shared tracks, each with its colour. */
 @Composable
 private fun MapLayersPanel(
@@ -790,6 +859,7 @@ private fun MapLayersPanel(
     showDiscredited: Boolean,
     onToggleTrack: (String) -> Unit,
     onShowDiscreditedChange: (Boolean) -> Unit,
+    offlineMap: OfflineMapUi?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -809,6 +879,10 @@ private fun MapLayersPanel(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.map_layers_close))
                 }
+            }
+            offlineMap?.let { offline ->
+                OfflineMapRow(offline)
+                if (hasWatershed || tracks.isNotEmpty()) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             }
             if (hasWatershed) {
                 Row(

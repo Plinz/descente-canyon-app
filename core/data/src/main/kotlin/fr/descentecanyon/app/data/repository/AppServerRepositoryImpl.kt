@@ -88,6 +88,8 @@ class AppServerRepositoryImpl @Inject constructor(
                 feedback = payload?.features?.get(FEATURE_FEEDBACK) ?: false,
                 // A server older than the shared links does not name them: none until it does.
                 shares = payload?.features?.get(FEATURE_SHARES) ?: false,
+                // Switched on by the server's tile job once every tile set is built.
+                mapTiles = payload?.features?.get(FEATURE_MAP_TILES) ?: false,
             ),
             catalog = CatalogStatus(
                 source = if (snapshot.installedServerVersion != null) CatalogSource.SERVER else CatalogSource.APP,
@@ -245,6 +247,7 @@ class AppServerRepositoryImpl @Inject constructor(
         const val FEATURE_PROPOSALS = "canyonProposals"
         const val FEATURE_FEEDBACK = "feedback"
         const val FEATURE_SHARES = "shares"
+        const val FEATURE_MAP_TILES = "mapTiles"
         const val FEATURE_PREDICTIONS = "serverPredictions"
         const val MAX_PREDICTIONS_BYTES = 16L * 1024 * 1024
 

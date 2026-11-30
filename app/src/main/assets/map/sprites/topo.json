@@ -1,0 +1,86 @@
+{
+ "alpine_hut": {
+  "height": 16,
+  "pixelRatio": 1,
+  "width": 16,
+  "x": 47,
+  "y": 0
+ },
+ "camp_site": {
+  "height": 15,
+  "pixelRatio": 1,
+  "width": 15,
+  "x": 145,
+  "y": 0
+ },
+ "cave_entrance": {
+  "height": 14,
+  "pixelRatio": 1,
+  "width": 14,
+  "x": 82,
+  "y": 0
+ },
+ "drinking_water": {
+  "height": 12,
+  "pixelRatio": 1,
+  "width": 12,
+  "x": 162,
+  "y": 0
+ },
+ "parking": {
+  "height": 14,
+  "pixelRatio": 1,
+  "width": 14,
+  "x": 114,
+  "y": 0
+ },
+ "peak": {
+  "height": 14,
+  "pixelRatio": 1,
+  "width": 14,
+  "x": 0,
+  "y": 0
+ },
+ "place_of_worship": {
+  "height": 13,
+  "pixelRatio": 1,
+  "width": 13,
+  "x": 130,
+  "y": 0
+ },
+ "ruins": {
+  "height": 13,
+  "pixelRatio": 1,
+  "width": 13,
+  "x": 176,
+  "y": 0
+ },
+ "saddle": {
+  "height": 14,
+  "pixelRatio": 1,
+  "width": 14,
+  "x": 16,
+  "y": 0
+ },
+ "shelter": {
+  "height": 15,
+  "pixelRatio": 1,
+  "width": 15,
+  "x": 65,
+  "y": 0
+ },
+ "spring": {
+  "height": 13,
+  "pixelRatio": 1,
+  "width": 13,
+  "x": 32,
+  "y": 0
+ },
+ "viewpoint": {
+  "height": 14,
+  "pixelRatio": 1,
+  "width": 14,
+  "x": 98,
+  "y": 0
+ }
+}

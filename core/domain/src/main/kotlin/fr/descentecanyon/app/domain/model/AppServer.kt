@@ -35,6 +35,12 @@ data class AppServerState(
 
     /** Short links of outings, stays and lists can be made (else the link carries the outing whole). */
     val sharesAvailable: Boolean get() = isActive && features.shares
+
+    /**
+     * The maps use the server's topo tiles, which can be kept on the phone for use without network
+     * (else the online OpenTopoMap tiles). Only once the server says its tiles are built.
+     */
+    val mapTilesAvailable: Boolean get() = isActive && features.mapTiles
 }
 
 data class ServerFeatures(
@@ -43,6 +49,7 @@ data class ServerFeatures(
     val canyonProposals: Boolean = true,
     val feedback: Boolean = false,
     val shares: Boolean = false,
+    val mapTiles: Boolean = false,
 )
 
 enum class ServerMessageLevel { INFO, WARNING }

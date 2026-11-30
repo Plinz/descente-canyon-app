@@ -178,8 +178,10 @@ val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
     description = "Stages the exact runtime assets packaged into the Android app."
     into(runtimeAssetsDirectory)
     dependsOn(generatePrepackagedRoomDatabase, generateCatalogHashes, generateStaticFeatureIndex, generateRuntimeLookupAssets)
+    dependsOn("generateMapStyle")
 
     from("src/main/assets")
+    from(generatedMapStyleDirectory)
     from("../offline-data/full/room-import") {
         include("manifest.json")
     }
@@ -215,6 +217,30 @@ val backendPublicKeys = backendSetting("dc.backendPublicKey", "DC_BACKEND_PUBLIC
     .filter { it.isNotEmpty() }
 require(backendUrl.isEmpty() || backendUrl.startsWith("https://")) { "dc.backendUrl must be an https:// address" }
 require(backendPublicKeys.all { key -> key.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) }) { "dc.backendPublicKey must be base64" }
+
+// The topo map style on the server's tiles (scripts/map/build_topo_style.py). Without a server the
+// APK has none and the maps keep the online OpenTopoMap tiles; with one, the app switches to it once
+// the server's manifest says the tiles are built (feature mapTiles).
+val mapStyleScript = rootProject.file("scripts/map/build_topo_style.py")
+val generatedMapStyleDirectory = layout.buildDirectory.dir("generated/map-style")
+val generateMapStyle = tasks.register<Exec>("generateMapStyle") {
+    group = "build"
+    description = "Writes map/topo_style.json for the tiles of dc.backendUrl (none without a server)."
+    // dc.mapTilesUrl points the style at other tiles (a test server, file:// tiles on a phone).
+    val tilesUrl = backendSetting("dc.mapTilesUrl", "DC_MAP_TILES_URL").trim().trimEnd('/')
+        .ifEmpty { if (backendUrl.isEmpty()) "" else "$backendUrl/tiles" }
+    inputs.file(mapStyleScript)
+    inputs.property("tilesUrl", tilesUrl)
+    outputs.dir(generatedMapStyleDirectory)
+    commandLine(
+        pythonBinary,
+        mapStyleScript.path,
+        "--tiles-url",
+        tilesUrl,
+        "--output",
+        generatedMapStyleDirectory.get().file("map/topo_style.json").asFile.path,
+    )
+}
 
 // Domain of the links the app shares and opens (canyon pages, shared outings): the server answers
 // there with the pages of those links and the assetlinks.json that lets Android open them here. It is

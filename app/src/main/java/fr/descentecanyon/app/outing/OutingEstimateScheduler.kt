@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.repository.OutingEstimateMonitor
 import fr.descentecanyon.app.data.repository.OutingTracksPrefetcher
+import fr.descentecanyon.app.domain.repository.OfflineMapRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -30,13 +32,15 @@ import kotlinx.coroutines.launch
  * the outings of the days estimated, so the evening before and the morning of each), and once right
  * away when the outings change: the estimate is then saved on the phone before leaving. The shared
  * tracks of the canyons of the outings not over yet are read once the network is there
- * ([OutingTracksWorker]), whenever those canyons change, then again with the estimates.
+ * ([OutingTracksWorker]), whenever those canyons change, then again with the estimates, and the
+ * base map around them is kept for use without network ([OfflineMapRepository]).
  */
 @Singleton
 class OutingEstimateScheduler @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val outingRepository: OutingRepository,
     private val monitor: OutingEstimateMonitor,
+    private val offlineMaps: OfflineMapRepository,
     private val clock: Clock,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -55,6 +59,16 @@ class OutingEstimateScheduler @Inject constructor(
                 .map { outings -> OutingTracksPrefetcher.canyonsToKeep(outings, clock.instant()).toSet() }
                 .distinctUntilChanged()
                 .collect { canyonIds -> if (canyonIds.isNotEmpty()) scheduleTracks() }
+        }
+        // The base map around the canyons of the outings to come, kept until they are over (MapLibre
+        // downloads while the app runs and resumes with the network).
+        scope.launch {
+            combine(
+                outingRepository.observeAll().map { outings -> OutingTracksPrefetcher.canyonsToKeep(outings, clock.instant()).toSet() },
+                offlineMaps.observeAvailable(),
+            ) { canyonIds, available -> canyonIds.takeIf { available } }
+                .distinctUntilChanged()
+                .collect { canyonIds -> if (canyonIds != null) offlineMaps.syncOutingCanyons(canyonIds) }
         }
     }
 

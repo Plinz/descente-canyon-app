@@ -594,7 +594,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Schede, portate e forum originali</string>
     <string name="settings_data_sources">Fonti dei dati</string>
-    <string name="settings_data_sources_body">• Schede, portate, foto e forum: descente-canyon.com e i suoi contributori.\n• Meteo: Open-Meteo.com (CC BY 4.0).\n• Pluviometri: Météo-France (Licence Ouverte Etalab 2.0) e MeteoSvizzera (dati aperti).\n• Rilasci d\'acqua delle dighe: EDF, «Ma rivière et moi».\n• Mappe: © contributori di OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA), SRTM.\n• Bacini idrografici: modelli del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Punti GPS di alcune forre senza punti sul sito: OpenCanyon.org (CC BY-NC-SA 4.0), o posizione stimata dai corsi d\'acqua © contributori di OpenStreetMap (ODbL) e dal rilievo.\n• Stima della portata: modello addestrato sulle portate pubblicate su descente-canyon.com, solo indicativa. Meteo passata: ERA5 (Copernicus Climate Change Service); descrittori dei bacini: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Percorsi: OSRM sui server di FOSSGIS, dati © contributori di OpenStreetMap (ODbL).</string>
+    <string name="settings_data_sources_body">• Schede, portate, foto e forum: descente-canyon.com e i suoi contributori.\n• Meteo: Open-Meteo.com (CC BY 4.0).\n• Pluviometri: Météo-France (Licence Ouverte Etalab 2.0) e MeteoSvizzera (dati aperti).\n• Rilasci d\'acqua delle dighe: EDF, «Ma rivière et moi».\n• Mappe: © contributori di OpenStreetMap (ODbL), tramite Protomaps sul server dell\'app o OpenTopoMap (CC BY-SA); rilievo e curve di livello: Mapterhorn (Copernicus DEM e modelli nazionali, vedi mapterhorn.com/attribution), SRTM; caratteri Noto Sans (SIL OFL).\n• Bacini idrografici: modelli del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Punti GPS di alcune forre senza punti sul sito: OpenCanyon.org (CC BY-NC-SA 4.0), o posizione stimata dai corsi d\'acqua © contributori di OpenStreetMap (ODbL) e dal rilievo.\n• Stima della portata: modello addestrato sulle portate pubblicate su descente-canyon.com, solo indicativa. Meteo passata: ERA5 (Copernicus Climate Change Service); descrittori dei bacini: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Percorsi: OSRM sui server di FOSSGIS, dati © contributori di OpenStreetMap (ODbL).</string>
     <string name="settings_licenses">Librerie open source</string>
     <string name="settings_licenses_intro">L\'app utilizza in particolare:</string>
     <string name="settings_privacy">Privacy</string>
@@ -2005,4 +2005,18 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
         <item quantity="many">Portate alte o più segnalate: %1$,d; annunciate dalla stima dello stesso giorno: %2$d.</item>
         <item quantity="other">Portate alte o più segnalate: %1$,d; annunciate dalla stima dello stesso giorno: %2$d.</item>
     </plurals>
+    <!-- Offline base map (server tiles) -->
+    <string name="map_offline_title">Mappa offline</string>
+    <string name="map_offline_hint">Tieni la mappa attorno al canyon sul telefono per leggerla senza rete (qualche MB).</string>
+    <string name="map_offline_download">Scarica</string>
+    <string name="map_offline_progress">Download… %1$d%%</string>
+    <string name="map_offline_ready">Sul telefono · %1$s</string>
+    <string name="map_offline_for_outing">Tenuta per la tua uscita, rimossa dopo</string>
+    <string name="map_offline_delete">Rimuovi</string>
+    <string name="map_offline_failed">Interrotto: riprenderà con la rete</string>
+    <string name="settings_offline_maps_title">Mappe offline</string>
+    <string name="settings_offline_maps_empty">Nessuna mappa tenuta. La mappa dei canyon delle uscite previste viene tenuta da sola; per un altro canyon, apri la sua mappa, poi Livelli.</string>
+    <string name="settings_offline_maps_total">%1$s sul telefono</string>
+    <string name="settings_offline_map_outing">Uscita prevista</string>
+    <string name="settings_offline_map_delete">Rimuovi la mappa di %1$s</string>
 </resources>

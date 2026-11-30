@@ -1,7 +1,7 @@
 {
   "version": 8,
   "name": "OpenTopoMap",
-  "glyphs": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  "glyphs": "asset://map/glyphs/{fontstack}/{range}.pbf",
   "sources": {
     "opentopomap": {
       "type": "raster",

@@ -70,6 +70,9 @@ private const val PROPERTY_POINT_COUNT = "point_count"
 
 private const val PROPERTY_POINT_COUNT_ABBREVIATED = "point_count_abbreviated"
 
+/** Bundled with the app (assets/map/glyphs), named by every map style the app ships. */
+internal const val CLUSTER_FONT = "Noto Sans Medium"
+
 internal const val EMPTY_GEOJSON = "{\"type\":\"FeatureCollection\",\"features\":[]}"
 
 @ColorInt internal const val WATERSHED_FILL_COLOR = 0x331A6B8A
@@ -282,7 +285,7 @@ internal fun ensureVectorStyle(style: Style) {
                 .withFilter(Expression.has(PROPERTY_POINT_COUNT))
                 .withProperties(
                     textField(Expression.toString(Expression.get(PROPERTY_POINT_COUNT_ABBREVIATED))),
-                    textFont(arrayOf("Open Sans Semibold")),
+                    textFont(arrayOf(CLUSTER_FONT)),
                     textSize(
                         Expression.step(
                             Expression.get(PROPERTY_POINT_COUNT),
@@ -326,7 +329,7 @@ internal fun ensureVectorStyle(style: Style) {
                 .withFilter(Expression.has(PROPERTY_POINT_COUNT))
                 .withProperties(
                     textField(Expression.toString(Expression.get(PROPERTY_POINT_COUNT_ABBREVIATED))),
-                    textFont(arrayOf("Open Sans Semibold")),
+                    textFont(arrayOf(CLUSTER_FONT)),
                     textSize(
                         Expression.step(
                             Expression.get(PROPERTY_POINT_COUNT),

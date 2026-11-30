@@ -6,12 +6,14 @@ import fr.descentecanyon.app.domain.model.ThemeMode
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitSubmissionRepository
+import fr.descentecanyon.app.domain.repository.OfflineMapRepository
 import fr.descentecanyon.app.testutil.FakePreferencesRepository
 import fr.descentecanyon.app.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -31,10 +33,13 @@ class SettingsViewModelTest {
         coEvery { getCatalogSize() } returns 4127
     }
     private val server = FakeAppServerRepository()
+    private val offlineMaps = mockk<OfflineMapRepository>(relaxed = true) {
+        every { observeAreas() } returns flowOf(emptyList())
+    }
 
     @Test
     fun `state shows the theme and the catalog size`() = runTest {
-        val viewModel = SettingsViewModel(preferences, canyonRepository, server)
+        val viewModel = SettingsViewModel(preferences, canyonRepository, server, offlineMaps)
 
         viewModel.uiState.test {
             var state = awaitItem()
@@ -46,14 +51,14 @@ class SettingsViewModelTest {
 
     @Test
     fun `initial state already has the saved theme`() {
-        val viewModel = SettingsViewModel(preferences, canyonRepository, server)
+        val viewModel = SettingsViewModel(preferences, canyonRepository, server, offlineMaps)
 
         assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
     }
 
     @Test
     fun `choosing a theme saves it`() = runTest {
-        val viewModel = SettingsViewModel(preferences, canyonRepository, server)
+        val viewModel = SettingsViewModel(preferences, canyonRepository, server, offlineMaps)
 
         viewModel.uiState.test {
             awaitItem()
@@ -67,7 +72,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `switching the server back on checks it at once`() = runTest {
-        val viewModel = SettingsViewModel(preferences, canyonRepository, server)
+        val viewModel = SettingsViewModel(preferences, canyonRepository, server, offlineMaps)
 
         viewModel.setServerEnabled(false)
         viewModel.setServerEnabled(true)

@@ -108,6 +108,23 @@ class AppServerRepositoryImplTest {
     }
 
     @Test
+    fun `the server's map tiles are used only once the manifest names them, and not with the server off`() = runTest {
+        val repository = repository()
+        backend.server.enqueue(MockResponse().setBody(signed("""{"schema":1,"sequence":5,"features":{"catalogUpdates":false}}""")))
+        repository.refresh().getOrThrow()
+        assertFalse(repository.observeState().first().mapTilesAvailable)
+
+        backend.server.enqueue(
+            MockResponse().setBody(signed("""{"schema":1,"sequence":6,"features":{"catalogUpdates":false,"mapTiles":true}}""")),
+        )
+        repository.refresh().getOrThrow()
+        assertTrue(repository.observeState().first().mapTilesAvailable)
+
+        repository.setEnabled(false)
+        assertFalse(repository.observeState().first().mapTilesAvailable)
+    }
+
+    @Test
     fun `a hidden message stays hidden, a version within the range sees no update notice`() = runTest {
         backend.server.enqueue(MockResponse().setBody(BackendTestServer.resource("backend/manifest-envelope.json")))
         val repository = repository(versionCode = 59)

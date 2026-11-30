@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.descentecanyon.app.domain.model.CanyonSummary
+import fr.descentecanyon.app.map.LocalMapStyleUri
 import fr.descentecanyon.app.map.MAP_STYLE_URI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -102,7 +103,7 @@ fun MapLibreView(
     /** Shows an area (the canyons found), once per new request. */
     boundsRequest: MapBoundsRequest? = null,
     resetNorthRequestId: Int = 0,
-    styleUri: String = MAP_STYLE_URI,
+    styleUri: String = LocalMapStyleUri.current,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
