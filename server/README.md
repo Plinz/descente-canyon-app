@@ -20,7 +20,9 @@ Il fait trois choses :
 3. **Héberger les traces GPS partagées** par les personnes qui utilisent l'app, classées par leurs votes,
    sans modération : des contrôles automatiques refusent ce qui ne peut pas être une trace du canyon, et
    les votes mettent en avant ou écartent le reste (voir « Traces et votes »).
-4. **Recevoir les canyons proposés** depuis l'app (le site n'accepte plus de nouveau canyon) et les
+4. **Servir le fond de carte topo** de l'app (`/tiles/…`) : OpenStreetMap (Protomaps), relief et courbes
+   de niveau autour de chaque canyon, que l'app peut garder hors ligne (voir « Fond de carte »).
+5. **Recevoir les canyons proposés** depuis l'app (le site n'accepte plus de nouveau canyon) et les
    modifications de ces canyons. Rien n'est publié avant votre relecture dans l'outil d'admin ; une fiche
    validée entre dans le catalogue comme les autres et arrive sur les téléphones sans mise à jour de
    l'app (voir « Canyons proposés »).
@@ -36,6 +38,7 @@ MeteoSwiss, débits du site ──► tâche estimations (00:20, 06:40, 12:40, 1
                                                                          │
 App ◄── Caddy (HTTPS automatique, journaux masqués) ◄────────────────────┘
 App ──► Caddy ──► API (FastAPI) ──► SQLite (traces, votes, canyons proposés, quotas)
+Protomaps, Mapterhorn ──► tâche tuiles (le 3 du mois) ──► /srv/dc/data/tiles/*.mbtiles ──► API /tiles
 Vous ──► Caddy /admin ──► outil d'admin ──► SQLite ──► tâche app-canyons (10 min) ──► catalogue
 restic ──► sauvegarde chiffrée chez un autre fournisseur        healthchecks.io ◄── fin de chaque tâche
 ```
@@ -212,6 +215,41 @@ traceur ni indexation) et mènent au Play Store, qui transmet le lien à l'app �
 `… jobs share delete <code>` supprime un lien sur demande, `… jobs share prune` les liens expirés (l'API
 le fait aussi au passage) ; `… manifest feature shares off` fait revenir l'app aux liens qui portent
 la sortie entière.
+
+### Fond de carte
+
+L'app dessine sa carte topo (style `scripts/map/build_topo_style.py`, généré au build avec l'adresse du
+serveur) sur cinq jeux de tuiles servis par l'API sous `/tiles/<jeu>/{z}/{x}/{y}` (`dcserver/tiles/`) :
+
+| Jeu | Contenu | Zooms | Taille (zones de 10 km) |
+| --- | --- | --- | --- |
+| `base` | Protomaps (OSM, schéma v4), toute la planète | 0-9 | ~1,5 Go |
+| `detail` | le même, autour des canyons seulement | 10-15 | ~2,9 Go |
+| `terrain` | relief Mapterhorn (terrarium WebP 512 px) : planète 0-6, Europe 7-9, zones 10-12 | 0-12 | ~2 Go |
+| `contours` | courbes calculées ici (GDAL) : 100 m dès z10, 50 m dès z12, 10 m en z14 | 10-14 | ~2-3 Go |
+| `extras` | sommets, hameaux (z12), refuges, sources, cols, grottes (z13-14) recopiés des tuiles détaillées | 12-14 | <0,1 Go |
+
+Les zones sont les carrés de 10 km autour de chaque point GPS de la référence des canyons
+(`canyon-reference.json`, refaite par la tâche catalogue) : un canyon ajouté a sa zone le mois suivant.
+Hors zones, l'app agrandit `base` (carte simplifiée). `GET /tiles/offline-style.json` donne les sources
+sans couche : l'app télécharge avec lui la zone d'un canyon (MapLibre ne lit le style d'une région
+hors ligne qu'en HTTP), automatiquement pour les canyons des sorties prévues, à la demande depuis
+Calques sur la carte du canyon, environ 3 Mo par canyon. Caddy ne journalise pas `/tiles/*`.
+
+La tâche `job tiles` (timer `dc-tiles.timer`, le 3 de chaque mois à 03:30 UTC) refait `base` et
+`detail` depuis la dernière version quotidienne de Protomaps (environ 4,5 Go lus par requêtes de plages,
+rien d'autre n'est téléchargé), ajoute le relief et les courbes des nouvelles zones, puis refait
+`extras`. Chaque jeu est écrit à côté de l'ancien et le remplace une fois complet ; il faut environ
+6 Go libres en plus pendant la tâche. La première fois elle dure plusieurs heures (les courbes de toutes
+les zones) ; `update.sh` la lance en arrière-plan. Une fois les cinq jeux là, elle passe le manifeste à
+`mapTiles: true` : l'app, à partir de la version qui le connaît, quitte alors les tuiles en ligne
+d'OpenTopoMap pour celles du serveur. `… manifest feature mapTiles off` y renvoie l'app (la tâche ne
+le rallume plus). `… jobs job tiles --parts detail,extras` ne refait que certains jeux ; `… jobs
+tiles-status` donne la taille de chacun.
+
+Licences à citer (l'app les affiche dans la carte et dans Réglages > Sources des données) : données
+© contributeurs OpenStreetMap (ODbL), tuiles Protomaps ; relief Mapterhorn (Copernicus DEM et modèles
+nationaux, liste sur mapterhorn.com/attribution) ; polices Noto Sans (SIL OFL), dans l'APK.
 
 ## Développement
 

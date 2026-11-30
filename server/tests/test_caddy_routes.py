@@ -17,7 +17,7 @@ from dcserver.admin.app import create_admin_app
 from dcserver.api import create_app
 
 CADDYFILE = Path(__file__).resolve().parents[1] / "deploy" / "Caddyfile"
-PROXIED_MATCHERS = ("api", "pages")
+PROXIED_MATCHERS = ("api", "pages", "tiles")
 
 
 def caddy_patterns(name: str) -> list[str]:

@@ -86,7 +86,7 @@ if ((${#units[@]})); then
         sudo systemctl restart "${changed_timers[@]}"
     fi
 fi
-wanted=(dc-catalog.timer dc-predictions.timer dc-app-canyons.timer)
+wanted=(dc-catalog.timer dc-predictions.timer dc-app-canyons.timer dc-tiles.timer)
 # The backup runs once restic is configured (server/README.md, step 7).
 [[ -f "$SRV/backup.env" ]] && wanted+=(dc-backup.timer)
 to_enable=()
@@ -116,6 +116,8 @@ if [[ $START_JOBS == 1 ]]; then
     elif ! grep -q '"predictions"' "$DATA/manifest-state.json" 2>/dev/null; then
         candidates+=(dc-predictions.service)
     fi
+    # The map tiles (hours the first time; the app keeps the online map until they are built).
+    [[ -f "$DATA/tiles/extras.mbtiles" ]] || candidates+=(dc-tiles.service)
     jobs_to_start=()
     for job in "${candidates[@]}"; do
         systemctl is-active --quiet "$job" || jobs_to_start+=("$job")

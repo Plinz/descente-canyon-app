@@ -16,6 +16,8 @@ dependencies = [
     # The debit model of the app repository (scripts/debit_model) runs on numpy and pandas.
     "numpy>=2.1",
     "pandas>=2.2",
+    # Decodes the terrain tiles (WebP) of the map tile job.
+    "pillow>=11",
     "tzdata",
 ]
 

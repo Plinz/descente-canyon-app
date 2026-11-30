@@ -17,6 +17,9 @@
     PUT    /v1/shares/{code}                      the author only, same body as POST
     DELETE /v1/shares/{code}                      the author only
 
+    GET    /tiles/{set}/{z}/{x}/{y}.{ext}           base map tiles (dcserver.tiles): base, detail, extras, terrain, contours
+    GET    /tiles/offline-style.json              their sources without layers: what the app downloads a canyon's area with
+
     GET    /, /c/{canyonId}[-slug][/section], /s/{code}, /o/{canyonId}, /.well-known/assetlinks.json, /static/*
                                                   pages of the links the app shares (dcserver.web)
 
@@ -41,6 +44,7 @@ from .feedback.service import FeedbackError, FeedbackService
 from .tracks.canyons import CanyonReference
 from .tracks.service import TrackError, TrackService
 from .shares.service import ShareError, ShareService
+from .tiles.serve import offline_style_response, tile_response
 from .tracks.gpx import write_gpx
 from .web.links import slug
 from .web.routes import register_pages
@@ -169,6 +173,14 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def bad_request(_: Request, __: RequestValidationError) -> JSONResponse:
         return _error("BAD_REQUEST", 400)
+
+    @app.get("/tiles/offline-style.json")
+    async def offline_map_style() -> Response:
+        return await run_in_threadpool(offline_style_response, settings)
+
+    @app.get("/tiles/{tileset}/{z}/{x}/{name}")
+    async def map_tile(tileset: str, z: int, x: int, name: str) -> Response:
+        return await run_in_threadpool(tile_response, settings, tileset, z, x, name)
 
     @app.get("/v1/health")
     async def health() -> Response:

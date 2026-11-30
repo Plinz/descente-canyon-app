@@ -63,6 +63,14 @@
 		reverse_proxy api:8080
 	}
 
+	# Base map tiles (dcserver.tiles): stored compressed, so no encode here, and kept out of the access
+	# log, which would otherwise hold the areas each network looks at.
+	@tiles path /tiles/*
+	handle @tiles {
+		log_skip
+		reverse_proxy api:8080
+	}
+
 	handle /v1/* {
 		root * /srv/publish
 		@manifest path /v1/manifest.json

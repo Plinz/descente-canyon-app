@@ -1,0 +1,11 @@
+[Unit]
+Description=Monthly map tile job of the Descente-Canyon server
+
+[Timer]
+# The 3rd of each month, 03:30 UTC: after the nightly catalog job, OSM changes and new canyons are in.
+OnCalendar=*-*-03 03:30:00 UTC
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

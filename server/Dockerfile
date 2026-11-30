@@ -1,8 +1,9 @@
-# Image of the API and of the scheduled jobs (same code, different commands).
+# Image of the API and of the scheduled jobs (same code, different commands). gdal-bin: contour
+# lines of the map tile job (gdal_contour, ogr2ogr).
 FROM python:3.13-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+    && apt-get install -y --no-install-recommends git ca-certificates gdal-bin \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

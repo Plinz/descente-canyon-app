@@ -104,6 +104,13 @@ def cmd_job(settings: Settings, args: argparse.Namespace) -> int:
         report = catalog.run_app_canyons(settings)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1 if report.get("aborted") not in (None, "ALREADY_RUNNING") else 0
+    if args.name == "tiles":
+        from .tiles import build as tiles
+
+        parts = tuple(part.strip() for part in args.parts.split(",")) if args.parts else tiles.PARTS
+        report = tiles.run(settings, parts, protomaps_url=args.basemap_url, log=lambda line: print(line, file=sys.stderr, flush=True))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1 if "aborted" in report else 0
     if args.name == "predictions":
         from .predictions import job as predictions
 
@@ -217,11 +224,14 @@ def build_parser() -> argparse.ArgumentParser:
     canyons_sub.add_parser("list", help="list the canyons added and count the pending proposals")
 
     job = sub.add_parser("job", help="run a scheduled job")
-    job.add_argument("name", choices=["catalog", "predictions", "app-canyons"])
+    job.add_argument("name", choices=["catalog", "predictions", "app-canyons", "tiles"])
     job.add_argument("--ids", help="comma-separated canyon ids (catalog: instead of tonight's slice; predictions: only these)")
     job.add_argument("--limit", type=int)
     job.add_argument("--dry-run", action="store_true", help="build and check, publish nothing")
     job.add_argument("--pull", action="store_true", help="git pull the app repository first")
+    job.add_argument("--parts", help="tiles: comma-separated sets to build (base,detail,terrain,contours,extras; default all)")
+    job.add_argument("--basemap-url", help="tiles: a Protomaps build to read instead of the latest one")
+    sub.add_parser("tiles-status", help="tiles and size of each map tile set")
 
     man = sub.add_parser("manifest", help="show or change the published manifest")
     man_sub = man.add_subparsers(dest="action", required=True)
@@ -286,6 +296,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_track_delete(settings, args)
     if args.command == "share":
         return cmd_share(settings, args)
+    if args.command == "tiles-status":
+        from .tiles import build as tiles
+
+        print(json.dumps(tiles.status(settings), ensure_ascii=False, indent=2))
+        return 0
     return 2
 
 

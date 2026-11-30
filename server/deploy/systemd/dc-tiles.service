@@ -1,0 +1,17 @@
+[Unit]
+Description=Descente-Canyon server: map tile job (basemap, terrain, contours of the canyon zones)
+Wants=network-online.target
+After=network-online.target docker.service dc-catalog.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dc
+Group=dc
+WorkingDirectory=/srv/dc/repo/server/deploy
+ExecStart=/usr/bin/docker compose run --rm --no-deps jobs job tiles
+# First run: about 6 GB fetched and the contours of every zone computed (hours); later runs refetch
+# the basemap (about 4.5 GB) and compute the contours of the new zones only.
+TimeoutStartSec=16h
+Nice=15
+IOSchedulingClass=idle
