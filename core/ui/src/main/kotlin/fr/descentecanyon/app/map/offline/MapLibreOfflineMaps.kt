@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.maplibre.android.MapLibre
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.offline.OfflineRegion
@@ -51,7 +52,12 @@ class MapLibreOfflineMaps @Inject constructor(
     private val mutex = Mutex()
     private var loaded = false
 
-    private val manager: OfflineManager get() = OfflineManager.getInstance(context)
+    // MapLibre is set up by the app at start, not by a test application: as MapLibreView does, first.
+    private val manager: OfflineManager
+        get() {
+            MapLibre.getInstance(context)
+            return OfflineManager.getInstance(context)
+        }
 
     /**
      * Style the regions are downloaded with: the server's `/tiles/offline-style.json` (the sources of
