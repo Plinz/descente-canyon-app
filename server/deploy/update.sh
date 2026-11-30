@@ -86,7 +86,7 @@ if ((${#units[@]})); then
         sudo systemctl restart "${changed_timers[@]}"
     fi
 fi
-wanted=(dc-catalog.timer dc-predictions.timer dc-app-canyons.timer dc-tiles.timer)
+wanted=(dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-tiles.timer)
 # The backup runs once restic is configured (server/README.md, step 7).
 [[ -f "$SRV/backup.env" ]] && wanted+=(dc-backup.timer)
 to_enable=()

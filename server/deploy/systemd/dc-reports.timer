@@ -1,0 +1,10 @@
+[Unit]
+Description=Debit estimates of the canyons with a new report (every quarter of an hour)
+
+[Timer]
+OnCalendar=*:05/15
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

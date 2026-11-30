@@ -15,8 +15,9 @@ Il fait trois choses :
    aussitôt). Le catalogue entier reste publié pour une app trop en retard. Sans serveur, ou si le
    serveur se tait, l'app garde le catalogue de son APK.
 2. **Calculer les estimations de débit de tous les canyons**, quatre fois par jour, avec le modèle, les
-   données et le calcul de l'app (voir « Estimations de débit »). L'app les affiche d'emblée (listes,
-   carte, fiche) et ne calcule plus elle-même que ce que le fichier n'a pas.
+   données et les sources météo (voir « Estimations de débit »), et de nouveau dans le quart d'heure
+   pour un canyon qui reçoit un débit signalé. L'app ne fait que les afficher (listes, carte, fiche,
+   sorties) : elle ne calcule plus rien elle-même.
 3. **Héberger les traces GPS partagées** par les personnes qui utilisent l'app, classées par leurs votes,
    sans modération : des contrôles automatiques refusent ce qui ne peut pas être une trace du canyon, et
    les votes mettent en avant ou écartent le reste (voir « Traces et votes »).
@@ -27,14 +28,15 @@ Il fait trois choses :
    validée entre dans le catalogue comme les autres et arrive sur les téléphones sans mise à jour de
    l'app (voir « Canyons proposés »).
 
-L'app reste entièrement utilisable sans le serveur.
+L'app reste utilisable sans le serveur, sans les estimations de débit (qu'il est seul à calculer).
 
 ## Architecture
 
 ```
 descente-canyon.com ──► tâche catalogue (timer systemd, 02:15 UTC) ──► /srv/dc/publish/v1 (fichiers signés)
 Open-Meteo, Météo-France,                                                 ▲
-MeteoSwiss, débits du site ──► tâche estimations (00:20, 06:40, 12:40, 18:40)┘
+MeteoSwiss, débits du site ──► tâche estimations (00:20, 06:40, 12:40, 18:40)┤
+débits du site (grille) ──► tâche relevés (tous les quarts d'heure) ──────────┘
                                                                          │
 App ◄── Caddy (HTTPS automatique, journaux masqués) ◄────────────────────┘
 App ──► Caddy ──► API (FastAPI) ──► SQLite (traces, votes, canyons proposés, quotas)
@@ -271,16 +273,19 @@ export DC_PEPPER=$(openssl rand -hex 32) DC_DATA_DIR=build/data DC_PUBLISH_DIR=b
 
 ### Estimations de débit
 
-La tâche `predictions` reprend tel quel le calcul de l'app : `scripts/debit_model/runtime_reference.py`
-(la référence Python du calcul Kotlin, vérifiée par les vecteurs de test communs), les fichiers du
-modèle de `modele_statistique/` et les mêmes sources. Un modèle réentraîné et poussé sur le dépôt sert
+La tâche `predictions` fait le calcul que faisait l'app : `scripts/debit_model/runtime_reference.py`
+(le calcul des variables du modèle), les fichiers du modèle de `modele_statistique/` et les mêmes
+sources. Un modèle réentraîné et poussé sur le dépôt sert
 dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
 
 - **Débits signalés** : la grille « derniers débits » du site (une page), gardée jour par jour, et la
   page de débits des canyons qui ont un nouveau signalement, plus 200 pages jamais lues
   (`DC_DEBIT_PAGES_PER_RUN`) pour rattraper les débits signalés depuis la construction du modèle.
-- **Météo** : Open-Meteo répond pour un point avec les valeurs de sa maille de 0,25° (la même pour
-  ERA5 et IFS), la température corrigée de l'altitude du point (0,65 °C / 100 m). Chaque canyon est
+- **Météo** : Open-Meteo répond pour un point avec les valeurs de sa maille de 0,25°, la température
+  corrigée de l'altitude du point (0,65 °C / 100 m). Près des côtes et dans le relief raide, ERA5
+  (historique) peut répondre une autre maille qu'IFS (prévisions) : l'historique est gardé tel
+  qu'ERA5 le répond au point, comme pour les données d'entraînement, et doit ensuite venir du même
+  point de grille (sinon il est relu en entier). Chaque canyon est
   donc situé une fois (maille, altitude, fuseau), puis l'historique de 400 jours et les prévisions sont
   lus par maille : environ 630 mailles pour 4 100 canyons. Les appels sont comptés comme Open-Meteo
   les compte, espacés sous la limite horaire et arrêtés au budget du jour (`DC_OPENMETEO_DAILY_CALLS`,
@@ -299,11 +304,19 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   comparée aux débits signalés ensuite (90 derniers jours) ; le résultat est publié avec les estimations
   et l'app l'affiche dans « Comprendre l'estimation ».
 
-L'app prend l'estimation du serveur tant qu'elle est celle du jour (moins de 14 h) et qu'aucun débit
-signalé sur la fiche n'est plus récent que ceux que le serveur connaissait ; sinon, ou sans serveur,
-elle calcule comme avant. Le passage de 00:20 UTC (01:20 ou 02:20 à Paris) donne l'estimation du
-nouveau jour : sans lui, avant le passage de 06:40 (07:40 ou 08:40 à Paris), chaque téléphone qui
-prépare sa sortie du matin la calculerait lui-même. Interrupteur : `manifest feature serverPredictions off`.
+**Tâche des relevés** (`reports`, tous les quarts d'heure) : elle relit la grille « derniers débits »
+et, pour un nouveau débit signalé, lit la page du canyon, calcule de nouveau ce canyon et ceux qui le
+comptent parmi leurs voisins, avec la météo déjà gardée (aucun appel Open-Meteo), puis publie le
+fichier avec eux. Un débit signalé pour aujourd'hui ne change pas l'estimation d'aujourd'hui (le
+modèle ne lit les débits que jusqu'à la veille) : il compte dès le lendemain ; un débit signalé pour
+hier ou avant la change dans le quart d'heure. Elle ne fait rien pendant un passage complet, qui
+l'attend s'il la trouve en cours.
+
+L'app affiche l'estimation du jour du fichier (moins de 14 h) ; sans réseau, ou si le serveur ne
+publie plus, les jours restants du dernier fichier gardé (jusqu'à deux jours), comme une estimation
+antérieure. Elle relit le manifeste toutes les 90 min, et dès que la fiche montre un débit signalé
+plus récent que ceux du fichier. Le passage de 00:20 UTC (01:20 ou 02:20 à Paris) donne l'estimation
+du nouveau jour. Interrupteur : `manifest feature serverPredictions off`.
 
 ## Mise en service
 
@@ -328,7 +341,7 @@ prépare sa sortie du matin la calculerait lui-même. Interrupteur : `manifest f
 5. **Démarrage** : `cd /srv/dc/repo/server/deploy && docker compose up -d --build`, puis une première
    tâche : `docker compose run --rm --no-deps jobs job catalog`. Vérifier
    `curl https://<domaine>/v1/health` et `curl https://<domaine>/v1/manifest.json`.
-6. **Timers** : `sudo systemctl enable --now dc-catalog.timer dc-predictions.timer dc-app-canyons.timer dc-backup.timer`
+6. **Timers** : `sudo systemctl enable --now dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-backup.timer`
    (après l'étape 7 pour le dernier). La tâche des estimations attend le premier catalogue
    (`data/catalog/current.db`). Pour l'outil d'admin, voir « Outil d'admin ».
 7. **Sauvegarde** : créer un dépôt restic chez un autre fournisseur (Storage Box en SFTP, ou un bucket
@@ -354,8 +367,12 @@ prépare sa sortie du matin la calculerait lui-même. Interrupteur : `manifest f
   changé), si plus de 30 % des fiches n'ont pas pu être lues, ou si le catalogue rétrécit (canyons
   −2 %, points −3 %, réglementations −5 %) ; healthchecks.io prévient alors par e-mail.
 - Rapports de la tâche des estimations : `/srv/dc/data/reports/predictions-*.json` (canyons estimés,
-  appels Open-Meteo du jour, mailles complètes, pages de débits lues, pluviomètres, vérification en direct).
+  appels Open-Meteo du jour, mailles complètes, pages de débits lues, pluviomètres, vérification en direct) ;
+  dernier passage de la tâche des relevés : `/srv/dc/data/reports/reports-latest.json`.
   Lancer à la main : `docker compose run --rm --no-deps jobs job predictions` (`--dry-run` pour ne rien publier).
+  Ne pas utiliser `--ids` sur une version d'avant le 30/11/2026 : elle effaçait la météo des autres canyons.
+  Diagnostic en lecture seule (canyons sans estimation et pourquoi, budget, derniers passages) :
+  `docker compose run --rm --no-deps -T --entrypoint python jobs /srv/dc/repo/server/tools/predictions_diag.py`.
 - **Mettre à jour le serveur**, depuis votre PC, une seule commande :
   ```bash
   ssh -t dc@<domaine> /srv/dc/repo/server/deploy/update.sh

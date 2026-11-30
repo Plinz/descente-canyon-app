@@ -117,7 +117,7 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     # Two canyons share a cell: two windows filled, two forecasts.
     assert weather["cells"] == 2 and weather["cellsComplete"] == 2
     assert weather["archiveFill"] == 2 and weather["forecast"] == 2
-    assert weather["callsToday"] == pytest.approx(3 + 2 * 400 / 14 + 2 * 17 / 14, abs=0.06)
+    assert weather["callsToday"] == pytest.approx(3 + 2 * 400 / 14 + 2 * 18 / 14, abs=0.06)
     assert report["debitPages"]["read"] == 3 and len(pages) == 3
     assert report["estimated"] == 3
 
@@ -232,6 +232,66 @@ def test_an_archive_from_another_grid_point_than_the_forecast_is_kept(job_settin
     cell = store.located(2268).cell
     assert store.archive_cell(cell) == W.cell_key(cell_of(*CANYONS[2268][:2])[0] + 0.5, cell_of(*CANYONS[2268][:2])[1])
     store.close()
+
+
+@pytest.mark.slow
+def test_a_new_report_is_estimated_again_within_the_quarter_of_an_hour(job_settings, public_key, monkeypatch):
+    J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    before = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))
+
+    # Nothing new on the grid: nothing read, nothing published, no Open-Meteo call.
+    fake = FakeOpenMeteo()
+    pages: list[str] = []
+    later = NOW + 900
+    quiet = J.run_reports(job_settings, sources=sources(fake, pages, clock=lambda: later))
+    assert quiet["newReports"] == 0 and quiet["published"] is False and pages == [] and fake.calls == []
+
+    # A report of yesterday for 2268 appears on the grid.
+    yesterday = W.epoch_day(date(2026, 11, 24))
+    original = J.RP.parse_grid
+    monkeypatch.setattr(J.RP, "parse_grid", lambda html: original(html) + [(2268, yesterday, 3)])
+    report = J.run_reports(job_settings, sources=sources(fake, pages, clock=lambda: later))
+
+    assert report["newReports"] == 1 and report["debitPages"]["read"] == 1 and len(pages) == 1
+    assert report["published"] is True and 2268 in report["changedCanyons"]
+    assert fake.calls == []
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    after = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))
+    assert after["canyons"]["2268"]["last"] == yesterday
+    assert after["canyons"]["2268"] != before["canyons"]["2268"]
+    # The other canyons, the time of the full run, the model and the live check are kept.
+    assert set(after["canyons"]) == set(before["canyons"])
+    for key in ("computedAt", "modelVersion", "liveCheck", "policy", "ordinalCutpoints"):
+        assert after[key] == before[key]
+    assert json.loads((job_settings.reports_dir / J.REPORTS_REPORT).read_text())["changed"] == report["changed"]
+
+    # Seen once: the next quarter of an hour has nothing to do.
+    again = J.run_reports(job_settings, sources=sources(fake, pages, clock=lambda: later + 900))
+    assert again["newReports"] == 0 and again["published"] is False
+
+
+def test_the_reports_run_gives_way_and_the_full_run_waits(settings, tmp_path):
+    import fcntl
+
+    lock = settings.data_dir / "predictions.lock"
+    holder = lock.open("a+")
+    fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+    try:
+        report = J.run_reports(settings, sources=J.Sources(lambda u, p: {}, lambda u: None, lambda u: "", clock=lambda: NOW))
+        assert report["aborted"] == "ALREADY_RUNNING"
+
+        waits: list[float] = []
+
+        def release(seconds: float) -> None:
+            waits.append(seconds)
+            fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+
+        with J._job_lock(lock, wait_s=60, sleep=release):
+            pass
+        assert len(waits) == 1
+    finally:
+        holder.close()
 
 
 def test_a_run_on_some_canyons_keeps_the_weather_of_the_others(job_settings):

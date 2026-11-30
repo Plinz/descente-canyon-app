@@ -1,0 +1,16 @@
+[Unit]
+Description=Descente-Canyon server: debit estimates of the canyons with a new report
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dc
+Group=dc
+WorkingDirectory=/srv/dc/repo/server/deploy
+# Reads the site's grid of the last reports, estimates again the canyons with a new one (weather
+# already kept, no Open-Meteo call) and publishes them; skipped while dc-predictions works.
+ExecStart=/usr/bin/docker compose run --rm --no-deps jobs job reports
+TimeoutStartSec=20min
+Nice=10

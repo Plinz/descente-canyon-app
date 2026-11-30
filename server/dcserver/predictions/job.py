@@ -14,8 +14,11 @@ Each run:
    (which can take an hour or two the first days), and estimates and publishes again when cells
    became usable.
 
-The app shows these estimates first (lists, map, canyon page) and computes on the phone only what the
-file lacks: a canyon not estimated yet, or with a report newer than the estimate.
+Between these runs, [run_reports] (every quarter of an hour) reads the grid again and estimates once
+more, with the weather already kept, the canyons with a new report and those that count them as
+neighbours, then publishes the file with them.
+
+The app only shows these estimates (lists, map, canyon page, outings): it computes none itself.
 """
 from __future__ import annotations
 
@@ -50,6 +53,9 @@ SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
 LIVE_CHECK_DAYS = 90
 ESTIMATE_BATCH = 256
+FULL_RUN_LOCK_WAIT_S = 20 * 60
+LOCK_POLL_S = 5.0
+REPORTS_REPORT = "reports-latest.json"
 
 
 class JobAborted(RuntimeError):
@@ -173,13 +179,19 @@ class LiveCheck:
 
 
 @contextlib.contextmanager
-def _job_lock(path: Path):
+def _job_lock(path: Path, wait_s: float = 0.0, sleep: Callable[[float], None] = time.sleep):
+    """The lock of the estimates jobs; [wait_s] seconds to wait for the other job to finish."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+") as handle:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise JobAborted("ALREADY_RUNNING", "another predictions job holds the lock") from exc
+        deadline = time.monotonic() + wait_s
+        while True:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as exc:
+                if time.monotonic() >= deadline:
+                    raise JobAborted("ALREADY_RUNNING", "another predictions job holds the lock") from exc
+                sleep(LOCK_POLL_S)
         try:
             yield
         finally:
@@ -191,7 +203,8 @@ def run(settings: Settings, *, publish: bool = True, ids: list[int] | None = Non
     started = datetime.fromtimestamp(sources.clock(), timezone.utc)
     report: dict[str, Any] = {"job": "predictions", "startedAt": started.isoformat(), "published": False}
     try:
-        with _job_lock(settings.data_dir / "predictions.lock"):
+        # A reports run lasts a minute or two: the full run waits for it rather than being lost.
+        with _job_lock(settings.data_dir / "predictions.lock", wait_s=FULL_RUN_LOCK_WAIT_S):
             report.update(_run_locked(settings, publish=publish, ids=ids, sources=sources))
     except JobAborted as exc:
         report.update({"aborted": exc.reason, "detail": exc.detail})
@@ -275,7 +288,21 @@ def _pipeline_modules(repo: Path):
 
 
 def _read_reports(context: _Context, today_utc: date) -> None:
-    report, store, sources = context.report, context.reports, context.sources
+    store = context.reports
+    fresh = _read_grid(context.sources, store, context.catalog, context.report, today_utc)
+    never_read = [
+        canyon_id for canyon_id in _shipped_order(context) if store.page(canyon_id) is None and canyon_id not in fresh
+    ]
+    to_read = (fresh + never_read)[: context.settings.debit_pages_per_run]
+    read, failures = _read_pages(context.settings, context.sources, store, to_read)
+    context.report["debitPages"] = {
+        "newReports": len(fresh), "read": read, "failures": failures[:20],
+        "neverRead": max(len(never_read) - max(len(to_read) - len(fresh), 0), 0),
+    }
+
+
+def _read_grid(sources: Sources, store: RP.ReportStore, catalog: dict[int, CatalogCanyon], report: dict[str, Any], today_utc: date) -> list[int]:
+    """Reads the "derniers débits" grid and keeps it; returns the canyons with a cell it did not have."""
     previous = set(store.latest_grid())
     try:
         cells = RP.parse_grid(sources.fetch_text(RP.GRID_URL))
@@ -285,16 +312,15 @@ def _read_reports(context: _Context, today_utc: date) -> None:
     if cells:
         store.save_grid(cells, today_utc)
     report["gridCells"] = len(cells)
-    fresh = sorted({canyon_id for canyon_id, day, rank in cells if (canyon_id, day, rank) not in previous and canyon_id in context.catalog})
-    never_read = [
-        canyon_id for canyon_id in _shipped_order(context) if store.page(canyon_id) is None and canyon_id not in fresh
-    ]
-    to_read = (fresh + never_read)[: context.settings.debit_pages_per_run]
-    modules = _pipeline_modules(context.settings.repo_dir)
+    return sorted({canyon_id for canyon_id, day, rank in cells if (canyon_id, day, rank) not in previous and canyon_id in catalog})
+
+
+def _read_pages(settings: Settings, sources: Sources, store: RP.ReportStore, to_read: list[int]) -> tuple[int, list[dict]]:
+    modules = _pipeline_modules(settings.repo_dir)
     read, failures = 0, []
     for index, canyon_id in enumerate(to_read):
         if index:
-            sources.sleep(context.settings.request_delay_s)
+            sources.sleep(settings.request_delay_s)
         try:
             html = sources.fetch_text(RP.DEBIT_PAGE_URL.format(id=canyon_id))
             read_at = datetime.fromtimestamp(sources.clock(), timezone.utc).isoformat()
@@ -302,7 +328,83 @@ def _read_reports(context: _Context, today_utc: date) -> None:
             read += 1
         except Exception as error:  # noqa: BLE001 - one page never stops the run
             failures.append({"id": canyon_id, "error": repr(error)[:200]})
-    report["debitPages"] = {"newReports": len(fresh), "read": read, "failures": failures[:20], "neverRead": max(len(never_read) - max(len(to_read) - len(fresh), 0), 0)}
+    return read, failures
+
+
+# Between the full runs: the new reports
+
+
+def run_reports(settings: Settings, *, sources: Sources | None = None) -> dict[str, Any]:
+    """Every quarter of an hour: the canyons with a new report on the grid, and those that count
+    them as neighbours, estimated again with the weather already kept (no Open-Meteo call) and
+    published with the other canyons of the last file. Skipped while the full run works."""
+    sources = sources or default_sources(settings)
+    started = datetime.fromtimestamp(sources.clock(), timezone.utc)
+    report: dict[str, Any] = {"job": "reports", "startedAt": started.isoformat(), "published": False}
+    try:
+        with _job_lock(settings.data_dir / "predictions.lock"):
+            report.update(_reports_locked(settings, sources))
+    except JobAborted as exc:
+        report.update({"aborted": exc.reason, "detail": exc.detail})
+    report["finishedAt"] = datetime.fromtimestamp(sources.clock(), timezone.utc).isoformat()
+    settings.reports_dir.mkdir(parents=True, exist_ok=True)
+    # One file, written again each time: four an hour would pile up.
+    atomic_write_bytes(settings.reports_dir / REPORTS_REPORT, json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"))
+    return report
+
+
+def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
+    entry = manifest.load_state(settings).get("predictions")
+    if not entry:
+        raise JobAborted("NO_ESTIMATES", "the predictions job has not published yet")
+    published = json.loads(gzip.decompress((settings.v1_dir / entry["path"]).read_bytes()))
+    catalog = load_catalog(settings.data_dir / "catalog" / "current.db")
+    reports = RP.ReportStore(settings.data_dir)
+    now = sources.clock()
+    today_utc = datetime.fromtimestamp(now, timezone.utc).date()
+    result: dict[str, Any] = {}
+    fresh = _read_grid(sources, reports, catalog, result, today_utc)
+    result["newReports"] = len(fresh)
+    if not fresh:
+        return result
+    read, failures = _read_pages(settings, sources, reports, fresh[: settings.debit_pages_per_run])
+    result["debitPages"] = {"read": read, "failures": failures[:20]}
+    runner = ModelRunner(settings.repo_dir)
+    if runner.version != published.get("modelVersion"):
+        # A new model in the repository: the next full run publishes every canyon with it.
+        result["skipped"] = "MODEL_CHANGED"
+        return result
+    affected = set(fresh) | _counting_as_neighbours(runner, fresh)
+    work_dir = settings.data_dir / "predictions"
+    store = W.WeatherStore(work_dir / "weather.sqlite3")
+    meteo = W.OpenMeteo(store, sources.fetch_json, 0.0, 0.0, clock=sources.clock, sleep=sources.sleep)
+    context = _Context(settings, sources, runner, {c: catalog[c] for c in sorted(affected) if c in catalog}, store, meteo, reports, result, partial=True)
+    live = LiveCheck(work_dir / "live-check.sqlite3")
+    try:
+        entries = _estimate(context, live, today_utc, now)
+    finally:
+        live.close()
+        store.close()
+    canyons = dict(published["canyons"])
+    changed = sorted(int(k) for k, v in entries.items() if canyons.get(k) != v)
+    result.update({"affected": len(affected), "estimated": len(entries), "changed": len(changed), "changedCanyons": changed[:50]})
+    if not changed:
+        return result
+    canyons.update(entries)
+    # The file keeps the time of the full run: its weather is that run's.
+    data = _payload_bytes(published, canyons, now)
+    _publish_bytes(settings, data, now, result)
+    return result
+
+
+def _counting_as_neighbours(runner: ModelRunner, canyon_ids: list[int]) -> set[int]:
+    """The canyons whose neighbour features read the grid cells of [canyon_ids]."""
+    wanted = {str(c) for c in canyon_ids}
+    found = set()
+    for canyon_id, values in runner.lookups["canyons"].items():
+        if any(key[0] == "n" and key[1:] in wanted for key in values):
+            found.add(int(canyon_id))
+    return found
 
 
 def _shipped_order(context: _Context) -> list[int]:
@@ -584,8 +686,11 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
 
 
 def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], live_check: dict, now: float, report: dict) -> None:
-    generated = datetime.fromtimestamp(now, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    data = payload_bytes(runner, entries, live_check, now)
+    _publish_bytes(settings, payload_bytes(runner, entries, live_check, now), now, report)
+
+
+def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) -> None:
+    generated = _iso(now)
     with tempfile.TemporaryDirectory(prefix="dc-predictions-", dir=settings.data_dir) as tmp:
         source = Path(tmp) / "predictions.json.gz"
         source.write_bytes(data)
@@ -609,7 +714,7 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
     """The published file (ServerPredictionsDto in the app), gzipped."""
     payload = {
         "schema": SCHEMA,
-        "generatedAt": datetime.fromtimestamp(now, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "generatedAt": _iso(now),
         "computedAt": int(now),
         "modelVersion": runner.version,
         "policy": runner.policy.upper(),
@@ -617,5 +722,18 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
         "liveCheck": live_check,
         "canyons": entries,
     }
+    return _gzipped(payload)
+
+
+def _payload_bytes(published: dict[str, Any], canyons: dict[str, Any], now: float) -> bytes:
+    """[published] with [canyons]: its computedAt, model and live check kept."""
+    return _gzipped({**published, "generatedAt": _iso(now), "canyons": canyons})
+
+
+def _gzipped(payload: dict[str, Any]) -> bytes:
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     return gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)
+
+
+def _iso(moment: float) -> str:
+    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
