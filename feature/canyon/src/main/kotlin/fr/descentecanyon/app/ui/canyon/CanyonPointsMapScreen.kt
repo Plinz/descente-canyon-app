@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -507,9 +508,12 @@ private fun CanyonPointsMapContent(
                     shadowElevation = 3.dp,
                     shape = RoundedCornerShape(24.dp),
                 ) {
+                    // Centred in the 48 dp of the round buttons: a single line drops its line spacing, so a fixed top padding left it high.
                     Text(
                         text = detail.canyon.nom,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .wrapContentHeight(Alignment.CenterVertically),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
