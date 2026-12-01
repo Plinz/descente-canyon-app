@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -83,6 +85,7 @@ import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
 import fr.descentecanyon.app.ui.components.CanyonSummaryCardVariant
+import fr.descentecanyon.app.ui.components.ShowResultsFromTop
 import fr.descentecanyon.app.ui.design.DcEmptyState
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
@@ -137,9 +140,11 @@ fun ExploreMap(
     focusKnownLocation: Boolean = false,
     /** The user's position found from the map, for the distances of the list. */
     onUserLocated: (Double, Double) -> Unit = { _, _ -> },
+    /** With a flow filter, the canyons of the list whose estimate fits it: the map reads no estimate itself. */
+    onlyCanyonIds: Set<Int>? = null,
     viewModel: MapViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(criteria, withoutForbidden) { viewModel.setCriteria(criteria, withoutForbidden) }
+    LaunchedEffect(criteria, withoutForbidden, onlyCanyonIds) { viewModel.setCriteria(criteria, withoutForbidden, onlyCanyonIds) }
     LaunchedEffect(knownLatitude, knownLongitude, focusKnownLocation) {
         if (knownLatitude == null || knownLongitude == null) return@LaunchedEffect
         if (focusKnownLocation) {
@@ -225,6 +230,14 @@ fun ExploreMap(
             uiState.mapCanyons.filter { canyon -> canyon.isWithin(bounds) }
         } ?: uiState.mapCanyons
     }
+    // The list of the sheet: from its top for other filters or another name, and once opened again after the map
+    // moved under it; open, at its top it stays there while the map settles.
+    val resultsListState = rememberLazyListState()
+    resultsListState.ShowResultsFromTop(
+        items = visibleCanyons,
+        resetKey = criteria.copy(userLatitude = null, userLongitude = null),
+        alwaysFromTop = bottomSheetState.currentValue != SheetValue.Expanded,
+    )
     val locationSettingsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
@@ -319,6 +332,7 @@ fun ExploreMap(
             MapResultsSheet(
                 isLoading = uiState.isLoading,
                 visibleCanyons = visibleCanyons,
+                listState = resultsListState,
                 isExpanded = bottomSheetState.currentValue == SheetValue.Expanded,
                 hasActiveFilters = uiState.criteria.activeFilterCount() > 0,
                 bottomContentPadding = bottomNavigationInset,
@@ -558,6 +572,7 @@ private fun MapLocationControl(isLocating: Boolean, onClick: () -> Unit, modifie
 private fun MapResultsSheet(
     isLoading: Boolean,
     visibleCanyons: List<CanyonSummary>,
+    listState: LazyListState,
     isExpanded: Boolean,
     hasActiveFilters: Boolean,
     bottomContentPadding: Dp,
@@ -661,6 +676,7 @@ private fun MapResultsSheet(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)

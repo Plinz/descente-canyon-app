@@ -59,13 +59,18 @@ data class DailyDebitPrediction(
     }
 
     /**
-     * A flow fit for most groups is likely: what is shown is "correct" (alone, or with its
-     * neighbour when the model hesitates) and the high-flow risk is not flagged.
+     * What is shown (the predicted level, or both ends of [likelyRange]) lies within [min] to [max], either
+     * left open. A [max] below GROS also leaves out a flagged high-flow risk, which the canyon page warns of.
      */
-    fun isLikelyNormal(): Boolean {
-        if (level == PredictedDebitLevel.HIGH) return false
+    fun isShownWithin(min: NiveauDebit?, max: NiveauDebit?): Boolean {
+        val predicted = ordinalLevel ?: return false
         val range = likelyRange()
-        return if (range != null) NiveauDebit.CORRECT in listOf(range.low, range.high) else ordinalLevel == NiveauDebit.CORRECT
+        val low = ORDINAL_DEBIT_LEVELS.indexOf(range?.low ?: predicted)
+        val high = ORDINAL_DEBIT_LEVELS.indexOf(range?.high ?: predicted)
+        val lowest = min?.let(ORDINAL_DEBIT_LEVELS::indexOf)?.takeIf { it >= 0 } ?: 0
+        val highest = max?.let(ORDINAL_DEBIT_LEVELS::indexOf)?.takeIf { it >= 0 } ?: ORDINAL_DEBIT_LEVELS.lastIndex
+        if (low < lowest || high > highest) return false
+        return level != PredictedDebitLevel.HIGH || highest >= ORDINAL_DEBIT_LEVELS.indexOf(NiveauDebit.GROS)
     }
 
     /**

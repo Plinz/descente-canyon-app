@@ -9,7 +9,6 @@
     <string name="tab_me">Moi</string>
     <string name="outings_tab_subtitle">Vos sorties et séjours prévus, et votre carnet.</string>
     <string name="outings_new_outing">Préparer une sortie</string>
-    <string name="outing_pick_subtitle">Choisissez le canyon : un favori, un canyon proche ou par son nom.</string>
     <string name="search_favorites_title">Vos favoris</string>
     <string name="account_settings_hint">Apparence, langue, notifications, hors ligne, à propos</string>
     <string name="account_section_contributions">Mes contributions</string>
@@ -1582,7 +1581,18 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_basis_snow">Neige simulée sur le bassin : %1$s mm d\'eau, %2$s mm fondus en 7 jours</string>
     <string name="prediction_basis_snow_no_melt">Neige simulée sur le bassin : %1$s mm d\'eau</string>
     <string name="prediction_reliability">Sur ce canyon, de %1$d à %2$d, ce qui était affiché s\'est révélé juste %3$d fois sur %4$d.</string>
-    <string name="search_estimate_filter">Débit correct probable</string>
+    <string name="search_filter_flow_title">Débit estimé</string>
+    <string name="search_filter_flow_stay_day">Pour le %1$s.</string>
+    <string name="search_filter_flow_unavailable">Pas encore d\'estimation pour ce jour : elles portent sur aujourd\'hui et les deux jours suivants.</string>
+    <string name="search_filter_flow_hint">D\'après l\'estimation affichée pour chaque canyon. Avec un maximum sous « gros », un risque de fort débit écarte aussi le canyon.</string>
+    <string name="search_filter_flow_between">Débit %1$s à %2$s</string>
+    <string name="search_filter_flow_at_least">Débit %1$s ou plus</string>
+    <string name="search_filter_flow_at_most">Débit %1$s ou moins</string>
+    <string name="search_filter_flow_exactly">Débit %1$s</string>
+    <string name="search_flow_estimates_loading">Lecture des estimations de débit…</string>
+    <string name="search_flow_filter_no_estimates">Pas d\'estimation de débit pour ces canyons ce jour-là.</string>
+    <string name="search_flow_filter_no_match">Aucun de ces canyons n\'a un débit estimé dans cette plage ce jour-là.</string>
+    <string name="search_flow_filter_clear">Retirer le filtre de débit</string>
     <string name="notification_outing_high_flow_title_today">Gros débit possible aujourd\'hui</string>
     <string name="notification_outing_high_flow_title_tomorrow">Gros débit possible demain</string>
     <string name="notification_outing_high_flow_title_later">Gros débit possible après-demain</string>

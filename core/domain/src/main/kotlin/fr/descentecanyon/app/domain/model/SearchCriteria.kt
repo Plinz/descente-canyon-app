@@ -36,6 +36,12 @@ data class SearchCriteria(
     val ropeRange: IntRangeFilter = IntRangeFilter(),
     /** At most this far in a straight line from the point distances are measured from, when it is known. */
     val maxDistanceKm: Int? = null,
+    /**
+     * The flow estimate of the day chosen in the list, as shown, from this level to that one (either left open).
+     * Applied to the estimates of the results, not by the search of the catalog.
+     */
+    val predictedFlowMin: NiveauDebit? = null,
+    val predictedFlowMax: NiveauDebit? = null,
     val sortField: SearchSortField = SearchSortField.RELEVANCE,
     val sortDirection: SortDirection = SortDirection.DESC,
     /** The point distances are measured from: the user's position, or the place of a stay. */
@@ -44,6 +50,8 @@ data class SearchCriteria(
 ) {
     /** The point distances are measured from is known: the distance filter and sort apply. */
     val hasReferencePoint: Boolean get() = userLatitude != null && userLongitude != null
+
+    val hasPredictedFlowFilter: Boolean get() = predictedFlowMin != null || predictedFlowMax != null
 
     fun hasCotationFilter(): Boolean = verticalRange.isActive() || aquaticRange.isActive() || engagementRange.isActive()
 
@@ -67,6 +75,8 @@ data class SearchCriteria(
             selectedCountry == null &&
             selectedDepartment == null &&
             !hasAdvancedFilters() &&
+            // Where the flow is right: the whole catalog, as estimated.
+            !hasPredictedFlowFilter &&
             !canSortByDistance
     }
 
@@ -88,6 +98,7 @@ data class SearchCriteria(
         if (maxWaterfallRange.isActive()) count++
         if (ropeRange.isActive()) count++
         if (maxDistanceKm != null) count++
+        if (hasPredictedFlowFilter) count++
         return count
     }
 
@@ -108,6 +119,8 @@ data class SearchCriteria(
         maxWaterfallRange = IntRangeFilter(),
         ropeRange = IntRangeFilter(),
         maxDistanceKm = null,
+        predictedFlowMin = null,
+        predictedFlowMax = null,
     )
 
     companion object {

@@ -4,6 +4,7 @@ import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.IntRangeFilter
 import fr.descentecanyon.app.domain.model.LogbookFilter
+import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.domain.model.SortDirection
@@ -14,6 +15,7 @@ import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +54,20 @@ class SearchCanyonsUseCaseTest {
         assertEquals(listOf(2), notDescended.results.map { it.id })
         assertEquals(1, SearchCriteria(logbookFilter = LogbookFilter.DESCENDED).activeFilterCount())
         assertEquals(LogbookFilter.ALL, SearchCriteria(logbookFilter = LogbookFilter.DESCENDED).clearAllFilters().logbookFilter)
+    }
+
+    @Test
+    fun `a flow filter alone lists the whole catalog, its estimates filter it afterwards`() {
+        val catalog = listOf(canyon(id = 1), canyon(id = 2), canyon(id = 3))
+        val criteria = SearchCriteria(predictedFlowMin = NiveauDebit.FILET, predictedFlowMax = NiveauDebit.CORRECT)
+
+        val result = useCase(catalog, criteria)
+
+        assertFalse(result.isResultListDeferred)
+        assertEquals(setOf(1, 2, 3), result.results.map { it.id }.toSet())
+        assertEquals(1, criteria.activeFilterCount())
+        assertFalse(criteria.clearAllFilters().hasPredictedFlowFilter)
+        assertTrue(useCase(catalog, SearchCriteria(predictedFlowMax = NiveauDebit.GROS)).results.isNotEmpty())
     }
 
     @Test

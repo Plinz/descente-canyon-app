@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,7 +39,6 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -60,7 +62,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,6 +84,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -105,6 +107,7 @@ import fr.descentecanyon.app.ui.components.CanyonCardInfo
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.SelectedCanyonSheetContent
+import fr.descentecanyon.app.ui.components.ShowResultsFromTop
 import fr.descentecanyon.app.ui.components.formatDurationMinutes
 import fr.descentecanyon.app.ui.components.longDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
@@ -152,12 +155,13 @@ fun SearchScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val stayPick by viewModel.stayPick.collectAsStateWithLifecycle()
     val estimates by viewModel.estimates.collectAsStateWithLifecycle()
+    val estimateDay by viewModel.estimateDay.collectAsStateWithLifecycle()
+    val estimatesPending by viewModel.estimatesPending.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var showFiltersSheet by rememberSaveable { mutableStateOf(false) }
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
     var pendingDistanceSort by rememberSaveable { mutableStateOf(false) }
-    var lastHandledScrollResetId by rememberSaveable { mutableIntStateOf(uiState.scrollResetRequestId) }
     // Not saved: after a rotation or a return to the screen the keyboard does not come back by itself.
     var pendingQueryFocus by remember { mutableStateOf(false) }
     val queryFocusRequester = remember { FocusRequester() }
@@ -269,12 +273,21 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(uiState.scrollResetRequestId) {
-        if (uiState.scrollResetRequestId > lastHandledScrollResetId) {
-            listState.scrollToItem(0)
-            lastHandledScrollResetId = uiState.scrollResetRequestId
-        }
-    }
+    val shownEstimates = estimates
+    val criteria = uiState.criteria
+    val flowFilter = criteria.hasPredictedFlowFilter
+    val listedResults =
+        remember(uiState.results, criteria, shownEstimates) { flowFilteredResults(uiState.results, criteria, shownEstimates) }
+    // Other results asked for start at the top: a name, filters or a sort (counted by the view model), another flow
+    // range or day for it. Here and not with the list, which the map or an empty result replaces.
+    listState.ShowResultsFromTop(
+        items = listedResults,
+        resetKey = Triple(
+            uiState.scrollResetRequestId,
+            criteria.predictedFlowMin to criteria.predictedFlowMax,
+            shownEstimates?.date?.takeIf { flowFilter },
+        ),
+    )
 
     val activeFilters = buildActiveFilterActions(uiState, viewModel)
     val dcColors = LocalDcColors.current
@@ -282,6 +295,12 @@ fun SearchScreen(
     val spacing = LocalDcSpacing.current
     val contentWidth = rememberDcContentWidth()
     val screenHorizontalPadding = rememberDcScreenHorizontalPadding()
+    // Past the last card: clear of the bottom bar of the tabs, or of the system bar on a screen of its own. No more:
+    // a short list must not scroll its first results out of sight.
+    val listBottomPadding = maxOf(
+        contentPadding.calculateBottomPadding(),
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    ) + spacing.lg
 
     val modeToggle: @Composable () -> Unit = {
         val toggle = @Composable { ExploreModeToggle(mode = uiState.resultViewMode, onModeSelected = viewModel::onResultViewModeChanged) }
@@ -317,6 +336,8 @@ fun SearchScreen(
         if (uiState.resultViewMode == SearchResultViewMode.MAP) {
             ExploreMap(
                 criteria = uiState.criteria,
+                // The map keeps the canyons of the list whose flow estimate fits.
+                onlyCanyonIds = if (flowFilter) remember(listedResults) { listedResults.mapTo(HashSet()) { it.id } } else null,
                 onOpenFilters = { showFiltersSheet = true },
                 onClearFilters = viewModel::clearAllFilters,
                 onClearQuery = viewModel::clearQuery,
@@ -352,15 +373,6 @@ fun SearchScreen(
                     modeToggle()
 
                     Spacer(modifier = Modifier.height(spacing.sm))
-
-                    if (viewModel.isOutingPick) {
-                        Text(
-                            stringResource(R.string.outing_pick_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(bottom = spacing.sm),
-                        )
-                    }
 
                     stayPick?.let { pick ->
                         Text(
@@ -477,9 +489,7 @@ fun SearchScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    val shownEstimates = estimates
-                    val listedResults = shownEstimates?.listed(uiState.results) ?: uiState.results
-                    // The estimate filter goes under the count when the line is too short for both.
+                    // The day of the estimates goes under the count when the line is too short for both.
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -495,12 +505,14 @@ fun SearchScreen(
                                         uiState.totalResultsCount,
                                     )
 
-                                shownEstimates?.onlyLikelyNormal == true -> pluralStringResource(
+                                flowFilter && shownEstimates != null -> pluralStringResource(
                                     R.plurals.search_estimate_results,
                                     listedResults.size,
                                     listedResults.size,
                                     shownEstimates.candidateIds.size,
                                 )
+
+                                flowFilter -> pluralStringResource(R.plurals.search_results_count, 0, 0)
 
                                 else -> pluralStringResource(
                                     R.plurals.search_results_count,
@@ -512,20 +524,9 @@ fun SearchScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 8.dp),
                         )
-                        shownEstimates?.let { current ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                current.dayOffset?.let { offset ->
-                                    EstimateDayChip(dayOffset = offset, onSelect = viewModel::selectEstimateDay)
-                                }
-                                FilterChip(
-                                    selected = current.onlyLikelyNormal,
-                                    onClick = viewModel::toggleOnlyLikelyNormal,
-                                    label = { Text(stringResource(R.string.search_estimate_filter), maxLines = 1) },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    },
-                                )
-                            }
+                        // The flow filter itself is in the filters, on this day.
+                        estimateDay.dayOffset?.takeIf { shownEstimates != null || flowFilter }?.let { offset ->
+                            EstimateDayChip(dayOffset = offset, onSelect = viewModel::selectEstimateDay)
                         }
                     }
 
@@ -563,9 +564,11 @@ fun SearchScreen(
                                 { requestCurrentLocation(applyDistanceSortWhenReady = true) }
                             },
                             isLocating = uiState.isLocating,
-                            bottomPadding = contentPadding.calculateBottomPadding() + 96.dp,
+                            bottomPadding = listBottomPadding,
                             modifier = Modifier.weight(1f),
                         )
+                    } else if (!uiState.isLoading && listedResults.isEmpty() && flowFilter && shownEstimates == null && estimatesPending) {
+                        SearchLoadingHint(text = stringResource(R.string.search_flow_estimates_loading), modifier = Modifier.fillMaxWidth())
                     } else if (!uiState.isLoading && listedResults.isEmpty()) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -577,6 +580,26 @@ fun SearchScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            // Nothing estimated within the flow range, or no estimate at all for that day.
+                            if (flowFilter && uiState.results.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(
+                                        if (shownEstimates ==
+                                            null
+                                        ) {
+                                            R.string.search_flow_filter_no_estimates
+                                        } else {
+                                            R.string.search_flow_filter_no_match
+                                        },
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                TextButton(onClick = viewModel::clearPredictedFlow) {
+                                    Text(stringResource(R.string.search_flow_filter_clear))
+                                }
+                            }
                             // A name found nowhere: the canyon may be missing from the app.
                             val query = uiState.queryDraft.trim()
                             if (onProposeCanyon != null && query.isNotEmpty()) {
@@ -598,7 +621,7 @@ fun SearchScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 96.dp),
+                            contentPadding = PaddingValues(bottom = listBottomPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(listedResults, key = { it.id }) { canyon ->
@@ -611,7 +634,6 @@ fun SearchScreen(
                                     estimate = shownEstimates?.byCanyon?.get(canyon.id),
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(96.dp)) }
                         }
                     }
                 }
@@ -624,10 +646,12 @@ fun SearchScreen(
             uiState = SearchFiltersSheetState(
                 criteria = uiState.criteria,
                 zones = uiState.zones,
-                totalResultsCount = uiState.totalResultsCount,
+                totalResultsCount = if (flowFilter) listedResults.size else uiState.totalResultsCount,
+                estimateDay = estimateDay,
             ),
             onDismiss = { showFiltersSheet = false },
             onCriteriaChanged = viewModel::onCriteriaChanged,
+            onEstimateDaySelected = viewModel::selectEstimateDay,
             onClearAll = viewModel::clearAllFilters,
         )
     }
@@ -716,6 +740,14 @@ private fun SearchControlButton(
 
 @Composable
 private fun SearchCatalogLoadingHint(hasTypedQuery: Boolean, modifier: Modifier = Modifier) {
+    SearchLoadingHint(
+        text = stringResource(if (hasTypedQuery) R.string.search_catalog_loading_with_query else R.string.search_catalog_loading_idle),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SearchLoadingHint(text: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.padding(vertical = 8.dp),
         colors = CardDefaults.cardColors(
@@ -731,11 +763,7 @@ private fun SearchCatalogLoadingHint(hasTypedQuery: Boolean, modifier: Modifier 
         ) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             Text(
-                text = if (hasTypedQuery) {
-                    stringResource(R.string.search_catalog_loading_with_query)
-                } else {
-                    stringResource(R.string.search_catalog_loading_idle)
-                },
+                text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

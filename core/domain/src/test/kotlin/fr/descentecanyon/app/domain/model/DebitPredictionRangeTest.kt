@@ -86,15 +86,39 @@ class DebitPredictionRangeTest {
     }
 
     @Test
-    fun `a likely normal flow shows correct and no high-flow risk`() {
-        assertTrue(prediction(NiveauDebit.CORRECT, filet = 0.15, correct = 0.7, gros = 0.15).isLikelyNormal())
-        assertTrue(prediction(NiveauDebit.CORRECT, filet = 0.45, correct = 0.5, gros = 0.05).isLikelyNormal())
-        assertTrue(prediction(NiveauDebit.FILET, filet = 0.5, correct = 0.45, gros = 0.05).isLikelyNormal())
-        assertFalse(prediction(NiveauDebit.FILET, sec = 0.3, filet = 0.7).isLikelyNormal())
-        assertFalse(prediction(NiveauDebit.GROS, correct = 0.2, gros = 0.8).isLikelyNormal())
+    fun `a flow filter keeps the level shown within its range`() {
+        val correct = prediction(NiveauDebit.CORRECT, filet = 0.15, correct = 0.7, gros = 0.15)
+        assertTrue(correct.isShownWithin(NiveauDebit.CORRECT, NiveauDebit.CORRECT))
+        assertTrue(correct.isShownWithin(NiveauDebit.FILET, NiveauDebit.GROS))
+        assertFalse(correct.isShownWithin(NiveauDebit.GROS, null))
+        assertFalse(correct.isShownWithin(null, NiveauDebit.FILET))
+        // Either end left open.
+        assertTrue(correct.isShownWithin(null, null))
+        assertTrue(prediction(NiveauDebit.CRUE, crue = 0.9).isShownWithin(NiveauDebit.TRES_GROS, null))
+        assertTrue(prediction(NiveauDebit.SEC, sec = 0.9).isShownWithin(null, NiveauDebit.FILET))
+    }
+
+    @Test
+    fun `a range shown is kept only when both of its levels are within the filter`() {
+        // Shown "Correct à gros".
+        val hesitating = prediction(NiveauDebit.CORRECT, filet = 0.1, correct = 0.5, gros = 0.4)
+        assertTrue(hesitating.isShownWithin(NiveauDebit.CORRECT, NiveauDebit.GROS))
+        assertFalse(hesitating.isShownWithin(NiveauDebit.FILET, NiveauDebit.CORRECT))
+        assertFalse(hesitating.isShownWithin(NiveauDebit.GROS, NiveauDebit.CRUE))
+    }
+
+    @Test
+    fun `a flagged high-flow risk is left out below gros`() {
         // Correct is the most likely, but the risk of a high flow is flagged.
-        val risky = prediction(NiveauDebit.CORRECT, correct = 0.5, gros = 0.4, filet = 0.1).copy(level = PredictedDebitLevel.HIGH)
-        assertFalse(risky.isLikelyNormal())
+        val risky = prediction(NiveauDebit.CORRECT, correct = 0.7, gros = 0.2, filet = 0.1).copy(level = PredictedDebitLevel.HIGH)
+        assertFalse(risky.isShownWithin(NiveauDebit.FILET, NiveauDebit.CORRECT))
+        assertTrue(risky.isShownWithin(NiveauDebit.FILET, NiveauDebit.GROS))
+        assertTrue(risky.isShownWithin(NiveauDebit.CORRECT, null))
+    }
+
+    @Test
+    fun `no level estimated, no match`() {
+        assertFalse(prediction(NiveauDebit.CORRECT, correct = 0.9).copy(ordinalLevel = null).isShownWithin(null, null))
     }
 
     private fun prediction(

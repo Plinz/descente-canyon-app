@@ -9,7 +9,6 @@
     <string name="tab_me">Profilo</string>
     <string name="outings_tab_subtitle">Le tue uscite e i soggiorni previsti, e il tuo diario.</string>
     <string name="outings_new_outing">Preparare un\'uscita</string>
-    <string name="outing_pick_subtitle">Scegli il canyon: un preferito, uno vicino o per nome.</string>
     <string name="search_favorites_title">I tuoi preferiti</string>
     <string name="account_settings_hint">Aspetto, lingua, notifiche, offline, informazioni</string>
     <string name="account_section_contributions">I miei contributi</string>
@@ -1582,7 +1581,18 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_basis_snow">Neve simulata sul bacino: %1$s mm d\'acqua, %2$s mm sciolti in 7 giorni</string>
     <string name="prediction_basis_snow_no_melt">Neve simulata sul bacino: %1$s mm d\'acqua</string>
     <string name="prediction_reliability">In questo canyon, dal %1$d al %2$d, ciò che era mostrato si è rivelato giusto %3$d volte su %4$d.</string>
-    <string name="search_estimate_filter">Portata normale probabile</string>
+    <string name="search_filter_flow_title">Portata stimata</string>
+    <string name="search_filter_flow_stay_day">Per %1$s.</string>
+    <string name="search_filter_flow_unavailable">Ancora nessuna stima per questo giorno: coprono oggi e i due giorni successivi.</string>
+    <string name="search_filter_flow_hint">Secondo la stima mostrata per ogni canyon. Con un massimo sotto «alto», anche un rischio di portata forte esclude il canyon.</string>
+    <string name="search_filter_flow_between">Portata da %1$s a %2$s</string>
+    <string name="search_filter_flow_at_least">Portata %1$s o più</string>
+    <string name="search_filter_flow_at_most">Portata %1$s o meno</string>
+    <string name="search_filter_flow_exactly">Portata %1$s</string>
+    <string name="search_flow_estimates_loading">Lettura delle stime di portata…</string>
+    <string name="search_flow_filter_no_estimates">Nessuna stima di portata per questi canyon quel giorno.</string>
+    <string name="search_flow_filter_no_match">Nessuno di questi canyon ha una portata stimata in questo intervallo quel giorno.</string>
+    <string name="search_flow_filter_clear">Rimuovi il filtro di portata</string>
     <string name="notification_outing_high_flow_title_today">Possibile portata alta oggi</string>
     <string name="notification_outing_high_flow_title_tomorrow">Possibile portata alta domani</string>
     <string name="notification_outing_high_flow_title_later">Possibile portata alta dopodomani</string>

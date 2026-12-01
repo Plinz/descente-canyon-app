@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -97,11 +99,22 @@ data class SearchEstimates(
     /** The canyons estimated, in the order of the results. */
     val candidateIds: List<Int>,
     val byCanyon: Map<Int, DailyDebitPrediction> = emptyMap(),
-    /** Only the canyons whose flow is likely normal are listed. */
-    val onlyLikelyNormal: Boolean = false,
-) {
-    fun listed(results: List<CanyonSearchItem>): List<CanyonSearchItem> =
-        if (onlyLikelyNormal) results.filter { byCanyon[it.id]?.isLikelyNormal() == true } else results
+)
+
+/**
+ * The day the flow estimates of the list, and its flow filter, are for: today plus [dayOffset] (0 to 2,
+ * chosen in the list), or the day of a stay ([dayOffset] null), estimated only up to the day after tomorrow.
+ */
+data class SearchEstimateDay(val date: LocalDate, val dayOffset: Int?, val isEstimated: Boolean = true)
+
+/**
+ * The results listed: with a flow filter in [criteria], only those whose estimate, as shown, is within it,
+ * none when they have no estimate to read.
+ */
+fun flowFilteredResults(results: List<CanyonSearchItem>, criteria: SearchCriteria, estimates: SearchEstimates?): List<CanyonSearchItem> {
+    if (!criteria.hasPredictedFlowFilter) return results
+    val byCanyon = estimates?.byCanyon ?: return emptyList()
+    return results.filter { byCanyon[it.id]?.isShownWithin(criteria.predictedFlowMin, criteria.predictedFlowMax) == true }
 }
 
 /** The canyons of the results to show the estimate of, for one day. */
@@ -341,10 +354,17 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private val onlyLikelyNormalFlow = MutableStateFlow(false)
-
     /** Days after today of the estimates shown (0 to 2); a stay has its own day. */
     private val estimateDayFlow = savedStateHandle.getStateFlow(ESTIMATE_DAY_KEY, 0)
+
+    /** The day of the estimates shown and of the flow filter. */
+    val estimateDay: StateFlow<SearchEstimateDay> = estimateDayFlow.map(::estimateDayOf)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), estimateDayOf(estimateDayFlow.value))
+
+    private val estimatesPendingFlow = MutableStateFlow(false)
+
+    /** The estimates of the results are being read: none to list yet, rather than none at all. */
+    val estimatesPending: StateFlow<Boolean> = estimatesPendingFlow.asStateFlow()
 
     /** Estimates of the canyons listed, null when none can be shown. */
     val estimates: StateFlow<SearchEstimates?> = estimatesFlow()
@@ -352,31 +372,43 @@ class SearchViewModel @Inject constructor(
 
     private fun estimatesFlow(): Flow<SearchEstimates?> {
         val requests = combine(uiState, estimateDayFlow) { state, dayOffset -> estimateRequest(state, dayOffset) }.distinctUntilChanged()
-        val computed = requests.flatMapLatest { request ->
-            request ?: return@flatMapLatest flowOf<SearchEstimates?>(null)
-            debitPredictionRepository.observeServerEstimates(request.ids, request.date).map { estimates ->
-                // No estimate in this list (the file has none of its canyons for that day): no estimate row.
-                request.ids.filter { it in estimates }.takeIf { it.isNotEmpty() }?.let { candidates ->
-                    SearchEstimates(date = request.date, dayOffset = request.dayOffset, candidateIds = candidates, byCanyon = estimates)
-                }
+        return requests.flatMapLatest { request ->
+            if (request == null) {
+                estimatesPendingFlow.value = false
+                return@flatMapLatest flowOf<SearchEstimates?>(null)
             }
-        }
-        return combine(computed, onlyLikelyNormalFlow) { estimates, onlyLikelyNormal ->
-            estimates?.copy(onlyLikelyNormal = onlyLikelyNormal)
+            debitPredictionRepository.observeServerEstimates(request.ids, request.date)
+                .onStart { estimatesPendingFlow.value = true }
+                .map { estimates ->
+                    // No estimate in this list (the file has none of its canyons for that day): no estimate row.
+                    request.ids.filter { it in estimates }.takeIf { it.isNotEmpty() }?.let { candidates ->
+                        SearchEstimates(date = request.date, dayOffset = request.dayOffset, candidateIds = candidates, byCanyon = estimates)
+                    }
+                }
+                .onEach { estimatesPendingFlow.value = false }
         }
     }
 
-    /** The day to show the estimates of: the stay's (when estimated, up to J+2), else today plus the day chosen. */
-    private fun estimateRequest(state: SearchUiState, dayOffset: Int): EstimateRequest? {
-        if (state.isResultListDeferred || state.results.isEmpty()) return null
+    /** The stay's day (estimated up to J+2), else today plus the day chosen. */
+    private fun estimateDayOf(dayOffset: Int): SearchEstimateDay {
         val today = LocalDate.now(clock)
-        val ids = state.results.map { it.id }
-        if (isStayPick) {
-            val date = stayDate?.takeIf { !it.isBefore(today) && !it.isAfter(today.plusDays(LAST_ESTIMATED_DAY)) } ?: return null
-            return EstimateRequest(date, dayOffset = null, ids = ids)
+        val date = stayDate?.takeIf { isStayPick }
+        if (date != null) {
+            return SearchEstimateDay(
+                date,
+                dayOffset = null,
+                isEstimated =
+                    !date.isBefore(today) && !date.isAfter(today.plusDays(LAST_ESTIMATED_DAY)),
+            )
         }
         val offset = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY.toInt())
-        return EstimateRequest(date = today.plusDays(offset.toLong()), dayOffset = offset, ids = ids)
+        return SearchEstimateDay(today.plusDays(offset.toLong()), dayOffset = offset)
+    }
+
+    private fun estimateRequest(state: SearchUiState, dayOffset: Int): EstimateRequest? {
+        if (state.isResultListDeferred || state.results.isEmpty()) return null
+        val day = estimateDayOf(dayOffset).takeIf { it.isEstimated } ?: return null
+        return EstimateRequest(day.date, day.dayOffset, ids = state.results.map { it.id })
     }
 
     /** Shows the estimates of today plus [dayOffset] days (0 to 2). */
@@ -384,9 +416,7 @@ class SearchViewModel @Inject constructor(
         savedStateHandle[ESTIMATE_DAY_KEY] = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY.toInt())
     }
 
-    fun toggleOnlyLikelyNormal() {
-        onlyLikelyNormalFlow.update { !it }
-    }
+    fun clearPredictedFlow() = onCriteriaChanged(criteriaInputFlow.value.filters.copy(predictedFlowMin = null, predictedFlowMax = null))
 
     fun clearRecentCanyons() {
         viewModelScope.launch { recentCanyonsRepository.clear() }

@@ -40,10 +40,15 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CotationRating
 import fr.descentecanyon.app.domain.model.IntRangeFilter
 import fr.descentecanyon.app.domain.model.LogbookFilter
+import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.domain.model.ZoneCountry
 import fr.descentecanyon.app.ui.components.CotationGuideDialog
+import fr.descentecanyon.app.ui.components.debitLevelShortLabel
+import fr.descentecanyon.app.ui.components.debitRangeWord
+import fr.descentecanyon.app.ui.components.longDayLabel
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
@@ -64,6 +69,8 @@ fun SearchFiltersSheet(
     onDismiss: () -> Unit,
     onCriteriaChanged: (SearchCriteria) -> Unit,
     onClearAll: () -> Unit,
+    /** Today plus this many days (0 to 2): the day of the flow estimates and of their filter. */
+    onEstimateDaySelected: (Int) -> Unit = {},
 ) {
     val criteria = uiState.criteria
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -139,6 +146,13 @@ fun SearchFiltersSheet(
                     }
                 }
             }
+
+            PredictedFlowSection(
+                criteria = criteria,
+                day = uiState.estimateDay,
+                onDaySelected = onEstimateDaySelected,
+                onCriteriaChanged = onCriteriaChanged,
+            )
 
             FilterSection(title = stringResource(R.string.search_filter_cotation)) {
                 RangeDropdownRow(
@@ -233,7 +247,85 @@ fun SearchFiltersSheet(
     }
 }
 
-data class SearchFiltersSheetState(val criteria: SearchCriteria, val zones: List<ZoneCountry>, val totalResultsCount: Int)
+data class SearchFiltersSheetState(
+    val criteria: SearchCriteria,
+    val zones: List<ZoneCountry>,
+    val totalResultsCount: Int,
+    val estimateDay: SearchEstimateDay,
+)
+
+/**
+ * The flow estimate of a day, from one level to another: today or one of the next two days, or the day of a
+ * stay (estimated only up to the day after tomorrow).
+ */
+@Composable
+private fun PredictedFlowSection(
+    criteria: SearchCriteria,
+    day: SearchEstimateDay,
+    onDaySelected: (Int) -> Unit,
+    onCriteriaChanged: (SearchCriteria) -> Unit,
+) {
+    val colors = LocalDcColors.current
+    FilterSection(title = stringResource(R.string.search_filter_flow_title)) {
+        val offset = day.dayOffset
+        if (offset != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ESTIMATE_DAY_LABELS.forEachIndexed { index, label ->
+                    FilterChip(
+                        selected = offset == index,
+                        onClick = { onDaySelected(index) },
+                        label = { Text(stringResource(label)) },
+                        modifier = Modifier.testTag(TestTags.searchFlowDay(index)),
+                    )
+                }
+            }
+        } else {
+            Text(
+                stringResource(R.string.search_filter_flow_stay_day, longDayLabel(day.date, capitalized = false)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+            )
+            if (!day.isEstimated) {
+                Text(
+                    stringResource(R.string.search_filter_flow_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+        val levelLabels = ORDINAL_DEBIT_LEVELS.associateWith { debitLevelShortLabel(it) }
+        val min = criteria.predictedFlowMin
+        val max = criteria.predictedFlowMax
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Each end offers only the levels on its side of the other one.
+            ValueDropdownField(
+                label = stringResource(R.string.search_filter_min),
+                selected = min,
+                options = ORDINAL_DEBIT_LEVELS.filter { max == null || it.ordinal <= max.ordinal },
+                optionLabel = levelLabels::getValue,
+                enabled = day.isEstimated || criteria.hasPredictedFlowFilter,
+                modifier = Modifier.weight(1f).testTag(TestTags.SEARCH_FLOW_MIN),
+                onSelected = { onCriteriaChanged(criteria.copy(predictedFlowMin = it)) },
+            )
+            ValueDropdownField(
+                label = stringResource(R.string.search_filter_max),
+                selected = max,
+                options = ORDINAL_DEBIT_LEVELS.filter { min == null || it.ordinal >= min.ordinal },
+                optionLabel = levelLabels::getValue,
+                enabled = day.isEstimated || criteria.hasPredictedFlowFilter,
+                modifier = Modifier.weight(1f).testTag(TestTags.SEARCH_FLOW_MAX),
+                onSelected = { onCriteriaChanged(criteria.copy(predictedFlowMax = it)) },
+            )
+        }
+        Text(
+            stringResource(R.string.search_filter_flow_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
+    }
+}
+
+private val ESTIMATE_DAY_LABELS = listOf(R.string.prediction_today, R.string.prediction_tomorrow, R.string.prediction_day_after_tomorrow)
 
 /** One of the two logbook choices; a second tap goes back to every canyon. */
 @Composable
@@ -336,6 +428,7 @@ private fun <T> ValueDropdownField(
     optionLabel: (T) -> String,
     onSelected: (T?) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val anyLabel = stringResource(R.string.search_filter_any)
@@ -344,6 +437,7 @@ private fun <T> ValueDropdownField(
             label = label,
             value = selected?.let(optionLabel) ?: anyLabel,
             isActive = selected != null,
+            enabled = enabled,
             onClick = { expanded = true },
         )
         DcDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -386,6 +480,7 @@ fun buildActiveFilterActions(uiState: SearchUiState, viewModel: SearchViewModel)
     val maxWaterfallLabel = stringResource(R.string.max_waterfall)
     val ropeLabel = stringResource(R.string.rope)
     val distanceLabel = criteria.maxDistanceKm?.let { stringResource(R.string.search_filter_distance_active, it) }
+    val flowLabel = predictedFlowLabel(criteria.predictedFlowMin, criteria.predictedFlowMax)
     return buildList {
         if (criteria.favoritesOnly) {
             add(
@@ -403,6 +498,7 @@ fun buildActiveFilterActions(uiState: SearchUiState, viewModel: SearchViewModel)
         distanceLabel?.takeIf { criteria.hasReferencePoint }?.let { label ->
             add(ActiveFilterAction(label) { viewModel.onCriteriaChanged(criteria.copy(maxDistanceKm = null)) })
         }
+        flowLabel?.let { add(ActiveFilterAction(it, viewModel::clearPredictedFlow)) }
         criteria.verticalRange.takeIf(IntRangeFilter::isActive)?.let {
             add(ActiveFilterAction(rangeLabel("V", it)) { viewModel.onCriteriaChanged(criteria.copy(verticalRange = IntRangeFilter())) })
         }
@@ -462,6 +558,23 @@ fun buildActiveFilterActions(uiState: SearchUiState, viewModel: SearchViewModel)
                 },
             )
         }
+    }
+}
+
+/**
+ * "Débit filet à correct", "Débit correct ou plus", "Débit gros ou moins", "Débit crue" (nothing above it): the flow
+ * range of a filter, null without one.
+ */
+@Composable
+private fun predictedFlowLabel(min: NiveauDebit?, max: NiveauDebit?): String? {
+    if (min == null && max == null) return null
+    val low = min ?: ORDINAL_DEBIT_LEVELS.first()
+    val high = max ?: ORDINAL_DEBIT_LEVELS.last()
+    return when {
+        low == high -> stringResource(R.string.search_filter_flow_exactly, debitRangeWord(low))
+        min == null -> stringResource(R.string.search_filter_flow_at_most, debitRangeWord(high))
+        max == null -> stringResource(R.string.search_filter_flow_at_least, debitRangeWord(low))
+        else -> stringResource(R.string.search_filter_flow_between, debitRangeWord(low), debitRangeWord(high))
     }
 }
 

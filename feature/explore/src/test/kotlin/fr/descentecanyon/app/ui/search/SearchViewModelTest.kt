@@ -528,7 +528,7 @@ class SearchViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `for a day of a stay estimated, the canyons get its flow estimate and can be kept to a likely normal flow`() = runTest {
+    fun `for a day of a stay estimated, the canyons get its flow estimate and can be kept to a flow range`() = runTest {
         every { canyonRepository.observeSearchCatalog() } returns flowOf(stayCatalog)
         val day = LocalDate.of(2026, 7, 15)
         every { predictions.observeServerEstimates(any(), day) } returns flowOf(
@@ -544,12 +544,46 @@ class SearchViewModelTest {
         assertNull(estimates.dayOffset)
         assertEquals(listOf(2, 1), estimates.candidateIds)
         assertEquals(NiveauDebit.CORRECT, estimates.byCanyon.getValue(2).ordinalLevel)
-        assertEquals(listOf(2, 1), estimates.listed(viewModel.uiState.value.results).map { it.id })
+        assertEquals(SearchEstimateDay(day, dayOffset = null, isEstimated = true), viewModel.estimateDay.value)
+        assertEquals(listOf(2, 1), viewModel.listed().map { it.id })
 
-        viewModel.toggleOnlyLikelyNormal()
+        viewModel.onCriteriaChanged(viewModel.uiState.value.criteria.copy(predictedFlowMax = NiveauDebit.CORRECT))
         advanceUntilIdle()
-        assertEquals(listOf(2), viewModel.estimates.value!!.listed(viewModel.uiState.value.results).map { it.id })
+        assertEquals(listOf(2), viewModel.listed().map { it.id })
+        assertTrue(viewModel.uiState.value.criteria.hasPredictedFlowFilter)
+
+        viewModel.clearPredictedFlow()
+        advanceUntilIdle()
+        assertEquals(listOf(2, 1), viewModel.listed().map { it.id })
     }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a flow filter without any estimate lists nothing, once the estimates are read`() = runTest {
+        every { canyonRepository.observeSearchCatalog() } returns flowOf(listOf(canyon(id = 1, nom = "Alpha")))
+        val viewModel = SearchViewModel(
+            searchCanyonsUseCase,
+            SavedStateHandle(),
+            mainDispatcherRule.dispatcher,
+            recentCanyonsRepository,
+            stayChoice(),
+            predictions,
+            clock,
+            preferences,
+        )
+        backgroundScope.launch { viewModel.estimates.collect {} }
+        viewModel.onCriteriaChanged(SearchCriteria(predictedFlowMin = NiveauDebit.FILET))
+        advanceTimeBy(250)
+        advanceUntilIdle()
+
+        // A flow filter alone lists the catalog, whose estimates are read: none here.
+        assertEquals(listOf(1), viewModel.uiState.value.results.map { it.id })
+        assertNull(viewModel.estimates.value)
+        assertFalse(viewModel.estimatesPending.value)
+        assertEquals(emptyList<Int>(), viewModel.listed().map { it.id })
+    }
+
+    private fun SearchViewModel.listed() = flowFilteredResults(uiState.value.results, uiState.value.criteria, estimates.value)
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -574,6 +608,7 @@ class SearchViewModelTest {
             preferences,
         )
         backgroundScope.launch { viewModel.estimates.collect {} }
+        backgroundScope.launch { viewModel.estimateDay.collect {} }
         advanceTimeBy(250)
         advanceUntilIdle()
         viewModel.onQueryChanged("alp")
@@ -588,13 +623,16 @@ class SearchViewModelTest {
         assertEquals(setOf(1, 2), estimates.byCanyon.keys)
 
         viewModel.selectEstimateDay(1)
-        viewModel.toggleOnlyLikelyNormal()
+        viewModel.onCriteriaChanged(
+            viewModel.uiState.value.criteria.copy(predictedFlowMin = NiveauDebit.CORRECT, predictedFlowMax = NiveauDebit.CORRECT),
+        )
         advanceUntilIdle()
         val later = viewModel.estimates.value!!
         assertEquals(tomorrow, later.date)
         assertEquals(1, later.dayOffset)
+        assertEquals(SearchEstimateDay(tomorrow, dayOffset = 1), viewModel.estimateDay.value)
         assertEquals(listOf(2), later.candidateIds)
-        assertEquals(listOf(2), later.listed(viewModel.uiState.value.results).map { it.id })
+        assertEquals(listOf(2), viewModel.listed().map { it.id })
     }
 
     private fun daily(day: LocalDate, level: NiveauDebit): DailyDebitPrediction = estimate(day, level).predictions.single()

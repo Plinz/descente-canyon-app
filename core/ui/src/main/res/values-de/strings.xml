@@ -9,7 +9,6 @@
     <string name="tab_me">Profil</string>
     <string name="outings_tab_subtitle">Ihre geplanten Touren und Aufenthalte und Ihr Tourenbuch.</string>
     <string name="outings_new_outing">Tour planen</string>
-    <string name="outing_pick_subtitle">Wählen Sie den Canyon: einen Favoriten, einen in der Nähe oder nach Namen.</string>
     <string name="search_favorites_title">Ihre Favoriten</string>
     <string name="account_settings_hint">Darstellung, Sprache, Benachrichtigungen, Offline, Info</string>
     <string name="account_section_contributions">Meine Beiträge</string>
@@ -1544,7 +1543,18 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_basis_snow">Simulierter Schnee im Einzugsgebiet: %1$s mm Wasser, %2$s mm in 7 Tagen geschmolzen</string>
     <string name="prediction_basis_snow_no_melt">Simulierter Schnee im Einzugsgebiet: %1$s mm Wasser</string>
     <string name="prediction_reliability">Bei diesem Canyon war das Angezeigte von %1$d bis %2$d in %3$d von %4$d Fällen richtig.</string>
-    <string name="search_estimate_filter">Wahrscheinlich normaler Abfluss</string>
+    <string name="search_filter_flow_title">Geschätzter Wasserstand</string>
+    <string name="search_filter_flow_stay_day">Für %1$s.</string>
+    <string name="search_filter_flow_unavailable">Für diesen Tag gibt es noch keine Schätzung: Sie reichen von heute bis übermorgen.</string>
+    <string name="search_filter_flow_hint">Nach der für jeden Canyon angezeigten Schätzung. Mit einem Höchstwert unter „hoch“ schließt auch ein Hochwasserrisiko den Canyon aus.</string>
+    <string name="search_filter_flow_between">Wasserstand %1$s bis %2$s</string>
+    <string name="search_filter_flow_at_least">Wasserstand %1$s oder mehr</string>
+    <string name="search_filter_flow_at_most">Wasserstand %1$s oder weniger</string>
+    <string name="search_filter_flow_exactly">Wasserstand %1$s</string>
+    <string name="search_flow_estimates_loading">Die Wasserstandsschätzungen werden gelesen…</string>
+    <string name="search_flow_filter_no_estimates">Für diese Canyons gibt es an diesem Tag keine Wasserstandsschätzung.</string>
+    <string name="search_flow_filter_no_match">Keiner dieser Canyons hat an diesem Tag einen geschätzten Wasserstand in diesem Bereich.</string>
+    <string name="search_flow_filter_clear">Wasserstandsfilter entfernen</string>
     <string name="notification_outing_high_flow_title_today">Hoher Abfluss heute möglich</string>
     <string name="notification_outing_high_flow_title_tomorrow">Hoher Abfluss morgen möglich</string>
     <string name="notification_outing_high_flow_title_later">Hoher Abfluss übermorgen möglich</string>

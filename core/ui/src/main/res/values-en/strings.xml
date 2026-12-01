@@ -9,7 +9,6 @@
     <string name="tab_me">Me</string>
     <string name="outings_tab_subtitle">Your planned outings and stays, and your logbook.</string>
     <string name="outings_new_outing">Plan an outing</string>
-    <string name="outing_pick_subtitle">Choose the canyon: a favorite, one nearby or by its name.</string>
     <string name="search_favorites_title">Your favorites</string>
     <string name="account_settings_hint">Appearance, language, notifications, offline, about</string>
     <string name="account_section_contributions">My contributions</string>
@@ -1544,7 +1543,18 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_basis_snow">Simulated snow on the watershed: %1$s mm of water, %2$s mm melted in 7 days</string>
     <string name="prediction_basis_snow_no_melt">Simulated snow on the watershed: %1$s mm of water</string>
     <string name="prediction_reliability">On this canyon, from %1$d to %2$d, what was shown turned out right %3$d times out of %4$d.</string>
-    <string name="search_estimate_filter">Likely normal flow</string>
+    <string name="search_filter_flow_title">Estimated flow</string>
+    <string name="search_filter_flow_stay_day">For %1$s.</string>
+    <string name="search_filter_flow_unavailable">No estimate for this day yet: they cover today and the next two days.</string>
+    <string name="search_filter_flow_hint">From the estimate shown for each canyon. With a maximum below “high”, a risk of high flow also leaves the canyon out.</string>
+    <string name="search_filter_flow_between">Flow %1$s to %2$s</string>
+    <string name="search_filter_flow_at_least">Flow %1$s or more</string>
+    <string name="search_filter_flow_at_most">Flow %1$s or less</string>
+    <string name="search_filter_flow_exactly">Flow %1$s</string>
+    <string name="search_flow_estimates_loading">Reading the flow estimates…</string>
+    <string name="search_flow_filter_no_estimates">No flow estimate for these canyons on that day.</string>
+    <string name="search_flow_filter_no_match">None of these canyons has an estimated flow in this range on that day.</string>
+    <string name="search_flow_filter_clear">Remove the flow filter</string>
     <string name="notification_outing_high_flow_title_today">High flow possible today</string>
     <string name="notification_outing_high_flow_title_tomorrow">High flow possible tomorrow</string>
     <string name="notification_outing_high_flow_title_later">High flow possible the day after tomorrow</string>

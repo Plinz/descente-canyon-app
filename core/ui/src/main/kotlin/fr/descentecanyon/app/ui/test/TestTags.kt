@@ -4,6 +4,8 @@ object TestTags {
     const val HOME_QUICK_SEARCH = "home_quick_search"
     const val SEARCH_QUERY_FIELD = "search_query_field"
     const val SEARCH_STAY_DAY = "search_stay_day"
+    const val SEARCH_FLOW_MIN = "search_flow_min"
+    const val SEARCH_FLOW_MAX = "search_flow_max"
     const val SEARCH_ESTIMATE_DAY = "search_estimate_day"
     const val DETAIL_FAVORITE_BUTTON = "detail_favorite_button"
     const val DETAIL_DEBIT_NOTIFICATION_BUTTON = "detail_debit_notification_button"
@@ -165,6 +167,9 @@ object TestTags {
 
     fun canyonCard(id: Int): String = "canyon_card_$id"
     fun searchDistance(km: Int): String = "search_distance_$km"
+
+    /** The day of the flow filter: today plus [dayOffset] days. */
+    fun searchFlowDay(dayOffset: Int): String = "search_flow_day_$dayOffset"
 
     fun bottomNavItem(name: String): String = "bottom_nav_$name"
 

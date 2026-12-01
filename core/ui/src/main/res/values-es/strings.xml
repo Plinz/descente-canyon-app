@@ -9,7 +9,6 @@
     <string name="tab_me">Perfil</string>
     <string name="outings_tab_subtitle">Sus salidas y estancias previstas, y su cuaderno.</string>
     <string name="outings_new_outing">Preparar una salida</string>
-    <string name="outing_pick_subtitle">Elija el barranco: un favorito, uno cercano o por su nombre.</string>
     <string name="search_favorites_title">Sus favoritos</string>
     <string name="account_settings_hint">Apariencia, idioma, notificaciones, sin conexión, acerca de</string>
     <string name="account_section_contributions">Mis contribuciones</string>
@@ -1582,7 +1581,18 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_basis_snow">Nieve simulada en la cuenca: %1$s mm de agua, %2$s mm fundidos en 7 días</string>
     <string name="prediction_basis_snow_no_melt">Nieve simulada en la cuenca: %1$s mm de agua</string>
     <string name="prediction_reliability">En este barranco, de %1$d a %2$d, lo que se mostraba resultó correcto %3$d veces de %4$d.</string>
-    <string name="search_estimate_filter">Caudal normal probable</string>
+    <string name="search_filter_flow_title">Caudal estimado</string>
+    <string name="search_filter_flow_stay_day">Para el %1$s.</string>
+    <string name="search_filter_flow_unavailable">Aún no hay estimación para este día: cubren hoy y los dos días siguientes.</string>
+    <string name="search_filter_flow_hint">Según la estimación mostrada para cada barranco. Con un máximo por debajo de «alto», un riesgo de caudal fuerte también descarta el barranco.</string>
+    <string name="search_filter_flow_between">Caudal de %1$s a %2$s</string>
+    <string name="search_filter_flow_at_least">Caudal %1$s o más</string>
+    <string name="search_filter_flow_at_most">Caudal %1$s o menos</string>
+    <string name="search_filter_flow_exactly">Caudal %1$s</string>
+    <string name="search_flow_estimates_loading">Leyendo las estimaciones de caudal…</string>
+    <string name="search_flow_filter_no_estimates">No hay estimación de caudal para estos barrancos ese día.</string>
+    <string name="search_flow_filter_no_match">Ninguno de estos barrancos tiene un caudal estimado en este rango ese día.</string>
+    <string name="search_flow_filter_clear">Quitar el filtro de caudal</string>
     <string name="notification_outing_high_flow_title_today">Posible caudal alto hoy</string>
     <string name="notification_outing_high_flow_title_tomorrow">Posible caudal alto mañana</string>
     <string name="notification_outing_high_flow_title_later">Posible caudal alto pasado mañana</string>

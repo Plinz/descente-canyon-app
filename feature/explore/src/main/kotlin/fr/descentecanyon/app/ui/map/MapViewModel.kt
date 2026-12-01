@@ -97,17 +97,18 @@ class MapViewModel @Inject constructor(
         }
         viewModelScope.launch {
             searchCanyonsUseCase.observeCatalog()
-                .combine(criteriaFlow.filterNotNull()) { catalog, (criteria, withoutForbidden) ->
+                .combine(criteriaFlow.filterNotNull()) { catalog, (criteria, withoutForbidden, onlyCanyonIds) ->
                     val resultSet = searchCanyonsUseCase(catalog, criteria)
                     val matchingCanyons = (if (resultSet.isResultListDeferred) catalog else resultSet.results)
                         .filterNot { withoutForbidden && it.isForbidden }
+                        .filter { onlyCanyonIds == null || it.id in onlyCanyonIds }
                     MapCatalogState(
                         mapCanyons = matchingCanyons.mapNotNull { item ->
                             item.takeIf { it.representativeLat != null && it.representativeLng != null }?.toSummary()
                         },
                         criteria = criteria,
                         zones = resultSet.zones,
-                        totalResultsCount = resultSet.totalResultsCount,
+                        totalResultsCount = if (onlyCanyonIds == null) resultSet.totalResultsCount else matchingCanyons.size,
                         catalogSize = catalog.size,
                         descendedIds = catalog.mapNotNullTo(mutableSetOf()) { item -> item.id.takeIf { item.isDescended } },
                     )
@@ -261,10 +262,11 @@ class MapViewModel @Inject constructor(
 
     /**
      * Shows the canyons of the search [criteria] (its name, filters and the position its distances
-     * start from); [withoutForbidden] leaves out the canyons that cannot be planned (a day of a stay).
+     * start from); [withoutForbidden] leaves out the canyons that cannot be planned (a day of a stay),
+     * [onlyCanyonIds] keeps only those the flow filter of the list kept.
      */
-    fun setCriteria(criteria: SearchCriteria, withoutForbidden: Boolean = false) {
-        criteriaFlow.value = MapCriteria(criteria, withoutForbidden)
+    fun setCriteria(criteria: SearchCriteria, withoutForbidden: Boolean = false, onlyCanyonIds: Set<Int>? = null) {
+        criteriaFlow.value = MapCriteria(criteria, withoutForbidden, onlyCanyonIds)
         _uiState.update { it.copy(criteria = criteria, error = null) }
     }
 
@@ -295,7 +297,7 @@ class MapViewModel @Inject constructor(
     }
 }
 
-private data class MapCriteria(val criteria: SearchCriteria, val withoutForbidden: Boolean)
+private data class MapCriteria(val criteria: SearchCriteria, val withoutForbidden: Boolean, val onlyCanyonIds: Set<Int>?)
 
 private data class MapCatalogState(
     val mapCanyons: List<CanyonSummary>,
