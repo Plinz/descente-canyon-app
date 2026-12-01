@@ -654,12 +654,20 @@ mesures indépendantes des seuils ; sur l'exactitude, il reste dans le bruit des
 * Les orages très locaux d'été restent la principale source de gros débits manqués. Les
   pluviomètres réduisent ce problème en France et en Suisse, pas encore en Espagne ni en Italie :
   AEMET demande une clé API, et les réseaux italiens sont régionaux.
-* Avant 05:44 UTC, la pluie de la veille aux postes automatiques n'est pas publiée. Le modèle s'en
+* Avant la publication du fichier horaire du jour (05:44 UTC en été, 06:44 UTC en hiver, parfois
+  bien plus tard), la pluie de la veille aux postes automatiques n'est pas connue. Le modèle s'en
   passe, au prix de +0,0008 de RPS.
-* Avant la publication du fichier quotidien Météo-France (05:56 UTC, relu après 06:15 UTC, soit
-  vers 8 h en été), celui de la veille s'arrête à J-3 : l'app n'a alors aucun pluviomètre
-  quotidien (le modèle a appris à se passer des postes automatiques, pas de ceux-là). Laissé tel
-  quel (novembre 2026) : cela ne concerne que les estimations du petit matin.
+* Avant la publication du fichier quotidien Météo-France du jour (05:56 UTC en été, vers 06:56 UTC
+  en hiver, et 10:34 UTC le 1er décembre 2026), celui de la veille s'arrête à J-3 : l'estimation n'a
+  alors aucun pluviomètre quotidien (le modèle a appris à se passer des postes automatiques, pas de
+  ceux-là). Le serveur relit donc chaque fichier, au plus toutes les heures et par requête
+  conditionnelle (304 s'il n'a pas changé), tant qu'il ne contient pas le jour que lit le modèle
+  (J-2 pour le quotidien, la veille pour l'horaire et pour MeteoSwiss), puis le garde jusqu'au
+  lendemain. Jusqu'au 1er décembre 2026, une copie prise après 06:15 UTC passait pour celle du jour :
+  en hiver, celle du passage de 06:40 était encore celle de la veille et restait toute la journée.
+  Le 1er décembre, 1 799 canyons français sur environ 1 870 ont ainsi été estimés sans pluviomètre
+  (Ray, Gréolières : « Très gros à crue » au lieu de « Gros à très gros »). Les passages de 00:20 et
+  de 06:40 UTC précèdent toujours la publication du jour en hiver : leurs estimations s'en passent.
 * ECMWF IFS 9 km (historique depuis 2017, identique en prévision) reste à tester : pas besoin de
   clé payante, son historique est dans les données ouvertes d'Open-Meteo sur AWS (fichiers
   `data/ecmwf_ifs/`, grille réduite O1280). Gain attendu faible pour la même raison que le CAPE.

@@ -8,8 +8,12 @@
   hours left out);
 * MeteoSwiss SwissMetNet (CHS_<abbr>) and precipitation (CHP_<abbr>) stations, daily file.
 
-The server reads each file once a day for every canyon, where every phone used to download the
-7 to 33 MB hourly file of its department.
+The server reads each file for every canyon, where every phone used to download the 7 to 33 MB
+hourly file of its department. A copy is kept until it holds the day the features read (the
+daily file's J-2, the hourly file's yesterday, MeteoSwiss's yesterday), then for the rest of the
+day: the publication times move (an hour later in UTC in winter, hours late on some days), so no
+clock time says when a file is new. An incomplete copy is checked again every hour at most, with
+If-Modified-Since: an unchanged file costs a 304.
 """
 from __future__ import annotations
 
@@ -17,11 +21,14 @@ import gzip
 import io
 import json
 import math
+import re
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
-from datetime import date, datetime, time as dtime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 METEO_FRANCE_DAILY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_{dept}_latest-{first}-{last}_RR-T-Vent.csv.gz"
 METEO_FRANCE_HOURLY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/H_{dept}_latest-{first}-{last}.csv.gz"
@@ -30,10 +37,19 @@ KEEP_DAYS = 35
 MIN_HOURS = 18
 DAY_HOURS = 24
 MISSING_HOUR_RAIN_FACTOR = 0.125
-PUBLICATION_TIME_UTC = dtime(6, 15)
+# The last day of the daily file the features read (meteofrance.features_for: J-2).
+DAILY_LAST_DAY_LAG = 2
+RECHECK_S = 3600
 EPOCH = date(1970, 1, 1)
 
-FetchStream = Callable[[str], io.BufferedIOBase | None]
+
+class _NotModified:
+    def __repr__(self) -> str:
+        return "NOT_MODIFIED"
+
+
+# What [http_stream] returns for a 304: the file has not changed since If-Modified-Since.
+NOT_MODIFIED: Any = _NotModified()
 
 
 def department_of(code: str) -> str:
@@ -48,14 +64,25 @@ def epoch_day(day: date) -> int:
     return (day - EPOCH).days
 
 
-def http_stream(url: str, user_agent: str, timeout: int = 300):
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
+def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since: str | None = None):
+    """The response, None for a 404, NOT_MODIFIED for a 304."""
+    headers = {"User-Agent": user_agent}
+    if if_modified_since:
+        headers["If-Modified-Since"] = if_modified_since
+    request = urllib.request.Request(url, headers=headers)
     try:
         return urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None
+        if error.code == 304:
+            return NOT_MODIFIED
         raise
+
+
+def last_modified(response) -> str | None:
+    headers = getattr(response, "headers", None)
+    return headers.get("Last-Modified") if headers is not None else None
 
 
 def parse_meteo_france_daily(lines: Iterable[str], first_day: date) -> dict[str, dict[int, float]]:
@@ -140,89 +167,157 @@ def parse_meteo_swiss(text: str) -> dict[int, float]:
     return output
 
 
-class GaugeTables:
-    """Tables of the day, read once and kept on disk (re-read once today's files are published)."""
+# A download: (table, url, Last-Modified), NOT_MODIFIED, or None when there is no file.
+Fetched = tuple[dict, str, str | None] | Any | None
 
-    def __init__(self, directory: Path, open_url: Callable[[str], object | None], clock: Callable[[], float] = time.time) -> None:
+
+class GaugeTables:
+    """The tables of the day, kept on disk as {table, url, lastModified, checkedAt}: read again
+    until they hold the day the features read (see the module docstring)."""
+
+    def __init__(self, directory: Path, open_url: Callable[..., Any], clock: Callable[[], float] = time.time) -> None:
         self.directory = directory
+        # open_url(url, if_modified_since=None): the response, None (404) or NOT_MODIFIED (304).
         self.open_url = open_url
         self.clock = clock
         directory.mkdir(parents=True, exist_ok=True)
         self.downloads = 0
+        self.not_modified = 0
         self.errors: list[str] = []
+        # Tables still without the day the features read after this run.
+        self.incomplete: list[str] = []
         self._memory: dict[tuple[str, date], dict] = {}
 
-    def _fresh(self, path: Path) -> bool:
-        if not path.exists():
-            return False
-        now = datetime.fromtimestamp(self.clock(), timezone.utc)
-        publication = datetime.combine(now.date(), PUBLICATION_TIME_UTC, tzinfo=timezone.utc)
-        return now < publication or path.stat().st_mtime >= publication.timestamp()
+    def _files(self, key: str) -> list[Path]:
+        pattern = re.compile(re.escape(key) + r"_\d{4}-\d{2}-\d{2}\.json")
+        return sorted(p for p in self.directory.glob(f"{key}_*.json") if pattern.fullmatch(p.name))
 
-    def _cached(self, key: str, today: date, build: Callable[[], dict | None]) -> dict:
+    def _load(self, path: Path) -> dict | None:
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        if isinstance(data, dict) and "table" in data and "checkedAt" in data:
+            return data
+        # A copy kept before 2026-12-01: the table alone, checked when it was written.
+        return {"table": data, "url": None, "lastModified": None, "checkedAt": path.stat().st_mtime}
+
+    def _cached(
+        self,
+        key: str,
+        today: date,
+        fetch: Callable[[str | None, str | None], Fetched],
+        complete: Callable[[dict], bool],
+        carry: Callable[[dict], dict] = lambda table: table,
+    ) -> dict:
+        """The table of [key] for [today]. [fetch](url, lastModified) downloads it (conditionally
+        when the url is the one kept); [complete] says whether it holds the day the features read;
+        [carry] is what an older day's table is worth today when its file has not changed."""
         if (key, today) in self._memory:
             return self._memory[(key, today)]
         path = self.directory / f"{key}_{today.isoformat()}.json"
-        if self._fresh(path):
-            table = json.loads(path.read_text())
-        else:
+        entry = self._load(path) if path.exists() else None
+        if entry is None:
+            # A new day: start from the last copy, the file may not have changed since.
+            older = next((e for e in map(self._load, reversed([p for p in self._files(key) if p != path])) if e), None)
+            entry = {
+                "table": carry(older["table"]) if older else {},
+                "url": older["url"] if older else None,
+                "lastModified": older["lastModified"] if older else None,
+                "checkedAt": None,
+            }
+        now = self.clock()
+        checked = entry["checkedAt"]
+        if checked is None or (not complete(entry["table"]) and now - checked >= RECHECK_S):
             try:
-                built = build()
+                fetched = fetch(entry["url"], entry["lastModified"])
             except Exception as error:  # noqa: BLE001 - a missing file leaves its stations out
                 self.errors.append(f"{key}: {error!r}"[:200])
-                built = None
-            if built is None:
-                table = json.loads(path.read_text()) if path.exists() else {}
-            else:
-                for old in self.directory.glob(f"{key}_*.json"):
-                    old.unlink()
-                path.write_text(json.dumps(built))
-                table = built
-        self._memory[(key, today)] = table
-        return table
+                fetched = None
+            if fetched is NOT_MODIFIED:
+                self.not_modified += 1
+            elif fetched is not None:
+                entry["table"], entry["url"], entry["lastModified"] = fetched
+            entry["checkedAt"] = now
+            self._save(key, path, entry)
+        if not complete(entry["table"]):
+            self.incomplete.append(key)
+        self._memory[(key, today)] = entry["table"]
+        return entry["table"]
 
-    def _gz_lines(self, url_template: str, dept: str, today: date):
-        for first, last in ((today.year - 1, today.year), (today.year, today.year + 1)):
-            response = self.open_url(url_template.format(dept=dept, first=first, last=last))
-            if response is None:
-                continue
-            self.downloads += 1
-            return io.TextIOWrapper(gzip.GzipFile(fileobj=response), encoding="utf-8", errors="replace")
+    def _save(self, key: str, path: Path, entry: dict) -> None:
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(entry))
+        part.replace(path)
+        for old in self._files(key):
+            if old != path:
+                old.unlink()
+
+    def _download(self, urls: list[str], known_url: str | None, since: str | None):
+        """(url, response) of the first file found, NOT_MODIFIED, or None."""
+        for url in urls:
+            response = self.open_url(url, if_modified_since=since if url == known_url else None)
+            if response is NOT_MODIFIED:
+                return NOT_MODIFIED
+            if response is not None:
+                self.downloads += 1
+                return url, response
         return None
 
+    def _gz_table(
+        self, url_template: str, dept: str, today: date, parse: Callable[[Iterable[str]], dict]
+    ) -> Callable[[str | None, str | None], Fetched]:
+        spans = ((today.year - 1, today.year), (today.year, today.year + 1))
+        urls = [url_template.format(dept=dept, first=first, last=last) for first, last in spans]
+
+        def fetch(known_url: str | None, since: str | None) -> Fetched:
+            found = self._download(urls, known_url, since)
+            if found is None or found is NOT_MODIFIED:
+                return found
+            url, response = found
+            with response, io.TextIOWrapper(gzip.GzipFile(fileobj=response), encoding="utf-8", errors="replace") as lines:
+                return parse(lines), url, last_modified(response)
+
+        return fetch
+
     def daily(self, dept: str, today: date) -> dict[str, dict[int, float]]:
-        def build():
-            lines = self._gz_lines(METEO_FRANCE_DAILY, dept, today)
-            if lines is None:
-                return None
-            with lines:
-                table = parse_meteo_france_daily(lines, today - timedelta(days=KEEP_DAYS))
+        def parse(lines: Iterable[str]) -> dict:
+            table = parse_meteo_france_daily(lines, today - timedelta(days=KEEP_DAYS))
             return {code: {str(d): v for d, v in days.items()} for code, days in table.items()}
+
+        last_day = epoch_day(today) - DAILY_LAST_DAY_LAG
+
+        def complete(table: dict) -> bool:
+            return any(int(day) >= last_day for days in table.values() for day in days)
+
         key = ("FRint_" + dept, today)
         if key not in self._memory:
-            self._memory[key] = {code: {int(d): v for d, v in days.items()} for code, days in self._cached(f"FR_{dept}", today, build).items()}
+            table = self._cached(f"FR_{dept}", today, self._gz_table(METEO_FRANCE_DAILY, dept, today, parse), complete)
+            self._memory[key] = {code: {int(d): v for d, v in days.items()} for code, days in table.items()}
         return self._memory[key]
 
     def hourly(self, dept: str, today: date) -> dict[str, float]:
-        def build():
-            lines = self._gz_lines(METEO_FRANCE_HOURLY, dept, today)
-            if lines is None:
-                return None
-            with lines:
-                return parse_meteo_france_hourly(lines, today)
-        return self._cached(f"FRH_{dept}", today, build)
+        # Yesterday's sums: an older day's table says nothing about today, even from the same file.
+        return self._cached(
+            f"FRH_{dept}", today, self._gz_table(METEO_FRANCE_HOURLY, dept, today, lambda lines: parse_meteo_france_hourly(lines, today)),
+            complete=bool, carry=lambda table: {},
+        )
 
     def swiss(self, code: str, today: date) -> dict[int, float]:
-        def build():
-            network = "ogd-smn" if code.startswith("CHS_") else "ogd-smn-precip"
-            abbr = code.split("_", 1)[1].lower()
-            response = self.open_url(METEO_SWISS.format(network=network, abbr=abbr))
-            if response is None:
-                return None
-            self.downloads += 1
+        network = "ogd-smn" if code.startswith("CHS_") else "ogd-smn-precip"
+        url = METEO_SWISS.format(network=network, abbr=code.split("_", 1)[1].lower())
+
+        def fetch(known_url: str | None, since: str | None) -> Fetched:
+            found = self._download([url], known_url, since)
+            if found is None or found is NOT_MODIFIED:
+                return found
+            _, response = found
             with response:
-                return {str(d): v for d, v in parse_meteo_swiss(response.read().decode("iso-8859-1")).items()}
-        return {int(d): v for d, v in self._cached(code, today, build).items()}
+                table = {str(d): v for d, v in parse_meteo_swiss(response.read().decode("iso-8859-1")).items()}
+            return table, url, last_modified(response)
+
+        yesterday = str(epoch_day(today) - 1)
+        return {int(d): v for d, v in self._cached(code, today, fetch, lambda table: yesterday in table).items()}
 
     def rain_for(self, codes: list[str], today: date) -> tuple[dict[str, dict[int, float]], dict[str, float]]:
         """(daily rain by station and day, yesterday's rain at the automatic gauges) of [codes]."""

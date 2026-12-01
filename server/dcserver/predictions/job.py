@@ -72,7 +72,8 @@ class Sources:
     """Network access of the job (replaced by fakes in the tests)."""
 
     fetch_json: W.FetchJson
-    open_url: Callable[[str], Any]
+    # open_url(url, if_modified_since=None): the response, None (404) or gauges.NOT_MODIFIED (304).
+    open_url: Callable[..., Any]
     fetch_text: Callable[[str], str]
     clock: Callable[[], float] = time.time
     sleep: Callable[[float], None] = time.sleep
@@ -82,8 +83,8 @@ def default_sources(settings: Settings) -> Sources:
     def fetch_json(url: str, params: dict) -> dict:
         return W.http_fetch_json(url, params, settings.user_agent)
 
-    def open_url(url: str):
-        return G.http_stream(url, settings.user_agent)
+    def open_url(url: str, if_modified_since: str | None = None):
+        return G.http_stream(url, settings.user_agent, if_modified_since=if_modified_since)
 
     def fetch_text(url: str) -> str:
         request = urllib.request.Request(url, headers={"User-Agent": settings.user_agent})
@@ -577,8 +578,13 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
         daily_rain, automatic = {}, {}
         report["gaugeError"] = repr(error)[:300]
     report["gauges"] = {
-        "stations": len(codes), "withDailyRain": len(daily_rain), "automatic": len(automatic),
-        "downloads": tables.downloads, "errors": tables.errors[:20],
+        "stations": len(codes), "withDailyRain": len(daily_rain),
+        # The stations the features can read: with the daily file's last day (J-2).
+        "withLastDay": sum(1 for days in daily_rain.values() if W.epoch_day(today_utc) - G.DAILY_LAST_DAY_LAG in days),
+        "automatic": len(automatic),
+        "downloads": tables.downloads, "notModified": tables.not_modified,
+        # Files still without the day the features read (not published yet): checked again hourly.
+        "incomplete": len(tables.incomplete), "incompleteFiles": tables.incomplete[:20], "errors": tables.errors[:20],
     }
     grid = RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1))
     entries: dict[str, Any] = {}

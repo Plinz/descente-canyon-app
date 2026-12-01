@@ -97,7 +97,7 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW) -> J.Sourc
         pages.append(url)
         return debits
 
-    return J.Sources(fetch_json=fake, open_url=lambda url: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
+    return J.Sources(fetch_json=fake, open_url=lambda url, if_modified_since=None: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
 
 
 @pytest.fixture

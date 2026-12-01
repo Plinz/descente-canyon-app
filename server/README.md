@@ -295,7 +295,12 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   couvrir, les canyons les plus signalés d'abord), dans ce que les passages suivants de la journée
   laissent (`DC_OPENMETEO_RESERVE`, 2 500).
 - **Pluviomètres** : fichiers quotidiens et horaires de Météo-France (48 départements) et stations
-  MeteoSwiss, lus une fois par jour pour tous les canyons.
+  MeteoSwiss, lus pour tous les canyons. Les heures de publication bougent (une heure plus tard en UTC
+  l'hiver, plusieurs heures certains jours) : une copie est relue, au plus toutes les heures et par
+  requête conditionnelle (304 si rien n'a changé), tant qu'elle ne contient pas le jour que lit le
+  modèle (J-2 pour le quotidien, la veille pour l'horaire et MeteoSwiss), puis gardée jusqu'au
+  lendemain. Le rapport du passage le dit (`gauges` : `withLastDay` stations utilisables, `downloads`, `notModified`, `incomplete`,
+  `incompleteFiles`).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
