@@ -636,6 +636,9 @@ Search for a canyon and add it to your favorites.</string>
     <string name="weather_heavy_rain_tomorrow">Heavy rain forecast tomorrow (%1$s): the flow can rise sharply.</string>
     <string name="weather_heavy_rain_later">Heavy rain forecast %1$s (%2$s): the flow can rise sharply.</string>
     <string name="prediction_heavy_rain_warning">Heavy rain forecast on these days: the real flow can far exceed this estimate, which mostly follows the reports.</string>
+    <string name="prediction_flow_regulation_releases">Dam releases are possible: the estimate cannot see them. Check before you go.</string>
+    <string name="prediction_flow_regulation_exit">The way out follows a river with dam releases: its flow does not depend on the weather. Check before you go.</string>
+    <string name="prediction_flow_regulation_regulated">Flow set by a dam or a water intake: it can differ from the estimate, and rise if the intake stops.</string>
     <string name="weather_sun_times">Sunrise %1$s · sunset %2$s</string>
     <string name="weather_offline_cached">Offline: forecast downloaded on %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, rain %3$s, %4$s to %5$s</string>

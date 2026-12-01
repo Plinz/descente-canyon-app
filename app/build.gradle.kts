@@ -135,9 +135,10 @@ val syncRuntimeAssets = tasks.register<Sync>("syncRuntimeAssets") {
         into("databases")
     }
     from(generatedCatalogHashesFile)
-    // The server estimates the flows: the APK keeps only what "Comprendre l'estimation" shows of its model.
+    // The server estimates the flows: the APK keeps only what "Comprendre l'estimation" shows of its model,
+    // and the canyons whose flow a dam or an intake changes (shown with the estimate).
     from("../modele_statistique") {
-        include("metrics.json", "canyon_reliability.json")
+        include("metrics.json", "canyon_reliability.json", "canyon_flow_regulation.json")
     }
 }
 

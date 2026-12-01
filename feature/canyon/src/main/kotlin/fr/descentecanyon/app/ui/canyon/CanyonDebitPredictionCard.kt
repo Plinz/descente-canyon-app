@@ -54,6 +54,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.FlowRegulation
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.PredictionConfidence
@@ -142,6 +143,8 @@ fun CanyonDebitPredictionCard(
                 )
             }
 
+            predictions?.flowRegulation?.let { FlowRegulationLine(it) }
+
             if (predictions?.isFromCache == true) {
                 EarlierEstimateLine(predictions, isRefreshing = isLoading)
             }
@@ -197,6 +200,28 @@ fun CanyonDebitPredictionCard(
             }
         }
     }
+}
+
+/**
+ * A dam, an intake or a hydro plant known on this canyon: the estimate does not see what it does.
+ * Releases are said as a warning, a regulated flow as a plain note.
+ */
+@Composable
+internal fun FlowRegulationLine(regulation: FlowRegulation, modifier: Modifier = Modifier) {
+    val isWarning = regulation != FlowRegulation.REGULATED
+    Text(
+        text = stringResource(
+            when (regulation) {
+                FlowRegulation.RELEASES -> R.string.prediction_flow_regulation_releases
+                FlowRegulation.EXIT_RELEASES -> R.string.prediction_flow_regulation_exit
+                FlowRegulation.REGULATED -> R.string.prediction_flow_regulation_regulated
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = if (isWarning) FontWeight.SemiBold else null,
+        color = if (isWarning) LocalDcColors.current.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }
 
 /** Shown with the days still to come of an earlier file: no network, or no newer one yet. */

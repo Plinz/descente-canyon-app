@@ -29,7 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The estimates of the server's file ([ServerPredictionStore]), with the reliability of each canyon
- * from the APK ([DebitModelInfoStore]). The file is checked again every [SERVER_CHECK_AFTER], and
+ * and the dam or intake known on it from the APK ([DebitModelInfoStore]). The file is checked again every [SERVER_CHECK_AFTER], and
  * after [BEHIND_CHECK_AFTER] while a canyon page shows a report the file did not know (the server
  * estimates such a canyon again within a quarter of an hour) or the file kept is an earlier one.
  */
@@ -81,9 +81,15 @@ class DebitPredictionRepositoryImpl @Inject constructor(
         return server(canyonId)?.let { Result.success(it) } ?: Result.failure(AppException(AppError.DataUnavailable))
     }
 
-    /** The server's estimate of [canyonId] in the file kept (the reliability from the APK's walk-forward check). */
+    /**
+     * The server's estimate of [canyonId] in the file kept (the reliability from the APK's walk-forward
+     * check, the dam or intake from its hand-read list).
+     */
     private suspend fun server(canyonId: Int): CanyonDebitPredictions? = withContext(ioDispatcher) {
-        runCatching { serverPredictions.predictions(canyonId, modelInfo.getReliability(canyonId)) }.getOrNull()
+        runCatching {
+            serverPredictions.predictions(canyonId, modelInfo.getReliability(canyonId))
+                ?.copy(flowRegulation = modelInfo.getFlowRegulation(canyonId))
+        }.getOrNull()
     }
 
     /**

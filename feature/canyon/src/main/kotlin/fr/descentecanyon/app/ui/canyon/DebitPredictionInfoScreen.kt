@@ -57,6 +57,7 @@ import fr.descentecanyon.app.domain.model.DebitLiveCheck
 import fr.descentecanyon.app.domain.model.DebitPredictionDriver
 import fr.descentecanyon.app.domain.model.DebitPredictionInfoSummary
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
+import fr.descentecanyon.app.domain.model.FlowRegulation
 import fr.descentecanyon.app.domain.model.PredictionConfidence
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CompactAppBar
@@ -174,7 +175,9 @@ private fun DebitPredictionInfoContent(
         canyonPredictions?.let { predictions ->
             item(key = "basis") { PredictionBasisCard(predictions) }
         }
-        item(key = "trust") { TrustCard(reliability = canyonPredictions?.reliability) }
+        item(key = "trust") {
+            TrustCard(reliability = canyonPredictions?.reliability, flowRegulation = canyonPredictions?.flowRegulation)
+        }
 
         item(key = "more") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,9 +232,12 @@ private fun DebitPredictionInfoContent(
     }
 }
 
-/** What each confidence was worth over the past seasons, then on this canyon when it has been checked. */
+/**
+ * What each confidence was worth over the past seasons, then on this canyon when it has been checked,
+ * and the dam or intake whose effect the estimate does not see.
+ */
 @Composable
-private fun TrustCard(reliability: DebitPredictionReliability?) {
+private fun TrustCard(reliability: DebitPredictionReliability?, flowRegulation: FlowRegulation?) {
     InfoCard(title = stringResource(R.string.prediction_info_trust_title), highlighted = true) {
         Paragraph(stringResource(R.string.prediction_info_trust_intro))
         listOf(
@@ -257,6 +263,7 @@ private fun TrustCard(reliability: DebitPredictionReliability?) {
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+        flowRegulation?.let { FlowRegulationLine(it, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
 

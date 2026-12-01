@@ -127,6 +127,8 @@ data class CanyonDebitPredictions(
     val basis: DebitPredictionBasis? = null,
     /** How often the estimate was right on this canyon over the test seasons, when it has enough reports. */
     val reliability: DebitPredictionReliability? = null,
+    /** A dam, an intake or a hydro plant known to change the flow of this canyon, which the estimate does not see. */
+    val flowRegulation: FlowRegulation? = null,
 ) {
     /** The estimate of [date], if it is one of the days computed. */
     fun forDate(date: LocalDate): DailyDebitPrediction? = predictions.firstOrNull { it.date == date }
@@ -159,6 +161,18 @@ data class DebitPredictionBasis(
 ) {
     /** No report at all on the canyon: the estimate leans on its massif and neighbours. */
     val usesAreaContext: Boolean get() = lastReportDate == null
+}
+
+/** How a dam, an intake or a hydro plant changes the flow of a canyon (hand-read from its sheet and reports). */
+enum class FlowRegulation {
+    /** Water can be released into the canyon, at any time. */
+    RELEASES,
+
+    /** The exit or the way back follows a river with dam releases (the Verdon, for one). */
+    EXIT_RELEASES,
+
+    /** An intake or a dam takes or sets part of the flow: it can be lower than usual, or rise when it stops. */
+    REGULATED,
 }
 
 /** Walk-forward check of the estimate on one canyon: of [reportCount] reports, what was shown was right [shownRight] times. */

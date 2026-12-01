@@ -636,6 +636,9 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="weather_heavy_rain_tomorrow">Starker Regen morgen erwartet (%1$s): Der Wasserstand kann stark steigen.</string>
     <string name="weather_heavy_rain_later">Starker Regen erwartet am %1$s (%2$s): Der Wasserstand kann stark steigen.</string>
     <string name="prediction_heavy_rain_warning">Starker Regen an diesen Tagen erwartet: Der tatsächliche Wasserstand kann diese Schätzung, die vor allem auf den Berichten beruht, deutlich übersteigen.</string>
+    <string name="prediction_flow_regulation_releases">Ablässe aus einem Stausee sind möglich: Die Schätzung sieht sie nicht. Informiere dich vor dem Aufbruch.</string>
+    <string name="prediction_flow_regulation_exit">Der Ausstieg folgt einem Fluss mit Stauseeablässen: Sein Abfluss hängt nicht vom Wetter ab. Informiere dich vor dem Aufbruch.</string>
+    <string name="prediction_flow_regulation_regulated">Abfluss durch eine Staumauer oder Wasserfassung geregelt: Er kann von der Schätzung abweichen und steigen, wenn die Fassung abschaltet.</string>
     <string name="weather_sun_times">Sonnenaufgang %1$s · Sonnenuntergang %2$s</string>
     <string name="weather_offline_cached">Offline: Vorhersage vom %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, Regen %3$s, %4$s bis %5$s</string>

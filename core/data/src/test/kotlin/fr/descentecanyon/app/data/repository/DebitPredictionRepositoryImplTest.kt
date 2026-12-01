@@ -5,6 +5,7 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.Debit
+import fr.descentecanyon.app.domain.model.FlowRegulation
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import io.mockk.coEvery
@@ -37,7 +38,10 @@ class DebitPredictionRepositoryImplTest {
         install(javaClass.classLoader!!.getResourceAsStream("backend/predictions.json.gz")!!.use { it.readBytes() }, "fixture")
     }
     private val appServer = mockk<AppServerRepository> { coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit) }
-    private val modelInfo = mockk<DebitModelInfoStore> { coEvery { getReliability(any()) } returns null }
+    private val modelInfo = mockk<DebitModelInfoStore> {
+        coEvery { getReliability(any()) } returns null
+        coEvery { getFlowRegulation(any()) } returns null
+    }
     private val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
     private val repository = DebitPredictionRepositoryImpl(modelInfo, store, appServer, online, clock, UnconfinedTestDispatcher())
 
@@ -54,6 +58,13 @@ class DebitPredictionRepositoryImplTest {
         assertFalse(predictions.isFromCache)
         assertEquals(LocalDate.of(2026, 11, 25), predictions.predictions.first().date)
         coVerify { appServer.refreshIfOlderThan(DebitPredictionRepositoryImpl.SERVER_CHECK_AFTER) }
+    }
+
+    @Test
+    fun `the dam or intake known on a canyon comes with its estimate`() = runTest {
+        coEvery { modelInfo.getFlowRegulation(23222) } returns FlowRegulation.RELEASES
+
+        assertEquals(FlowRegulation.RELEASES, repository.getPredictions(detail(23222, null)).getOrThrow().flowRegulation)
     }
 
     @Test

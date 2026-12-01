@@ -647,6 +647,9 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="weather_heavy_rain_tomorrow">Fortes pluies prévues demain (%1$s) : le débit peut monter fortement.</string>
     <string name="weather_heavy_rain_later">Fortes pluies prévues %1$s (%2$s) : le débit peut monter fortement.</string>
     <string name="prediction_heavy_rain_warning">Fortes pluies prévues sur ces jours : le débit réel peut dépasser largement cette estimation, faite surtout d\'après les signalements.</string>
+    <string name="prediction_flow_regulation_releases">Lâchers de barrage possibles : l\'estimation ne les voit pas. Renseignez-vous avant de partir.</string>
+    <string name="prediction_flow_regulation_exit">La sortie suit une rivière à lâchers de barrage : son débit ne dépend pas de la météo. Renseignez-vous avant de partir.</string>
+    <string name="prediction_flow_regulation_regulated">Débit réglé par un barrage ou une prise d\'eau : il peut s\'écarter de l\'estimation, et monter si la prise d\'eau s\'arrête.</string>
     <string name="weather_sun_times">Lever du soleil %1$s · coucher %2$s</string>
     <string name="weather_offline_cached">Hors connexion : prévisions téléchargées le %1$s</string>
     <string name="weather_day_description">%1$s : %2$s, pluie %3$s, %4$s à %5$s</string>

@@ -6,6 +6,7 @@ import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.model.DebitPredictionDriver
 import fr.descentecanyon.app.domain.model.DebitPredictionInfoSummary
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
+import fr.descentecanyon.app.domain.model.FlowRegulation
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,8 +18,9 @@ import kotlinx.serialization.json.Json
 
 /**
  * What the APK knows of the model the server estimates with (modele_statistique/, written by
- * scripts/debit_model/export_app_assets.py): its training facts for "Comprendre l'estimation" and
- * how often it was right on each canyon over the test seasons.
+ * scripts/debit_model/export_app_assets.py): its training facts for "Comprendre l'estimation", how
+ * often it was right on each canyon over the test seasons, and the canyons whose flow a dam or an
+ * intake changes (canyon_flow_regulation.json, read by hand from the sheets and reports).
  */
 @Singleton
 class DebitModelInfoStore @Inject constructor(
@@ -33,6 +35,9 @@ class DebitModelInfoStore @Inject constructor(
 
     @Volatile
     private var cachedReliability: ReliabilityDto? = null
+
+    @Volatile
+    private var cachedRegulation: Map<Int, FlowRegulation>? = null
 
     suspend fun getMetricsSummary(): DebitPredictionInfoSummary {
         cachedSummary?.let { return it }
@@ -57,11 +62,20 @@ class DebitModelInfoStore @Inject constructor(
         )
     }
 
-    private suspend inline fun <reified T> loadJsonAsset(path: String): T {
-        val payload = withContext(ioDispatcher) {
-            context.assets.open(path).bufferedReader().use { it.readText() }
+    /** What a dam or an intake does to the flow of [canyonId], null when none is known. */
+    suspend fun getFlowRegulation(canyonId: Int): FlowRegulation? {
+        val table = cachedRegulation ?: mutex.withLock {
+            cachedRegulation ?: runCatching { flowRegulationTable(json, readAsset(FLOW_REGULATION_ASSET_PATH)) }
+                .getOrElse { emptyMap() }
+                .also { cachedRegulation = it }
         }
-        return json.decodeFromString(payload)
+        return table[canyonId]
+    }
+
+    private suspend inline fun <reified T> loadJsonAsset(path: String): T = json.decodeFromString(readAsset(path))
+
+    private suspend fun readAsset(path: String): String = withContext(ioDispatcher) {
+        context.assets.open(path).bufferedReader().use { it.readText() }
     }
 
     private fun MetricsDto.toDomain(): DebitPredictionInfoSummary = DebitPredictionInfoSummary(
@@ -105,6 +119,7 @@ class DebitModelInfoStore @Inject constructor(
     private companion object {
         const val METRICS_ASSET_PATH = "metrics.json"
         const val RELIABILITY_ASSET_PATH = "canyon_reliability.json"
+        const val FLOW_REGULATION_ASSET_PATH = "canyon_flow_regulation.json"
 
         /** Watershed descriptors whose name says nothing of it (feature_spec.json). */
         val WATERSHED_FEATURES = setOf(
@@ -137,3 +152,15 @@ private data class RuntimeLookupMetadataDto(val regionCount: Int, val massifCoun
 /** `canyon_reliability.json` (export_app_assets.py): canyon id -> [reports, shown right]. */
 @Serializable
 private data class ReliabilityDto(val firstYear: Int = 0, val lastYear: Int = 0, val canyons: Map<String, List<Int>> = emptyMap())
+
+/** `canyon_flow_regulation.json`: canyon id -> FlowRegulation name. */
+@Serializable
+private data class FlowRegulationDto(val canyons: Map<String, String> = emptyMap())
+
+/** The canyons of `canyon_flow_regulation.json` [payload] (an unknown id or kind is skipped). */
+internal fun flowRegulationTable(json: Json, payload: String): Map<Int, FlowRegulation> =
+    json.decodeFromString<FlowRegulationDto>(payload).canyons.mapNotNull { (id, kind) ->
+        val canyonId = id.toIntOrNull() ?: return@mapNotNull null
+        val regulation = FlowRegulation.entries.firstOrNull { it.name == kind } ?: return@mapNotNull null
+        canyonId to regulation
+    }.toMap()

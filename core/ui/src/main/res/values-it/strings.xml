@@ -647,6 +647,9 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="weather_heavy_rain_tomorrow">Piogge forti previste domani (%1$s): la portata può salire molto.</string>
     <string name="weather_heavy_rain_later">Piogge forti previste %1$s (%2$s): la portata può salire molto.</string>
     <string name="prediction_heavy_rain_warning">Piogge forti previste in questi giorni: la portata reale può superare di molto questa stima, basata soprattutto sulle segnalazioni.</string>
+    <string name="prediction_flow_regulation_releases">Sono possibili rilasci da una diga: la stima non li vede. Informati prima di partire.</string>
+    <string name="prediction_flow_regulation_exit">L\'uscita segue un fiume soggetto ai rilasci di una diga: la sua portata non dipende dal meteo. Informati prima di partire.</string>
+    <string name="prediction_flow_regulation_regulated">Portata regolata da una diga o da una presa d\'acqua: può scostarsi dalla stima e salire se la presa si ferma.</string>
     <string name="weather_sun_times">Alba %1$s · tramonto %2$s</string>
     <string name="weather_offline_cached">Offline: previsioni scaricate il %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, pioggia %3$s, da %4$s a %5$s</string>
