@@ -35,7 +35,8 @@ class AuthRepositoryImplTest {
 
     @Test
     fun `login failure is typed and keeps the user disconnected`() = runTest {
-        siteClient.onPost(SiteUrls.LOGIN, SitePages.anonymous())
+        siteClient.onGet(SiteUrls.FORUM_LOGIN, SitePages.forumLoginForm())
+        siteClient.onPost(SitePages.FORUM_LOGIN_ACTION, SitePages.forumLoginForm(error = "Mot de passe incorrect."))
 
         val result = repository.login("user", "wrong")
 
@@ -45,7 +46,7 @@ class AuthRepositoryImplTest {
 
     @Test
     fun `login success connects the user`() = runTest {
-        siteClient.onPost(SiteUrls.LOGIN, SitePages.loggedIn("antoine"))
+        siteClient.scriptForumLogin("antoine")
 
         assertTrue(repository.login(" antoine ", "secret").isSuccess)
         assertEquals(AuthState.Connected("antoine"), repository.authState.first())
@@ -53,7 +54,7 @@ class AuthRepositoryImplTest {
 
     @Test
     fun `logout clears the stored session`() = runTest {
-        siteClient.onPost(SiteUrls.LOGIN, SitePages.loggedIn("antoine"))
+        siteClient.scriptForumLogin("antoine")
         repository.login("antoine", "secret")
 
         repository.logout()
@@ -64,7 +65,7 @@ class AuthRepositoryImplTest {
 
     @Test
     fun `logout forgets the copy of the reports of the account`() = runTest {
-        siteClient.onPost(SiteUrls.LOGIN, SitePages.loggedIn("antoine"))
+        siteClient.scriptForumLogin("antoine")
         repository.login("antoine", "secret")
 
         repository.logout()

@@ -11,6 +11,10 @@ object SiteUrls {
     const val FORUM_ACTIVE_TOPICS = "$BASE_URL/forums/search.php?search_id=active_topics"
     const val FORUM_CATEGORIES = "$BASE_URL/forums/"
 
+    /** The forum's account page: phpBB login (with "Se souvenir de moi") and logout. */
+    const val FORUM_ACCOUNT = "$BASE_URL/forums/ucp.php"
+    const val FORUM_LOGIN = "$FORUM_ACCOUNT?mode=login"
+
     /** The account of the logged-in member: account name, e-mail address, password. */
     const val MY_ACCOUNT = "$BASE_URL/perso"
 
