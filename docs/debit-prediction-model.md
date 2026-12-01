@@ -252,6 +252,34 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### v9 testée (01/12/2026) : labels relus et trois graines CatBoost, pas mise en service
+
+La v9 reprend la v8 avec deux changements : les 48 reports exclus à la relecture du 30/11 (voir
+« Nettoyage du jeu de données ») et un CatBoost qui est la moyenne de trois graines (7, 8, 9),
+fusionnées avec `catboost.sum_models` en un seul fichier d'arbres. Comparaison appariée sur les
+36 246 mêmes reports de test (les 19 exclus retirés des deux côtés), intervalles par bootstrap des
+canyons :
+
+| RPS | J0 v8 | J0 v9 | J+1 v8 | J+1 v9 |
+| --- | ---: | ---: | ---: | ---: |
+| Arbres seuls | 0,03771 | 0,03752 | 0,03918 | 0,03894 |
+| Modèle servi (arbres + réseau) | 0,03722 | 0,03718 | 0,03870 | 0,03864 |
+| Écart du modèle servi, IC 95 % | | −0,00004 [−0,00011 ; +0,00004] | | −0,00006 [−0,00014 ; +0,00004] |
+
+Par période, l'écart à J0 est de +0,00002 / −0,00013 / −0,00002 (2023 / 2024 / 2025-2026). Les
+trois graines améliorent les arbres seuls (−0,0002), mais le réseau, déjà moyenné sur trois graines,
+apportait la même réduction de variance : la moyenne servie ne gagne plus rien de mesurable. Avec
+les seuils de chaque version, sur les mêmes reports, l'exactitude passe de 75,6 % à 76,0 %, le
+rappel GROS+ de 67,9 % à 65,0 % et la précision GROS+ de 55,8 % à 58,2 % : c'est un déplacement du
+compromis par le réglage des seuils, à coût égal (0,363 des deux côtés). Les arbres de la v9 pèsent
+trois fois plus lourd (15 Mo au lieu de 5) et le calcul du serveur prend 2,5 s de plus pour 15 000
+lignes. Sans gain mesurable, la v8 reste en service et l'entraînement garde une seule graine.
+
+Le RPS non apparié de la v9 (0,03718 contre 0,03746 pour la v8) paraît meilleur. Ce n'est pas un
+gain du modèle : les 19 reports retirés du test avaient un RPS moyen de 0,49 (13 fois la moyenne),
+le modèle ne pouvait que se tromper sur ces faux niveaux. La fusion des
+graines est gardée en patch avec les fichiers exportés dans `build/debit-model/export-v9/` (local).
+
 ### v8 (21/11/2026) : J+1/J+2 avec les reports vraiment connus
 
 Le modèle J+1/J+2 apprend maintenant avec les reports du canyon connus le matin d'aujourd'hui
@@ -457,6 +485,18 @@ RPS par doublement des données.
   localement : `build/debit-model/audit/suspicious_reports.csv`), dont une minorité d'erreurs réelles. Les 941
   décisions manuelles et le filtre des messages ont déjà retiré l'essentiel. Une version élargie du
   filtre ne trouve qu'une vingtaine de cas de plus.
+* Relecture manuelle de ces 312 reports (30/11/2026, décisions dans `observation_overrides.json`,
+  détail ligne à ligne dans `build/debit-model/audit/suspicious_reports_review-2026-11-30.csv`) :
+  48 exclus, 264 gardés. Les exclus sont des messages postés avec un niveau (objet perdu,
+  rééquipement, accès, accident, annonce de groupe, spam), des niveaux démentis par leur propre
+  commentaire (« DC- », « débit parfait », « tout se fait hors d'eau », « sec comme d'habitude » noté
+  CORRECT pour le Verdon) et deux canyons remplis par une avalanche notés CRUE. Règle retenue : on
+  n'exclut que sur une preuve dans le commentaire. Un commentaire qui ne parle pas de l'eau ne suffit
+  pas, même pour un TRÈS GROS descendu que la météo juge à moins de 2 % (22 cas gardés). Les
+  lâchers de barrage, orages, coulées et captages décrits sont gardés : ce sont de vrais débits que
+  la météo ne voit pas. Effet attendu sur les métriques : nul (0,03 % des labels) ; l'intérêt est de
+  ne plus apprendre de faux événements sur ces canyons. Mesuré avec la v9 (voir « v9 testée ») :
+  nul en effet. Les exclusions s'appliqueront au prochain réentraînement.
 * Retirer ou dépondérer les labels « improbables » n'améliore pas et tend à dégrader (+0,0003 à
   +0,0004 de RPS sur 2024) : ces cas portent l'incertitude réelle que le modèle doit apprendre.
 * Les reports « non parcouru » (5,7 % des lignes) ont une erreur 3,6 fois plus forte, mais ils portent
@@ -623,5 +663,11 @@ mesures indépendantes des seuils ; sur l'exactitude, il reste dans le bruit des
 * ECMWF IFS 9 km (historique depuis 2017, identique en prévision) reste à tester : pas besoin de
   clé payante, son historique est dans les données ouvertes d'Open-Meteo sur AWS (fichiers
   `data/ecmwf_ifs/`, grille réduite O1280). Gain attendu faible pour la même raison que le CAPE.
-* Les lâchers de barrages et les prises d'eau ne sont pas modélisés.
+* Les lâchers de barrages et les prises d'eau ne sont pas modélisés. L'app le dit sur les canyons
+  où on les connaît (`modele_statistique/canyon_flow_regulation.json`, relu à la main le 30/11/2026
+  dans les fiches et les reports, plus les retenues en amont des descripteurs de bassin) : 103 avec
+  des lâchers possibles dans le canyon, 15 dont la sortie suit une rivière à lâchers (le Verdon
+  surtout), 103 dont un barrage ou une prise d'eau prélève ou règle le débit. La carte d'estimation
+  et « Comprendre l'estimation » l'affichent ; le modèle ne lit pas cette liste (les descripteurs de
+  barrages testés n'ont rien apporté, voir ci-dessus).
 * Le label reste une appréciation humaine, relative au canyon et au groupe.
