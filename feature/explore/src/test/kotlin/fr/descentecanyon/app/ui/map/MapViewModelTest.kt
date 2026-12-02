@@ -4,9 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.CotationRating
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.MapPosition
+import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.repository.CanyonRepository
+import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.usecase.SearchCanyonsUseCase
@@ -17,6 +21,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -37,6 +42,39 @@ class MapViewModelTest {
     private val searchCanyonsUseCase = SearchCanyonsUseCase(canyonRepository, noOutings())
     private val toggleFavoriteUseCase = ToggleFavoriteUseCase(favoritesRepository)
     private val preferences = FakePreferencesRepository()
+    private val predictions = mockk<DebitPredictionRepository> {
+        every { observeServerEstimates(any(), any()) } returns flowOf(emptyMap())
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `the cards of the map get the estimate of the list's day, none for a day not estimated`() = runTest {
+        every { canyonRepository.observeSearchCatalog() } returns flowOf(
+            listOf(catalogItem(id = 1, nom = "riolan"), catalogItem(id = 2, nom = "aiglun")),
+        )
+        val day = LocalDate.of(2026, 7, 14)
+        val estimate = DailyDebitPrediction(
+            date = day,
+            horizonDays = 0,
+            level = PredictedDebitLevel.MEDIUM,
+            probabilities = emptyMap(),
+            highThreshold = 0.3,
+            ordinalLevel = NiveauDebit.CORRECT,
+        )
+        every { predictions.observeServerEstimates(listOf(1, 2), day) } returns flowOf(mapOf(2 to estimate))
+        val viewModel = mapViewModel()
+        advanceUntilIdle()
+        // No day given yet: no estimate read.
+        assertEquals(emptyMap<Int, DailyDebitPrediction>(), viewModel.uiState.value.estimates)
+
+        viewModel.setEstimateDate(day)
+        advanceUntilIdle()
+        assertEquals(mapOf(2 to estimate), viewModel.uiState.value.estimates)
+
+        viewModel.setEstimateDate(null)
+        advanceUntilIdle()
+        assertEquals(emptyMap<Int, DailyDebitPrediction>(), viewModel.uiState.value.estimates)
+    }
 
     @Test
     fun `the map opens where it was left at the previous launch`() {
@@ -200,6 +238,7 @@ class MapViewModelTest {
             favoritesRepository = favoritesRepository.also { every { it.getFavorites() } returns flowOf(emptyList()) },
             toggleFavoriteUseCase = toggleFavoriteUseCase,
             preferencesRepository = preferences,
+            debitPredictionRepository = predictions,
         )
 
         // Nothing is drawn before the search gives its criteria.
@@ -281,6 +320,7 @@ class MapViewModelTest {
             favoritesRepository = favoritesRepository,
             toggleFavoriteUseCase = toggleFavoriteUseCase,
             preferencesRepository = preferences,
+            debitPredictionRepository = predictions,
         ).also { it.setCriteria(SearchCriteria()) }
     }
 }

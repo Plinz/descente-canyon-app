@@ -110,6 +110,7 @@ fun CanyonSummaryCard(
                 isFavorite = isFavorite,
                 onFavoriteClick = onFavoriteClick,
                 isDescended = isDescended,
+                estimate = estimate,
             )
             return@DcCard
         }
@@ -237,6 +238,29 @@ private fun CardBadges(canyon: CanyonSummary, plannedOn: LocalDate?, isDescended
 private enum class EstimateText { Shown, Level, None }
 
 /**
+ * The flow estimate of the day, then the last report as [report] draws it (with its day or not), on
+ * one line of a small card: too wide, the report loses its day, then the estimate keeps only its
+ * level, then its mark, as on the cards of a list, rather than wrapping.
+ */
+@Composable
+fun EstimateThenReport(estimate: DailyDebitPrediction?, modifier: Modifier = Modifier, report: @Composable (withDay: Boolean) -> Unit) {
+    @Composable
+    fun Line(estimateText: EstimateText, withDay: Boolean) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            estimate?.let { EstimateBadge(it, estimateText) }
+            Row(verticalAlignment = Alignment.CenterVertically) { report(withDay) }
+        }
+    }
+    FirstThatFits(
+        { Line(EstimateText.Shown, withDay = true) },
+        { Line(EstimateText.Shown, withDay = false) },
+        { Line(EstimateText.Level, withDay = false) },
+        { Line(EstimateText.None, withDay = false) },
+        modifier = modifier,
+    )
+}
+
+/**
  * The flow estimate of the day: what the canyon page shows (the level, or the range when the model
  * hesitates, in the colour of its higher end) after a chart mark, lighter than a reported flow so
  * that the two are not mixed up.
@@ -304,8 +328,8 @@ private fun PlannedBadge(date: LocalDate) {
  * wrapping and making the card taller.
  */
 @Composable
-private fun FirstThatFits(vararg variants: @Composable () -> Unit) {
-    SubcomposeLayout { constraints ->
+private fun FirstThatFits(vararg variants: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    SubcomposeLayout(modifier) { constraints ->
         val free = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
         var chosen: Placeable? = null
         for ((index, variant) in variants.withIndex()) {
@@ -337,7 +361,13 @@ private fun FavoriteButton(isFavorite: Boolean, onClick: () -> Unit, size: Dp) {
 private const val FORBIDDEN_ALPHA = 0.6f
 
 @Composable
-private fun MapSheetFavoriteContent(canyon: CanyonSummary, isFavorite: Boolean, onFavoriteClick: () -> Unit, isDescended: Boolean) {
+private fun MapSheetFavoriteContent(
+    canyon: CanyonSummary,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
+    isDescended: Boolean,
+    estimate: DailyDebitPrediction?,
+) {
     val colors = LocalDcColors.current
     val spacing = LocalDcSpacing.current
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -391,9 +421,9 @@ private fun MapSheetFavoriteContent(canyon: CanyonSummary, isFavorite: Boolean, 
                 canyon.interet?.let { interest ->
                     InterestStars(interest = interest)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                EstimateThenReport(estimate = estimate, modifier = Modifier.padding(start = 8.dp)) { withDay ->
                     canyon.dernierDebit?.let { niveau ->
-                        LastReportDate(canyon)
+                        if (withDay) LastReportDate(canyon)
                         DebitBadge(niveau = niveau)
                     }
                 }

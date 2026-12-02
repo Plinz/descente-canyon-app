@@ -583,6 +583,35 @@ class SearchViewModelTest {
         assertEquals(emptyList<Int>(), viewModel.listed().map { it.id })
     }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `before any query or filter, the canyons opened recently get the estimate of the day`() = runTest {
+        every { canyonRepository.observeSearchCatalog() } returns flowOf(listOf(canyon(id = 1, nom = "Alpha")))
+        recentCanyons.value =
+            listOf(CanyonSummary(id = 7, nom = "Riolan", pays = "France", cotation = "v4a4III", url = "https://example.test/7"))
+        val today = LocalDate.of(2026, 7, 14)
+        every { predictions.observeServerEstimates(listOf(7), today) } returns flowOf(mapOf(7 to daily(today, NiveauDebit.GROS)))
+        val viewModel = SearchViewModel(
+            searchCanyonsUseCase,
+            SavedStateHandle(),
+            mainDispatcherRule.dispatcher,
+            recentCanyonsRepository,
+            stayChoice(),
+            predictions,
+            clock,
+            preferences,
+        )
+        backgroundScope.launch { viewModel.estimates.collect {} }
+        advanceTimeBy(250)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isResultListDeferred)
+        val estimates = viewModel.estimates.value!!
+        assertEquals(today, estimates.date)
+        assertEquals(listOf(7), estimates.candidateIds)
+        assertEquals(NiveauDebit.GROS, estimates.byCanyon.getValue(7).ordinalLevel)
+    }
+
     private fun SearchViewModel.listed() = flowFilteredResults(uiState.value.results, uiState.value.criteria, estimates.value)
 
     @Test

@@ -16,6 +16,7 @@ import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonWeather
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.HeroPhotoChoice
 import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.NearbyCanyon
@@ -23,6 +24,7 @@ import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
+import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
@@ -38,14 +40,19 @@ import fr.descentecanyon.app.ui.common.UiText
 import fr.descentecanyon.app.ui.common.toUiText
 import java.time.Clock
 import java.time.Duration
+import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,6 +88,8 @@ data class CanyonDetailUiState(
     val personalNote: String? = null,
     /** Canyons around this one, nearest first. */
     val nearbyCanyons: List<NearbyCanyon> = emptyList(),
+    /** Today's flow estimate of [nearbyCanyons], by canyon id. */
+    val nearbyEstimates: Map<Int, DailyDebitPrediction> = emptyMap(),
     /** The user's outings in this canyon, most recent first. */
     val logbook: List<LogbookEntry> = emptyList(),
     /** Companions of earlier outings, offered when logging one. */
@@ -106,6 +115,7 @@ private data class CanyonDetailState(
     val transientMessage: UiText? = null,
     val personalNote: String? = null,
     val nearbyCanyons: List<NearbyCanyon> = emptyList(),
+    val nearbyEstimates: Map<Int, DailyDebitPrediction> = emptyMap(),
     val logbook: List<LogbookEntry> = emptyList(),
     val knownCompanions: List<String> = emptyList(),
     val plannedOuting: PlannedOuting? = null,
@@ -136,6 +146,7 @@ class CanyonDetailViewModel @Inject constructor(
     private val outingRepository: OutingRepository,
     private val appServerRepository: AppServerRepository,
     private val seasonalityRepository: SeasonalityRepository,
+    private val debitPredictionRepository: DebitPredictionRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -384,9 +395,18 @@ class CanyonDetailViewModel @Inject constructor(
         }
     }
 
+    /** The canyons around, then today's estimate of each: which one runs, for a plan B. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeNearbyCanyons() {
         viewModelScope.launch {
-            getNearbyCanyonsUseCase(canyonId).collect { nearby -> detailState.update { it.copy(nearbyCanyons = nearby) } }
+            getNearbyCanyonsUseCase(canyonId)
+                .onEach { nearby -> detailState.update { it.copy(nearbyCanyons = nearby) } }
+                .map { nearby -> nearby.map { it.summary.id } }
+                .distinctUntilChanged()
+                .flatMapLatest { ids ->
+                    if (ids.isEmpty()) flowOf(emptyMap()) else debitPredictionRepository.observeServerEstimates(ids, LocalDate.now(clock))
+                }
+                .collect { estimates -> detailState.update { it.copy(nearbyEstimates = estimates) } }
         }
     }
 
@@ -434,6 +454,7 @@ private fun toUiState(detail: CanyonDetailState, media: CanyonMediaState, condit
         downloadingPhotoIds = media.downloadingPhotoIds,
         isOnline = detail.isOnline,
         nearbyCanyons = detail.nearbyCanyons,
+        nearbyEstimates = detail.nearbyEstimates,
         logbook = detail.logbook,
         knownCompanions = detail.knownCompanions,
         plannedOuting = detail.plannedOuting,

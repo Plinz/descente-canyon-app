@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSummary
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DriveTimeSource
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.SearchCriteria
@@ -338,6 +339,8 @@ fun SearchScreen(
                 criteria = uiState.criteria,
                 // The map keeps the canyons of the list whose flow estimate fits.
                 onlyCanyonIds = if (flowFilter) remember(listedResults) { listedResults.mapTo(HashSet()) { it.id } } else null,
+                // The cards of the map show the estimates of the list's day.
+                estimateDate = estimateDay.date.takeIf { estimateDay.isEstimated },
                 onOpenFilters = { showFiltersSheet = true },
                 onClearFilters = viewModel::clearAllFilters,
                 onClearQuery = viewModel::clearQuery,
@@ -555,6 +558,7 @@ fun SearchScreen(
                             nearby = uiState.nearby,
                             criteria = uiState.criteria,
                             descendedIds = uiState.descendedIds,
+                            estimates = shownEstimates?.byCanyon.orEmpty(),
                             onCanyonClick = onCanyonClick,
                             onClearRecentCanyons = viewModel::clearRecentCanyons,
                             // For a stay, distances are from its place: there is no "around me".
@@ -779,6 +783,8 @@ private fun SearchIdleContent(
     nearby: List<CanyonSearchItem>,
     criteria: SearchCriteria,
     descendedIds: Set<Int>,
+    /** The flow estimates of these canyons, for the day chosen in the list (or the day of a stay). */
+    estimates: Map<Int, DailyDebitPrediction>,
     onCanyonClick: (Int) -> Unit,
     onClearRecentCanyons: () -> Unit,
     bottomPadding: Dp,
@@ -814,6 +820,7 @@ private fun SearchIdleContent(
                     onClick = { onCanyonClick(canyon.id) },
                     isDescended = canyon.isDescended,
                     info = distanceInfo(criteria, canyon),
+                    estimate = estimates[canyon.id],
                 )
             }
         }
@@ -829,6 +836,7 @@ private fun SearchIdleContent(
                     onClick = { onCanyonClick(canyon.id) },
                     isDescended = canyon.isDescended,
                     info = distanceInfo(criteria, canyon),
+                    estimate = estimates[canyon.id],
                 )
             }
         }
@@ -863,7 +871,12 @@ private fun SearchIdleContent(
                 )
             }
             items(recentCanyons, key = { "recent-${it.id}" }) { canyon ->
-                CanyonSummaryCard(canyon = canyon, onClick = { onCanyonClick(canyon.id) }, isDescended = canyon.id in descendedIds)
+                CanyonSummaryCard(
+                    canyon = canyon,
+                    onClick = { onCanyonClick(canyon.id) },
+                    isDescended = canyon.id in descendedIds,
+                    estimate = estimates[canyon.id],
+                )
             }
         }
     }

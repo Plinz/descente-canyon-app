@@ -6,24 +6,32 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonSummary
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.MapPosition
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.ZoneCountry
 import fr.descentecanyon.app.domain.model.toSummary
+import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.usecase.SearchCanyonsUseCase
 import fr.descentecanyon.app.domain.usecase.ToggleFavoriteUseCase
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,6 +58,8 @@ data class MapUiState(
     val totalResultsCount: Int = 0,
     /** Canyons of the user's logbook. */
     val descendedIds: Set<Int> = emptySet(),
+    /** The flow estimates of [mapCanyons] for the day the list shows them, by canyon id. */
+    val estimates: Map<Int, DailyDebitPrediction> = emptyMap(),
 )
 
 @HiltViewModel
@@ -59,10 +69,14 @@ class MapViewModel @Inject constructor(
     private val favoritesRepository: FavoritesRepository,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     private val preferencesRepository: PreferencesRepository,
+    private val debitPredictionRepository: DebitPredictionRepository,
 ) : ViewModel() {
 
     /** The criteria of the search the map shows (Explorer's list and map share them); none until given. */
     private val criteriaFlow = MutableStateFlow<MapCriteria?>(null)
+
+    /** The day of the estimates on the cards, given by the list; none until given. */
+    private val estimateDateFlow = MutableStateFlow<LocalDate?>(null)
 
     // Back where the map was left, even after the app was closed, rather than on the whole world.
     private val savedCamera = loadCameraState(savedStateHandle) ?: preferencesRepository.getLastMapPosition()?.let {
@@ -87,6 +101,7 @@ class MapViewModel @Inject constructor(
 
     init {
         PerformanceTrace.start(MAP_INITIAL_TRACE_KEY, "map_initial_load")
+        observeEstimates()
         viewModelScope.launch {
             favoritesRepository.getFavorites().collect { favorites ->
                 favoriteCanyonIds = favorites.mapTo(mutableSetOf()) { it.id }
@@ -268,6 +283,27 @@ class MapViewModel @Inject constructor(
     fun setCriteria(criteria: SearchCriteria, withoutForbidden: Boolean = false, onlyCanyonIds: Set<Int>? = null) {
         criteriaFlow.value = MapCriteria(criteria, withoutForbidden, onlyCanyonIds)
         _uiState.update { it.copy(criteria = criteria, error = null) }
+    }
+
+    /** The day of the flow estimates the cards show, the list's; null for none (a day of a stay not estimated). */
+    fun setEstimateDate(date: LocalDate?) {
+        estimateDateFlow.value = date
+    }
+
+    /**
+     * The estimates of every canyon on the map, read again when they change: the server's file covers
+     * thousands of canyons in a few milliseconds, and the cards listed follow the map as it moves.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeEstimates() {
+        viewModelScope.launch {
+            val canyonIds = _uiState.map { state -> state.mapCanyons }.distinctUntilChanged().map { canyons -> canyons.map { it.id } }
+            combine(canyonIds, estimateDateFlow) { ids, date -> ids to date }
+                .flatMapLatest { (ids, date) ->
+                    if (date == null || ids.isEmpty()) flowOf(emptyMap()) else debitPredictionRepository.observeServerEstimates(ids, date)
+                }
+                .collect { estimates -> _uiState.update { it.copy(estimates = estimates) } }
+        }
     }
 
     /**

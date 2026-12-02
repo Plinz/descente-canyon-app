@@ -79,6 +79,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonSummary
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.normalizeForSearch
 import fr.descentecanyon.app.perf.PerformanceTrace
@@ -95,6 +96,7 @@ import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import fr.descentecanyon.app.ui.location.hasLocationPermission
 import fr.descentecanyon.app.ui.location.loadCurrentDeviceLocation
 import fr.descentecanyon.app.ui.location.requestLocationSettings
+import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
@@ -140,11 +142,14 @@ fun ExploreMap(
     focusKnownLocation: Boolean = false,
     /** The user's position found from the map, for the distances of the list. */
     onUserLocated: (Double, Double) -> Unit = { _, _ -> },
-    /** With a flow filter, the canyons of the list whose estimate fits it: the map reads no estimate itself. */
+    /** With a flow filter, the canyons of the list whose estimate fits it: the list filters, the map follows. */
     onlyCanyonIds: Set<Int>? = null,
+    /** The day of the flow estimates shown on the canyons' cards, the list's; null for none (a stay's day not estimated). */
+    estimateDate: LocalDate? = null,
     viewModel: MapViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(criteria, withoutForbidden, onlyCanyonIds) { viewModel.setCriteria(criteria, withoutForbidden, onlyCanyonIds) }
+    LaunchedEffect(estimateDate) { viewModel.setEstimateDate(estimateDate) }
     LaunchedEffect(knownLatitude, knownLongitude, focusKnownLocation) {
         if (knownLatitude == null || knownLongitude == null) return@LaunchedEffect
         if (focusKnownLocation) {
@@ -332,6 +337,7 @@ fun ExploreMap(
             MapResultsSheet(
                 isLoading = uiState.isLoading,
                 visibleCanyons = visibleCanyons,
+                estimates = uiState.estimates,
                 listState = resultsListState,
                 isExpanded = bottomSheetState.currentValue == SheetValue.Expanded,
                 hasActiveFilters = uiState.criteria.activeFilterCount() > 0,
@@ -420,6 +426,7 @@ fun ExploreMap(
                     isFavorite = uiState.isSelectedCanyonFavorite,
                     onFavoriteClick = viewModel::toggleSelectedCanyonFavorite,
                     isDescended = canyon.id in uiState.descendedIds,
+                    estimate = uiState.estimates[canyon.id],
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .width(contentWidth)
@@ -572,6 +579,7 @@ private fun MapLocationControl(isLocating: Boolean, onClick: () -> Unit, modifie
 private fun MapResultsSheet(
     isLoading: Boolean,
     visibleCanyons: List<CanyonSummary>,
+    estimates: Map<Int, DailyDebitPrediction>,
     listState: LazyListState,
     isExpanded: Boolean,
     hasActiveFilters: Boolean,
@@ -669,6 +677,7 @@ private fun MapResultsSheet(
                         NearbyCanyonCard(
                             canyon = canyon,
                             onClick = { onCanyonClick(canyon.id) },
+                            estimate = estimates[canyon.id],
                         )
                     }
                 }
@@ -696,6 +705,7 @@ private fun MapResultsSheet(
                         NearbyCanyonCard(
                             canyon = canyon,
                             onClick = { onCanyonClick(canyon.id) },
+                            estimate = estimates[canyon.id],
                         )
                     }
                 }

@@ -90,13 +90,14 @@ data class SearchStayPick(
 /**
  * Flow estimates of the canyons listed for [date]: today or one of the next two days (chosen in the
  * list), or the day of the stay when it is within the days estimated. The server's file covers every
- * result at once.
+ * result at once. Before any query or filter, those of the canyons offered (favorites, nearest,
+ * recently opened).
  */
 data class SearchEstimates(
     val date: LocalDate,
     /** Days after today of [date]; null for the day of a stay (not chosen in the list). */
     val dayOffset: Int? = 0,
-    /** The canyons estimated, in the order of the results. */
+    /** The canyons estimated, in the order of the results (of the canyons offered, before any query or filter). */
     val candidateIds: List<Int>,
     val byCanyon: Map<Int, DailyDebitPrediction> = emptyMap(),
 )
@@ -117,7 +118,7 @@ fun flowFilteredResults(results: List<CanyonSearchItem>, criteria: SearchCriteri
     return results.filter { byCanyon[it.id]?.isShownWithin(criteria.predictedFlowMin, criteria.predictedFlowMax) == true }
 }
 
-/** The canyons of the results to show the estimate of, for one day. */
+/** The canyons of the results (or of the canyons offered) to show the estimate of, for one day. */
 private data class EstimateRequest(val date: LocalDate, val dayOffset: Int?, val ids: List<Int>)
 
 data class SearchUiState(
@@ -406,10 +407,16 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun estimateRequest(state: SearchUiState, dayOffset: Int): EstimateRequest? {
-        if (state.isResultListDeferred || state.results.isEmpty()) return null
+        // Nothing listed before a query or a filter: the canyons offered instead get their estimate too.
+        val ids = if (state.isResultListDeferred) state.offeredCanyonIds() else state.results.map { it.id }
+        if (ids.isEmpty()) return null
         val day = estimateDayOf(dayOffset).takeIf { it.isEstimated } ?: return null
-        return EstimateRequest(day.date, day.dayOffset, ids = state.results.map { it.id })
+        return EstimateRequest(day.date, day.dayOffset, ids = ids)
     }
+
+    /** The canyons shown before any query or filter: favorites, the nearest, those opened recently. */
+    private fun SearchUiState.offeredCanyonIds(): List<Int> =
+        (favorites.map { it.id } + nearby.map { it.id } + recentCanyons.map { it.id }).distinct()
 
     /** Shows the estimates of today plus [dayOffset] days (0 to 2). */
     fun selectEstimateDay(dayOffset: Int) {

@@ -92,7 +92,9 @@ class CanyonDetailViewModelTest {
     private val favoritesRepository = mockk<FavoritesRepository>()
     private val photoRepository = mockk<PhotoRepository>()
     private val debitRepository = mockk<DebitRepository>()
-    private val debitPredictionRepository = mockk<DebitPredictionRepository>()
+    private val debitPredictionRepository = mockk<DebitPredictionRepository> {
+        every { observeServerEstimates(any(), any()) } returns flowOf(emptyMap())
+    }
     private val weatherRepository = mockk<WeatherRepository>()
     private val edfPracticabilityRepository = mockk<EdfPracticabilityRepository>()
     private val connectivityObserver = mockk<ConnectivityObserver>()
@@ -281,8 +283,11 @@ class CanyonDetailViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `nearby canyons come with their last known report`() = runTest {
+    fun `nearby canyons come with their last known report and today's estimate`() = runTest {
         stubBaseState()
+        val today = LocalDate.of(2026, 7, 14)
+        val estimate = predictions().predictions.single().copy(date = today, ordinalLevel = NiveauDebit.GROS)
+        every { debitPredictionRepository.observeServerEstimates(listOf(7), today) } returns flowOf(mapOf(7 to estimate))
 
         coEvery { canyonRepository.getCanyonPreview(42) } returns Result.success(detail())
         coEvery { canyonRepository.getCanyonDetail(42) } returns Result.success(detail())
@@ -294,6 +299,7 @@ class CanyonDetailViewModelTest {
         val nearby = viewModel.uiState.value.nearbyCanyons
         assertEquals(listOf(7), nearby.map { it.summary.id })
         assertEquals(NiveauDebit.CORRECT, nearby.single().summary.dernierDebit)
+        assertEquals(mapOf(7 to estimate), viewModel.uiState.value.nearbyEstimates)
     }
 
     @Test
@@ -547,6 +553,7 @@ class CanyonDetailViewModelTest {
         seasonalityRepository = object : SeasonalityRepository {
             override suspend fun get(canyonId: Int): CanyonSeasonality? = null
         },
+        debitPredictionRepository = debitPredictionRepository,
         clock = Clock.fixed(Instant.parse("2026-07-14T06:00:00Z"), ZoneOffset.UTC),
     )
 

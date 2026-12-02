@@ -61,6 +61,7 @@ import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonSection
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.LogbookEntry
 import fr.descentecanyon.app.domain.model.NearbyCanyon
@@ -106,6 +107,8 @@ internal fun CanyonDetailContent(
     /** The months of the canyon computed in advance, until its own reports are read. */
     precomputedSeasonality: CanyonSeasonality? = null,
     nearbyCanyons: List<NearbyCanyon> = emptyList(),
+    /** Today's flow estimate of [nearbyCanyons], by canyon id. */
+    nearbyEstimates: Map<Int, DailyDebitPrediction> = emptyMap(),
     onNearbyCanyonClick: (Int) -> Unit = {},
     /** The map of the points, offered on the header photo and at the head of the topo. */
     onShowMap: (() -> Unit)? = null,
@@ -236,6 +239,7 @@ internal fun CanyonDetailContent(
                 onOpenDebits = { selectTab(TAB_DEBITS) },
                 seasonality = seasonality,
                 nearbyCanyons = nearbyCanyons,
+                nearbyEstimates = nearbyEstimates,
                 onNearbyCanyonClick = onNearbyCanyonClick,
             )
 
@@ -294,6 +298,7 @@ private fun LazyListScope.conditionsItems(
     onOpenDebits: () -> Unit,
     seasonality: CanyonSeasonality?,
     nearbyCanyons: List<NearbyCanyon>,
+    nearbyEstimates: Map<Int, DailyDebitPrediction>,
     onNearbyCanyonClick: (Int) -> Unit,
 ) {
     if (detail.isLocated && !isAddedInApp) {
@@ -336,7 +341,7 @@ private fun LazyListScope.conditionsItems(
     }
     if (nearbyCanyons.isNotEmpty()) {
         item(key = "nearby") {
-            NearbyCanyonsSection(nearby = nearbyCanyons, onCanyonClick = onNearbyCanyonClick)
+            NearbyCanyonsSection(nearby = nearbyCanyons, estimates = nearbyEstimates, onCanyonClick = onNearbyCanyonClick)
         }
     }
 }

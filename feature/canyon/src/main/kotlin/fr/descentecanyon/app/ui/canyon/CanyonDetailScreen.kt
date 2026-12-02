@@ -358,6 +358,7 @@ fun CanyonDetailScreen(
                             heroPhoto = uiState.heroPhoto,
                             precomputedSeasonality = uiState.precomputedSeasonality,
                             nearbyCanyons = uiState.nearbyCanyons,
+                            nearbyEstimates = uiState.nearbyEstimates,
                             onShowMap = onShowMapClick,
                             logbook = uiState.logbook,
                             myCanyonDialogs = myCanyonDialogs,
