@@ -371,7 +371,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_info_reading_p2">The closer the cursor gets to High, Very high, or Flood, the more the model estimates that the flow may become heavy.</string>
     <string name="prediction_info_data_title">What data is used</string>
     <string name="prediction_info_data_p1">The model simulates the watershed hydrological state over the last 400 days from weather data (ERA5 reanalysis, then ECMWF forecasts): snowpack per elevation band, melt, soil moisture and fast to slow reservoirs (storms, groundwater, karst).</string>
-    <string name="prediction_info_data_p2">It combines this state with the physical characteristics of the watershed, the flows reported in recent days on the canyon and on nearby canyons (within 30 km), and the rain measured by nearby Météo-France and MeteoSwiss rain gauges. Tomorrow and the day after use a second model, trained with the information available the day before.</string>
+    <string name="prediction_info_data_p2">It combines this state with the physical characteristics of the watershed, the flows reported in recent days on the canyon and on nearby canyons (within 30 km), the rain measured by nearby Météo-France and MeteoSwiss rain gauges and, for French canyons linked to a gauge on their river, the flow it measured the day before. Tomorrow and the day after use a second model, trained with the information available the day before.</string>
     <string name="prediction_info_training_title">Training data</string>
     <string name="prediction_info_stat_total_observations">%1$s past observations used in total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables considered by the model</string>

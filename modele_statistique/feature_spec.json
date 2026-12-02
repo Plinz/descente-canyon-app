@@ -588,6 +588,61 @@
       "name": "infoLagDays",
       "source": "computed",
       "default": -9999.0
+    },
+    {
+      "name": "rgZ",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgTrend",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgMaxZ3",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgLogCanyonQ",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgLogSpecQ",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgLogAreaRatio",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgUpstream",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgDeltaLast",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgKnnRank5",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgKnnDist5",
+      "source": "riverGauge",
+      "default": -9999.0
+    },
+    {
+      "name": "rgKnnCount",
+      "source": "riverGauge",
+      "default": -9999.0
     }
   ],
   "staticFeatureNames": [

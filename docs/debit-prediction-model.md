@@ -252,6 +252,54 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### v10 (02/12/2026) : le débit mesuré sur la rivière du canyon
+
+Le test d'octobre (« Débits mesurés Hub'Eau », 6 stations les plus proches, toutes rivières) ne
+gagnait rien : une station voisine sur une autre rivière ne dit rien de plus que les pluviomètres.
+La v10 ne lit qu'une station **sur le cours d'eau du canyon** : en aval, en descendant le réseau
+hydrographique OpenStreetMap depuis la sortie (bassin de la station 0,7 à 20 fois celui du canyon,
+au plus 80 km le long des rivières), ou dans le bassin du canyon (0,25 à 1,05 fois sa surface).
+Les stations doivent avoir trois ans de débits journaliers Hub'Eau (`QmnJ`) et être encore en
+service. 317 canyons français sont reliés à 154 stations (8 312 des 24 807 reports français depuis
+2023) ; scripts `osm_waterways.py`, `link_river_gauges.py`, `river_gauges.py`.
+
+Variables (`rg*`, lues la veille du jour estimé, J-h-1, comme les pluviomètres) : anomalie du débit
+de la veille pour le mois (`rgZ`), tendance sur 2 jours, maximum des 3 derniers jours, débit ramené
+au bassin du canyon et par km², rapport des bassins, station en amont ou en aval ; avec l'historique
+du canyon (effacées dans les copies « canyon froid ») : variation depuis son dernier report, et le
+niveau moyen des 5 reports passés dont le débit de la station était le plus proche (une courbe de
+tarage apprise du canyon).
+
+Comparaison appariée sur les 36 265 mêmes reports de test (v8 + ces seules colonnes, les autres
+identiques octet pour octet), modèle servi, intervalles par bootstrap des canyons :
+
+| RPS | v8 | v10 | écart, IC 95 % |
+| --- | ---: | ---: | --- |
+| J0, canyons reliés (5 962 reports) | 0,03849 | 0,03803 | −1,2 % [−2,7 ; +0,1] (−2,1 / −1,9 / −0,3 % par période) |
+| J0, autres canyons | 0,03726 | 0,03732 | +0,2 % [−0,1 ; +0,4] |
+| J0, tous | 0,03746 | 0,03744 | −0,05 % [−0,4 ; +0,3] |
+| J+1, canyons reliés | 0,04057 | 0,04025 | −0,8 % [−2,1 ; +0,5] (−2,2 / −1,8 / +0,6 %) |
+
+Sur les canyons reliés, l'AUC des débits GROS et plus passe de 0,921 à 0,925 (J0). Avec les seuils
+réglés de chaque version, les sous-estimations graves d'un débit fort passent de 8,2 % à 7,6 % (J0)
+et de 9,9 % à 9,6 % (J+1), le rappel GROS+ de 64,0 % à 64,9 % (J0) et de 58,8 % à 62,9 % (J+1),
+pour 0,3 à 0,5 point d'exactitude en moins à coût égal. Le gain est petit et limité aux canyons
+reliés, dans le sens de la sécurité ; la période la plus récente n'en montre presque pas.
+
+Sur le serveur, `dcserver/predictions/river_gauges.py` lit Hub'Eau à chaque passage complet
+(débits journaliers et temps réel, la moyenne d'hier faite sur le temps réel tant que le `QmnJ`
+n'est pas publié). L'app montre en plus, sous l'estimation, **le débit mesuré** (dernière valeur,
+tendance sur 24 h, station et distance) et, quand les reports du canyon s'accordent avec la station
+(rho de Spearman ≥ 0,3 sur au moins 10 reports), les débits de la station les jours de ses comptes
+rendus, par niveau : 262 canyons montrent la station, 120 avec ces plages. Une station réglée toute
+l'année (influence Hub'Eau 3 ou 4) ou en désaccord avec les reports (rho < 0,15) n'est pas montrée.
+
+Espagne : le SAIH Ebro (www.saihebro.com) publie les stations sans compte (valeurs actuelles,
+position, seuils d'alerte), mais l'historique et l'API open data demandent un compte et une clé.
+202 canyons espagnols (78 % des reports espagnols depuis 2023, surtout la Sierra de Guara) sont
+reliés à une station à moins de 40 km en aval (`build/debit-model/saih/`, sans surface de bassin
+publiée) ; pas utilisable par le modèle sans historique.
+
 ### v9 testée (01/12/2026) : labels relus et trois graines CatBoost, pas mise en service
 
 La v9 reprend la v8 avec deux changements : les 48 reports exclus à la relecture du 30/11 (voir
