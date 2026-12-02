@@ -155,11 +155,20 @@ AUTO_RAIN_FEATURES = ["mfAutoRain1", "mfAutoMax1", "mfAutoCount", "mfAutoNearest
 # * neighbour reports up to today - 1 -> neighbour window lagged by h;
 # * daily gauge file up to today - 2 -> RAIN_FEATURES computed as of J - h - 1;
 # * automatic gauges up to today - 1 -> AUTO_RAIN_FEATURES computed as of J - h.
+# * river gauge on the canyon's stream up to today - 1 -> RIVER_GAUGE_FEATURES as of J - h - 1, and
+#   RIVER_GAUGE_HISTORY_FEATURES from the reports before J - h.
 # ``infoLagDays`` = h (0 for the J0 model, 1-2 for the J+1/J+2 model).
 INFO_FEATURES = ["infoLagDays"]
-REALTIME_FEATURES = NEIGHBOR_FEATURES + RAIN_FEATURES + AUTO_RAIN_FEATURES
 
-FEATURE_NAMES = TIME_FEATURES + STATIC_FEATURES + WEATHER_FEATURES + HISTORY_FEATURES + NEIGHBOR_FEATURES + RAIN_FEATURES + AUTO_RAIN_FEATURES + INFO_FEATURES
+# Discharge measured on the canyon's own stream (Hub'Eau gauge), see river_gauges.py. The history
+# ones also read the canyon's past reports (blanked in cold-canyon copies).
+RIVER_GAUGE_FEATURES = ["rgZ", "rgTrend", "rgMaxZ3", "rgLogCanyonQ", "rgLogSpecQ", "rgLogAreaRatio", "rgUpstream"]
+RIVER_GAUGE_HISTORY_FEATURES = ["rgDeltaLast", "rgKnnRank5", "rgKnnDist5", "rgKnnCount"]
+
+REALTIME_FEATURES = NEIGHBOR_FEATURES + RAIN_FEATURES + AUTO_RAIN_FEATURES + RIVER_GAUGE_FEATURES + RIVER_GAUGE_HISTORY_FEATURES
+
+FEATURE_NAMES = (TIME_FEATURES + STATIC_FEATURES + WEATHER_FEATURES + HISTORY_FEATURES + NEIGHBOR_FEATURES + RAIN_FEATURES
+                 + AUTO_RAIN_FEATURES + INFO_FEATURES + RIVER_GAUGE_FEATURES + RIVER_GAUGE_HISTORY_FEATURES)
 
 
 def to_epoch_day(day: date) -> int:

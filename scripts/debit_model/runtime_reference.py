@@ -14,6 +14,7 @@ import features as F
 import hydro
 import meteofrance as M
 import neighbors as N
+import river_gauges as RG
 
 BAND_KEYS = [f"hydroBand{i}ElevationM" for i in range(1, 6)]
 
@@ -51,6 +52,7 @@ def compute_features(
     rain_values: dict[str, dict[int, float]] | None = None,
     horizon: int = 0,
     automatic_rain: dict[str, float] | None = None,
+    river_gauge: tuple[dict, RG.Station, dict[int, float]] | None = None,
 ) -> dict[str, float | None] | None:
     static = {k: v for k, v in static_values.items() if v is not None}
     for key, canyon_key in (("altitudeDepartM", "altitudeDepart"), ("deniveleM", "denivele"), ("longueurM", "longueur"), ("cascadeMaxM", "cascadeMax")):
@@ -135,4 +137,9 @@ def compute_features(
     # Yesterday's rain (today - 1 = J - horizon - 1) at the automatic gauges.
     values.update(M.auto_features_from_values(rain_stations or [], automatic_rain or {}))
     values["infoLagDays"] = float(horizon)
+    # Gauge on the canyon's stream: (link of river_gauges.json, station, log daily flow by epoch day).
+    link, station, flows = river_gauge if river_gauge is not None else (None, None, {})
+    gauge_link = None if link is None else {"areaC": link["areaKm2"], "areaG": link["gaugeAreaKm2"], "kind": link["kind"]}
+    for name, value in RG.features_for(gauge_link, station, lambda day: flows.get(day, math.nan), target_day, horizon, history).items():
+        values[name] = None if math.isnan(value) else value
     return values

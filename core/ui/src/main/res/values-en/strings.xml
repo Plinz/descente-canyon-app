@@ -593,7 +593,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Original topos, flow reports and forum</string>
     <string name="settings_data_sources">Data sources</string>
-    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0) and MeteoSwiss (open data).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), through Protomaps on the app\'s server or OpenTopoMap (CC BY-SA); relief and contour lines: Mapterhorn (Copernicus DEM and national models, see mapterhorn.com/attribution), SRTM; Noto Sans fonts (SIL OFL).\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
+    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0) and MeteoSwiss (open data).\n• Measured river flows: Hub\'Eau, French hydrometric network (Etalab Open Licence 2.0), gauges linked to canyons along the rivers © OpenStreetMap contributors (ODbL).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), through Protomaps on the app\'s server or OpenTopoMap (CC BY-SA); relief and contour lines: Mapterhorn (Copernicus DEM and national models, see mapterhorn.com/attribution), SRTM; Noto Sans fonts (SIL OFL).\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
     <string name="settings_licenses">Open source libraries</string>
     <string name="settings_licenses_intro">The app notably uses:</string>
     <string name="settings_privacy">Privacy</string>
@@ -646,6 +646,24 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_flow_regulation_releases">Dam releases are possible: the estimate cannot see them. Check before you go.</string>
     <string name="prediction_flow_regulation_exit">The way out follows a river with dam releases: its flow does not depend on the weather. Check before you go.</string>
     <string name="prediction_flow_regulation_regulated">Flow set by a dam or a water intake: it can differ from the estimate, and rise if the intake stops.</string>
+    <string name="prediction_gauge_title">Flow measured on the river</string>
+    <string name="prediction_gauge_now">%1$s m³/s at %2$s</string>
+    <string name="prediction_gauge_yesterday">%1$s m³/s on average yesterday</string>
+    <string name="prediction_gauge_rising">rising over 24 h</string>
+    <string name="prediction_gauge_falling">falling over 24 h</string>
+    <string name="prediction_gauge_steady">steady over 24 h</string>
+    <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km downstream of the canyon</string>
+    <string name="prediction_gauge_station_downstream">%1$s, downstream of the canyon</string>
+    <string name="prediction_gauge_station_upstream">%1$s, upstream in the canyon\'s catchment</string>
+    <string name="prediction_gauge_ranges_title">At this gauge, on the days of the canyon\'s reports:</string>
+    <plurals name="prediction_gauge_range">
+        <item quantity="one">%1$s: %2$s to %3$s m³/s (%4$d report)</item>
+        <item quantity="other">%1$s: %2$s to %3$s m³/s (%4$d reports)</item>
+    </plurals>
+    <string name="prediction_gauge_range_now">← measured flow</string>
+    <string name="prediction_gauge_note">Measured by a gauge on the river, not in the canyon: compare it with the report flows above, and always look at the water on site.</string>
+    <string name="prediction_gauge_note_no_ranges">Measured by a gauge on the river, not in the canyon: it mostly tells whether the water is rising or falling. Always look at the water on site.</string>
+    <string name="prediction_gauge_source">Source: Hub\'Eau, French hydrometric network.</string>
     <string name="weather_sun_times">Sunrise %1$s · sunset %2$s</string>
     <string name="weather_offline_cached">Offline: forecast downloaded on %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, rain %3$s, %4$s to %5$s</string>

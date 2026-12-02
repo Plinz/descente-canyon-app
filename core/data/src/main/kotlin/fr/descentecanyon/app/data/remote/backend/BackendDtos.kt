@@ -218,6 +218,29 @@ data class ServerCanyonPredictionDto(
     val basis: Map<String, Double?> = emptyMap(),
     /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]` per day. */
     val days: List<kotlinx.serialization.json.JsonArray> = emptyList(),
+    /** The gauge on the canyon's river, when one is shown for it. */
+    val gauge: ServerRiverGaugeDto? = null,
+)
+
+/** A river gauge of a canyon (server river_gauges.RiverGauges.published), flows in m³/s. */
+@Serializable
+data class ServerRiverGaugeDto(
+    val code: String,
+    val name: String,
+    val river: String? = null,
+    /** "downstream" or "upstream" (inside the catchment). */
+    val kind: String,
+    /** Distance along the rivers from the canyon's exit, when downstream. */
+    val km: Double? = null,
+    val areaRatio: Double? = null,
+    /** Latest measure and its epoch second. */
+    val q: Double? = null,
+    val at: Long? = null,
+    /** The measure 24 hours earlier. */
+    val q24h: Double? = null,
+    val qYesterday: Double? = null,
+    /** Level name (SEC..CRUE) to `[q25, median, q75, reportCount]` of the gauge on the canyon's report days. */
+    val ranges: Map<String, List<Double>> = emptyMap(),
 )
 
 @Serializable

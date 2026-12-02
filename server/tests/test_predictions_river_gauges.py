@@ -1,0 +1,110 @@
+"""River gauges of the predictions job (Hub'Eau daily means and real-time observations)."""
+from __future__ import annotations
+
+import json
+import math
+from datetime import datetime, timedelta, timezone
+
+from dcserver.predictions import river_gauges as RGS
+
+NOW = datetime(2026, 12, 2, 7, 0, tzinfo=timezone.utc).timestamp()
+CODE = "Y6424010"
+
+
+def write_asset(repo, show=True):
+    asset = repo / "modele_statistique" / "river_gauges.json"
+    asset.parent.mkdir(parents=True)
+    asset.write_text(json.dumps({
+        "stations": {CODE: {"label": "L'Esteron à Sigale [Pont du Coude]", "river": "L'Esteron", "latitude": 43.86, "longitude": 6.96,
+                            "influence": 1, "seriesEnd": "2026-11-27", "recentStart": 20540, "recent": [-0.2, None, -0.3], "areaKm2": 261.87, "monthMean": [0.0] * 12, "monthStd": [1.0] * 12}},
+        "canyons": {"2223": {"code": CODE, "kind": "downstream", "areaKm2": 157.9, "gaugeAreaKm2": 261.87, "pathKm": 6.1, "distKm": 3.9,
+                             "agreement": {"count": 510, "rho": 0.55, "auc": 0.8}, "show": show,
+                             "ranges": {"CORRECT": [0.6, 0.9, 1.3, 120]}, "flows": {"20000": -0.5}}},
+    }))
+
+
+class FakeHubEau:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url, params):
+        self.calls.append((url.rsplit("/", 1)[-1], dict(params)))
+        if url.endswith("/obs_elab"):
+            # QmnJ published up to 30 November (1 December is not yet), under the site and its station.
+            rows = []
+            for day in ("2026-11-28", "2026-11-29", "2026-11-30"):
+                for station in (None, "Y642401001"):
+                    rows.append({"code_site": CODE, "code_station": station, "date_obs_elab": day, "resultat_obs_elab": 6656.0})
+            return {"count": len(rows), "data": rows}
+        rows = []
+        start = datetime(2026, 11, 30, tzinfo=timezone.utc)
+        for quarter in range(0, (2 * 24 + 6) * 4 + 1):
+            moment = start + timedelta(minutes=15 * quarter)
+            litres = 5000.0 if moment.date().day == 1 else 6000.0
+            if moment.date().day == 2:
+                litres = 5400.0
+            rows.append({"code_site": CODE, "code_station": None, "date_obs": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "resultat_obs": litres})
+        return {"count": len(rows), "data": rows}
+
+
+def test_refresh_keeps_daily_means_yesterday_from_real_time_and_the_latest_value(tmp_path):
+    write_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "data" / "river-gauges.sqlite3")
+    fake = FakeHubEau()
+    report = gauges.refresh(fake, NOW)
+
+    assert report["calls"] == 2 and not report["errors"]
+    # QmnJ read from seriesEnd minus the days read again.
+    assert fake.calls[0][1]["date_debut_obs_elab"] == "2026-11-20"
+    assert fake.calls[0][1]["code_entite"] == CODE
+    assert gauges.daily_m3s(CODE, RGS.epoch_day(datetime(2026, 11, 30).date())) == 6.656
+    # 1 December has no QmnJ yet: the mean of its real-time observations (UTC day).
+    assert gauges.daily_m3s(CODE, RGS.epoch_day(datetime(2026, 12, 1).date())) == 5.0
+    assert report["fromRealtime"] == 1 and report["withYesterday"] == 1
+    latest = gauges.latest(CODE)
+    assert latest.q_m3s == 5.4 and latest.q_24h_before == 5.0
+    assert latest.at == int(datetime(2026, 12, 2, 6, 0, tzinfo=timezone.utc).timestamp())
+
+    flows = gauges.log_flows(2223)
+    assert flows[20000] == -0.5
+    assert flows[20540] == -0.2 and 20541 not in flows and flows[20542] == -0.3
+    assert math.isclose(flows[RGS.epoch_day(datetime(2026, 12, 1).date())], math.log(5.0))
+
+    # The published QmnJ replaces the real-time mean; the next read starts from the last day kept.
+    fake.calls.clear()
+    gauges.db.execute("INSERT OR REPLACE INTO daily VALUES (?, ?, ?, 'QmnJ')", (CODE, RGS.epoch_day(datetime(2026, 12, 1).date()), 5.844))
+    gauges.refresh(fake, NOW)
+    assert fake.calls[0][1]["date_debut_obs_elab"] == "2026-11-24"
+    assert gauges.daily_m3s(CODE, RGS.epoch_day(datetime(2026, 12, 1).date())) == 5.844
+
+
+def test_published_gauge_of_a_canyon(tmp_path):
+    write_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    assert gauges.published(2223, datetime(2026, 12, 2).date(), NOW) is None  # nothing measured yet
+    gauges.refresh(FakeHubEau(), NOW)
+
+    shown = gauges.published(2223, datetime(2026, 12, 2).date(), NOW)
+    assert shown["name"].startswith("L'Esteron") and shown["kind"] == "downstream" and shown["km"] == 6.1
+    assert shown["q"] == 5.4 and shown["q24h"] == 5.0 and shown["qYesterday"] == 5.0
+    assert shown["ranges"] == {"CORRECT": [0.6, 0.9, 1.3, 120]}
+    assert gauges.published(1, datetime(2026, 12, 2).date(), NOW) is None
+    # A measure older than a day is not shown as the current flow.
+    later = gauges.published(2223, datetime(2026, 12, 4).date(), NOW + 3 * 86400)
+    assert later is None
+
+
+def test_a_gauge_not_shown_still_feeds_the_model(tmp_path):
+    write_asset(tmp_path, show=False)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    gauges.refresh(FakeHubEau(), NOW)
+    assert gauges.published(2223, datetime(2026, 12, 2).date(), NOW) is None
+    assert gauges.log_flows(2223)
+
+
+def test_without_asset_nothing_is_read(tmp_path):
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    calls = []
+    report = gauges.refresh(lambda url, params: calls.append(url) or {"data": []}, NOW)
+    assert report["gauges"] == 0 and not calls
+    assert gauges.link(2223) is None and gauges.log_flows(2223) == {}

@@ -81,6 +81,7 @@ def main() -> None:
     parser.add_argument("--start", default="2000-01-01")
     parser.add_argument("--delay-s", type=float, default=0.3)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--codes", help="JSON list of site codes to download as well (river gauge links)")
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir)
@@ -114,7 +115,8 @@ def main() -> None:
         if candidates:
             canyon_sites[str(canyon_id)] = candidates[: args.max_sites_per_canyon]
     (output_dir / "canyon_sites.json").write_text(json.dumps(canyon_sites))
-    wanted = sorted({c["code_site"] for values in canyon_sites.values() for c in values})
+    wanted = sorted({c["code_site"] for values in canyon_sites.values() for c in values}
+                    | set(json.loads(Path(args.codes).read_text()) if args.codes else []))
     print(f"canyons with a site within {args.radius_km} km: {len(canyon_sites)}; sites to download: {len(wanted)}", flush=True)
 
     fields = "code_site,code_station,date_obs_elab,resultat_obs_elab"

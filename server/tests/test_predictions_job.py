@@ -66,6 +66,32 @@ class FakeOpenMeteo:
         return {"latitude": cell[0], "longitude": cell[1], "elevation": elevation, "timezone": "Europe/Paris", "daily": daily}
 
 
+class FakeHubEau:
+    """Hub'Eau answering every gauge asked with [litres] per second (no value at all when None)."""
+
+    def __init__(self, litres: float | None = None) -> None:
+        self.calls: list[tuple[str, dict]] = []
+        self.litres = litres
+
+    def __call__(self, url: str, params: dict) -> dict:
+        self.calls.append((url, params))
+        if self.litres is None:
+            return {"count": 0, "data": []}
+        codes = params["code_entite"].split(",")
+        today = datetime.fromtimestamp(NOW, timezone.utc).date()
+        rows = []
+        if url.endswith("/obs_elab"):
+            day = date.fromisoformat(params["date_debut_obs_elab"])
+            while day < today:
+                rows += [{"code_site": c, "code_station": None, "date_obs_elab": day.isoformat(), "resultat_obs_elab": self.litres} for c in codes]
+                day += timedelta(days=1)
+        else:
+            for hours in range(26):
+                stamp = datetime.fromtimestamp(NOW - 3600 * hours, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                rows += [{"code_site": c, "code_station": None, "date_obs": stamp, "resultat_obs": self.litres} for c in codes]
+        return {"count": len(rows), "data": rows}
+
+
 def make_catalog(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
@@ -87,7 +113,7 @@ def make_catalog(path: Path) -> None:
     connection.close()
 
 
-def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW) -> J.Sources:
+def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW, hubeau: FakeHubEau | None = None) -> J.Sources:
     grid = (HTML / "derniers_debits_grid.html").read_text()
     debits = (HTML / "canyon_debits.html").read_text()
 
@@ -97,7 +123,13 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW) -> J.Sourc
         pages.append(url)
         return debits
 
-    return J.Sources(fetch_json=fake, open_url=lambda url, if_modified_since=None: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
+    gauges = hubeau or FakeHubEau()
+
+    def fetch_json(url: str, params: dict) -> dict:
+        # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau.
+        return gauges(url, params) if url.startswith(J.RGS.API) else fake(url, params)
+
+    return J.Sources(fetch_json=fetch_json, open_url=lambda url, if_modified_since=None: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
 
 
 @pytest.fixture
@@ -122,6 +154,7 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert weather["callsToday"] == pytest.approx(3 + 2 * 400 / 14 + 2 * 18 / 14, abs=0.06)
     assert report["debitPages"]["read"] == 3 and len(pages) == 3
     assert report["estimated"] == 3
+    assert report["riverGauges"]["gauges"] > 0 and not report["riverGauges"]["errors"]
 
     payload = manifest.read_published_payload(job_settings.v1_dir, public_key)
     entry = payload["predictions"]
@@ -548,3 +581,17 @@ def test_the_journal_export_holds_the_estimates_reports_and_features(tmp_path):
     assert data["feature_set"][1] == -1 and data[f"feature_rows_{set_id}"].tolist() == [0]
     assert data[f"features_{set_id}"][0].tolist() == features.tolist()
     assert data[f"feature_names_{set_id}"].tolist() == [f"f{i}" for i in range(5)]
+
+
+@pytest.mark.slow
+def test_a_canyon_on_a_gauged_river_publishes_the_measure(job_settings, public_key):
+    # 23223 is linked to a Hub'Eau gauge in modele_statistique/river_gauges.json, the others are not.
+    report = J.run(job_settings, sources=sources(FakeOpenMeteo(), [], hubeau=FakeHubEau(litres=1500.0)))
+
+    assert report["riverGauges"]["withYesterday"] == report["riverGauges"]["gauges"]
+    entry = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    canyons = json.loads(gzip.decompress((job_settings.v1_dir / entry["path"]).read_bytes()))["canyons"]
+    gauge = canyons["23223"]["gauge"]
+    assert gauge["code"] == "W2335210" and gauge["q"] == 1.5 and gauge["q24h"] == 1.5 and gauge["qYesterday"] == 1.5
+    assert gauge["at"] == int(NOW)
+    assert "gauge" not in canyons["23222"] and "gauge" not in canyons["2268"]

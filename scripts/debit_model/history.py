@@ -21,6 +21,7 @@ COLD_MISSING_FEATURES = (
     [f"hZ{name}" for name in F.RESERVOIR_NAMES]
     + ["hZQ1Evening", "hDeltaLogQ3", "hDeltaLogQ10", "hDeltaLogQ30", "hLiquidSinceLast", "hSweChangeSinceLast",
        "hydroLogQ10Mean", "hydroLogQ90Mean"]
+    + F.RIVER_GAUGE_HISTORY_FEATURES
 )
 
 

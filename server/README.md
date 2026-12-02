@@ -301,6 +301,19 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   modèle (J-2 pour le quotidien, la veille pour l'horaire et MeteoSwiss), puis gardée jusqu'au
   lendemain. Le rapport du passage le dit (`gauges` : `withLastDay` stations utilisables, `downloads`, `notModified`, `incomplete`,
   `incompleteFiles`).
+- **Stations hydrométriques** (`dcserver/predictions/river_gauges.py`) : les stations Hub'Eau
+  (Licence Ouverte) liées à un canyon français par `modele_statistique/river_gauges.json` (en aval sur
+  la même rivière d'après le réseau OpenStreetMap, ou dans son bassin ; voir
+  `scripts/debit_model/link_river_gauges.py`). Chaque passage complet lit, par lots de 20 stations,
+  les débits moyens journaliers (`QmnJ`, les 7 derniers jours relus) et les observations en temps
+  réel des deux derniers jours (toutes les 15 min, une demi-heure de retard) : la dernière valeur et
+  celle de 24 h avant, et la moyenne d'hier (jour UTC) tant que son `QmnJ` n'est pas publié. Gardé
+  dans `predictions/river-gauges.sqlite3`. Les variables `rg*` du modèle (quand il les lit) en
+  sortent, et l'entrée `gauge` d'un canyon du fichier publié quand la station est montrée (ni
+  influencée toute l'année, ni en désaccord avec les débits signalés du canyon) : débit mesuré, heure,
+  débit 24 h avant, moyenne d'hier et débits de la station les jours des comptes rendus, par niveau.
+  Le rapport du passage le dit (`riverGauges` : `calls`, `errors`, `truncated`, `withYesterday`,
+  `fromRealtime`, `latest`).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)

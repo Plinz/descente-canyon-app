@@ -35,7 +35,17 @@ def golden_inputs(vector: dict) -> CanyonInputs:
         rain_stations=[tuple(s) for s in vector["rainStations"]],
         rain_values={code: {int(d): rr for d, rr in values} for code, values in vector["rainValues"].items()},
         automatic_rain=vector["automaticRain"],
+        river_gauge=river_gauge_of(vector.get("riverGauge")),
     )
+
+
+def river_gauge_of(entry: dict | None):
+    if entry is None:
+        return None
+    import river_gauges as RG  # scripts/debit_model, on the path once the runner is loaded
+
+    link = entry["link"]
+    return link, RG.Station.from_json(link["code"], entry["station"]), {int(d): float(v) for d, v in entry["flows"]}
 
 
 @pytest.mark.skipif(not GOLDEN.exists(), reason="needs the repository")

@@ -601,7 +601,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Schede, portate e forum originali</string>
     <string name="settings_data_sources">Fonti dei dati</string>
-    <string name="settings_data_sources_body">• Schede, portate, foto e forum: descente-canyon.com e i suoi contributori.\n• Meteo: Open-Meteo.com (CC BY 4.0).\n• Pluviometri: Météo-France (Licence Ouverte Etalab 2.0) e MeteoSvizzera (dati aperti).\n• Rilasci d\'acqua delle dighe: EDF, «Ma rivière et moi».\n• Mappe: © contributori di OpenStreetMap (ODbL), tramite Protomaps sul server dell\'app o OpenTopoMap (CC BY-SA); rilievo e curve di livello: Mapterhorn (Copernicus DEM e modelli nazionali, vedi mapterhorn.com/attribution), SRTM; caratteri Noto Sans (SIL OFL).\n• Bacini idrografici: modelli del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Punti GPS di alcune forre senza punti sul sito: OpenCanyon.org (CC BY-NC-SA 4.0), o posizione stimata dai corsi d\'acqua © contributori di OpenStreetMap (ODbL) e dal rilievo.\n• Stima della portata: modello addestrato sulle portate pubblicate su descente-canyon.com, solo indicativa. Meteo passata: ERA5 (Copernicus Climate Change Service); descrittori dei bacini: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Percorsi: OSRM sui server di FOSSGIS, dati © contributori di OpenStreetMap (ODbL).</string>
+    <string name="settings_data_sources_body">• Schede, portate, foto e forum: descente-canyon.com e i suoi contributori.\n• Meteo: Open-Meteo.com (CC BY 4.0).\n• Pluviometri: Météo-France (Licence Ouverte Etalab 2.0) e MeteoSvizzera (dati aperti).\n• Portate misurate dei fiumi: Hub\'Eau, rete idrometrica francese (Licence Ouverte Etalab 2.0), stazioni collegate alle forre lungo i corsi d\'acqua © contributori di OpenStreetMap (ODbL).\n• Rilasci d\'acqua delle dighe: EDF, «Ma rivière et moi».\n• Mappe: © contributori di OpenStreetMap (ODbL), tramite Protomaps sul server dell\'app o OpenTopoMap (CC BY-SA); rilievo e curve di livello: Mapterhorn (Copernicus DEM e modelli nazionali, vedi mapterhorn.com/attribution), SRTM; caratteri Noto Sans (SIL OFL).\n• Bacini idrografici: modelli del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Punti GPS di alcune forre senza punti sul sito: OpenCanyon.org (CC BY-NC-SA 4.0), o posizione stimata dai corsi d\'acqua © contributori di OpenStreetMap (ODbL) e dal rilievo.\n• Stima della portata: modello addestrato sulle portate pubblicate su descente-canyon.com, solo indicativa. Meteo passata: ERA5 (Copernicus Climate Change Service); descrittori dei bacini: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Percorsi: OSRM sui server di FOSSGIS, dati © contributori di OpenStreetMap (ODbL).</string>
     <string name="settings_licenses">Librerie open source</string>
     <string name="settings_licenses_intro">L\'app utilizza in particolare:</string>
     <string name="settings_privacy">Privacy</string>
@@ -657,6 +657,25 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_flow_regulation_releases">Sono possibili rilasci da una diga: la stima non li vede. Informati prima di partire.</string>
     <string name="prediction_flow_regulation_exit">L\'uscita segue un fiume soggetto ai rilasci di una diga: la sua portata non dipende dal meteo. Informati prima di partire.</string>
     <string name="prediction_flow_regulation_regulated">Portata regolata da una diga o da una presa d\'acqua: può scostarsi dalla stima e salire se la presa si ferma.</string>
+    <string name="prediction_gauge_title">Portata misurata sul fiume</string>
+    <string name="prediction_gauge_now">%1$s m³/s alle %2$s</string>
+    <string name="prediction_gauge_yesterday">%1$s m³/s in media ieri</string>
+    <string name="prediction_gauge_rising">in aumento in 24 h</string>
+    <string name="prediction_gauge_falling">in calo in 24 h</string>
+    <string name="prediction_gauge_steady">stabile in 24 h</string>
+    <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km a valle della forra</string>
+    <string name="prediction_gauge_station_downstream">%1$s, a valle della forra</string>
+    <string name="prediction_gauge_station_upstream">%1$s, a monte nel bacino della forra</string>
+    <string name="prediction_gauge_ranges_title">A questa stazione, nei giorni delle relazioni della forra:</string>
+    <plurals name="prediction_gauge_range">
+        <item quantity="one">%1$s: da %2$s a %3$s m³/s (%4$d relazione)</item>
+        <item quantity="many">%1$s: da %2$s a %3$s m³/s (%4$d relazioni)</item>
+        <item quantity="other">%1$s: da %2$s a %3$s m³/s (%4$d relazioni)</item>
+    </plurals>
+    <string name="prediction_gauge_range_now">← portata misurata</string>
+    <string name="prediction_gauge_note">Misura di una stazione sul fiume, non nella forra: confrontala con le portate delle relazioni qui sopra e guarda sempre l\'acqua sul posto.</string>
+    <string name="prediction_gauge_note_no_ranges">Misura di una stazione sul fiume, non nella forra: dice soprattutto se l\'acqua sale o scende. Guarda sempre l\'acqua sul posto.</string>
+    <string name="prediction_gauge_source">Fonte: Hub\'Eau, rete idrometrica francese.</string>
     <string name="weather_sun_times">Alba %1$s · tramonto %2$s</string>
     <string name="weather_offline_cached">Offline: previsioni scaricate il %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, pioggia %3$s, da %4$s a %5$s</string>

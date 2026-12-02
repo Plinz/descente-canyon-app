@@ -601,7 +601,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Fichas, caudales y foro originales</string>
     <string name="settings_data_sources">Fuentes de datos</string>
-    <string name="settings_data_sources_body">• Fichas, caudales, fotos y foro: descente-canyon.com y sus colaboradores.\n• Meteorología: Open-Meteo.com (CC BY 4.0).\n• Pluviómetros: Météo-France (Licence Ouverte Etalab 2.0) y MeteoSuiza (datos abiertos).\n• Desembalses de presas: EDF, «Ma rivière et moi».\n• Mapas: © colaboradores de OpenStreetMap (ODbL), mediante Protomaps en el servidor de la app u OpenTopoMap (CC BY-SA); relieve y curvas de nivel: Mapterhorn (Copernicus DEM y modelos nacionales, ver mapterhorn.com/attribution), SRTM; fuentes Noto Sans (SIL OFL).\n• Cuencas vertientes: modelos del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Puntos GPS de algunos barrancos sin puntos en el sitio: OpenCanyon.org (CC BY-NC-SA 4.0), o posición estimada a partir de los cursos de agua © colaboradores de OpenStreetMap (ODbL) y del relieve.\n• Estimación del caudal: modelo entrenado con los caudales publicados en descente-canyon.com, solo orientativa. Meteorología pasada: ERA5 (Copernicus Climate Change Service); descriptores de las cuencas: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinerarios: OSRM en los servidores de FOSSGIS, datos © colaboradores de OpenStreetMap (ODbL).</string>
+    <string name="settings_data_sources_body">• Fichas, caudales, fotos y foro: descente-canyon.com y sus colaboradores.\n• Meteorología: Open-Meteo.com (CC BY 4.0).\n• Pluviómetros: Météo-France (Licence Ouverte Etalab 2.0) y MeteoSuiza (datos abiertos).\n• Caudales medidos de los ríos: Hub\'Eau, red hidrométrica francesa (Licence Ouverte Etalab 2.0), estaciones vinculadas a los barrancos según los cursos de agua © colaboradores de OpenStreetMap (ODbL).\n• Desembalses de presas: EDF, «Ma rivière et moi».\n• Mapas: © colaboradores de OpenStreetMap (ODbL), mediante Protomaps en el servidor de la app u OpenTopoMap (CC BY-SA); relieve y curvas de nivel: Mapterhorn (Copernicus DEM y modelos nacionales, ver mapterhorn.com/attribution), SRTM; fuentes Noto Sans (SIL OFL).\n• Cuencas vertientes: modelos del terreno © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Puntos GPS de algunos barrancos sin puntos en el sitio: OpenCanyon.org (CC BY-NC-SA 4.0), o posición estimada a partir de los cursos de agua © colaboradores de OpenStreetMap (ODbL) y del relieve.\n• Estimación del caudal: modelo entrenado con los caudales publicados en descente-canyon.com, solo orientativa. Meteorología pasada: ERA5 (Copernicus Climate Change Service); descriptores de las cuencas: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinerarios: OSRM en los servidores de FOSSGIS, datos © colaboradores de OpenStreetMap (ODbL).</string>
     <string name="settings_licenses">Bibliotecas de código abierto</string>
     <string name="settings_licenses_intro">La aplicación usa, entre otras:</string>
     <string name="settings_privacy">Privacidad</string>
@@ -657,6 +657,25 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_flow_regulation_releases">Puede haber sueltas de presa: la estimación no las ve. Infórmate antes de salir.</string>
     <string name="prediction_flow_regulation_exit">La salida sigue un río con sueltas de presa: su caudal no depende del tiempo. Infórmate antes de salir.</string>
     <string name="prediction_flow_regulation_regulated">Caudal regulado por una presa o una toma de agua: puede apartarse de la estimación y subir si la toma se detiene.</string>
+    <string name="prediction_gauge_title">Caudal medido en el río</string>
+    <string name="prediction_gauge_now">%1$s m³/s a las %2$s</string>
+    <string name="prediction_gauge_yesterday">%1$s m³/s de media ayer</string>
+    <string name="prediction_gauge_rising">en aumento en 24 h</string>
+    <string name="prediction_gauge_falling">en descenso en 24 h</string>
+    <string name="prediction_gauge_steady">estable en 24 h</string>
+    <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km aguas abajo del barranco</string>
+    <string name="prediction_gauge_station_downstream">%1$s, aguas abajo del barranco</string>
+    <string name="prediction_gauge_station_upstream">%1$s, aguas arriba en la cuenca del barranco</string>
+    <string name="prediction_gauge_ranges_title">En esta estación, los días de las reseñas del barranco:</string>
+    <plurals name="prediction_gauge_range">
+        <item quantity="one">%1$s: %2$s a %3$s m³/s (%4$d reseña)</item>
+        <item quantity="many">%1$s: %2$s a %3$s m³/s (%4$d reseñas)</item>
+        <item quantity="other">%1$s: %2$s a %3$s m³/s (%4$d reseñas)</item>
+    </plurals>
+    <string name="prediction_gauge_range_now">← caudal medido</string>
+    <string name="prediction_gauge_note">Medida de una estación en el río, no en el barranco: compárela con los caudales de las reseñas de arriba y mire siempre el agua en el lugar.</string>
+    <string name="prediction_gauge_note_no_ranges">Medida de una estación en el río, no en el barranco: indica sobre todo si el agua sube o baja. Mire siempre el agua en el lugar.</string>
+    <string name="prediction_gauge_source">Fuente: Hub\'Eau, red hidrométrica francesa.</string>
     <string name="weather_sun_times">Amanecer %1$s · atardecer %2$s</string>
     <string name="weather_offline_cached">Sin conexión: previsión descargada el %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, lluvia %3$s, de %4$s a %5$s</string>

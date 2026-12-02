@@ -47,6 +47,7 @@ from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
 from . import gauges as G
 from . import reports as RP
+from . import river_gauges as RGS
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
@@ -185,6 +186,8 @@ class _Context:
     partial: bool = False
     # Recorded in the journal next to the published model, never published.
     shadow: ModelRunner | None = None
+    # Gauges on the canyons' streams (Hub'Eau), None without the asset.
+    gauges: RGS.RiverGauges | None = None
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -205,6 +208,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     )
     context = _Context(settings, sources, runner, catalog, store, meteo, RP.ReportStore(settings.data_dir), partial=ids is not None)
     context.shadow = load_shadow(settings, runner, context.report)
+    context.gauges = _open_gauges(settings, context.report)
     journal = _open_journal(work_dir, context.report)
     try:
         now = sources.clock()
@@ -212,6 +216,11 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         report = context.report
         report["modelVersion"] = runner.version
         _read_reports(context, today_utc)
+        if context.gauges is not None:
+            try:
+                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now)
+            except Exception as error:  # noqa: BLE001 - the gauges are an input among others
+                report["riverGauges"] = {"error": repr(error)[:300]}
         weather = _WeatherUpdate(context, today_utc)
         weather.refresh()
         # The estimates of the canyons already usable go out first: filling the new cells can take
@@ -230,7 +239,18 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     finally:
         if journal is not None:
             journal.close()
+        if context.gauges is not None:
+            context.gauges.close()
         store.close()
+
+
+def _open_gauges(settings: Settings, report: dict[str, Any]) -> RGS.RiverGauges | None:
+    """The river gauges (asset + measured values); None, reported, when they cannot be opened."""
+    try:
+        return RGS.RiverGauges(settings.repo_dir, settings.data_dir / "predictions" / "river-gauges.sqlite3")
+    except Exception as error:  # noqa: BLE001 - the estimates go out without them
+        report["riverGauges"] = {"error": repr(error)[:300]}
+        return None
 
 
 def _open_journal(work_dir: Path, report: dict[str, Any]) -> Journal | None:
@@ -366,10 +386,14 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     store = W.WeatherStore(work_dir / "weather.sqlite3")
     meteo = W.OpenMeteo(store, sources.fetch_json, 0.0, 0.0, clock=sources.clock, sleep=sources.sleep)
     context = _Context(settings, sources, runner, {c: catalog[c] for c in sorted(affected) if c in catalog}, store, meteo, reports, result, partial=True)
+    # The gauge values of the last full run (not read again here).
+    context.gauges = _open_gauges(settings, result)
     try:
         # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
         entries = _estimate(context, None, today_utc, now)
     finally:
+        if context.gauges is not None:
+            context.gauges.close()
         store.close()
     canyons = dict(published["canyons"])
     changed = sorted(int(k) for k, v in entries.items() if canyons.get(k) != v)
@@ -676,12 +700,26 @@ def _inputs(context: _Context, canyon_id: int, located: W.Located, now: float, t
         rain_values={code: daily_rain[code] for code, _ in rain_stations if code in daily_rain},
         # Yesterday's automatic gauges are those of the UTC morning files.
         automatic_rain={code: automatic[code] for code, _ in rain_stations if code in automatic} if today == today_utc else {},
+        river_gauge=_river_gauge(context, canyon_id),
     )
     return inputs, today, located
 
 
+def _river_gauge(context: _Context, canyon_id: int) -> tuple | None:
+    gauges = context.gauges
+    link = gauges.link(canyon_id) if gauges is not None else None
+    if link is None:
+        return None
+    station = context.runner.R.RG.Station.from_json(link["code"], gauges.stations[link["code"]])
+    return link, station, gauges.log_flows(canyon_id)
+
+
 def _entry(context: _Context, inputs: CanyonInputs, today: date, located: W.Located, estimates, basis, now: float) -> dict[str, Any]:
     forecast_age = context.store.forecast_age(located.cell, now)
+    gauge = None
+    if context.gauges is not None:
+        today_utc = datetime.fromtimestamp(now, timezone.utc).date()
+        gauge = context.gauges.published(inputs.canyon_id, today_utc, now)
     return entry_of(
         target=context.catalog[inputs.canyon_id].target,
         timezone_name=located.timezone or "UTC",
@@ -691,13 +729,15 @@ def _entry(context: _Context, inputs: CanyonInputs, today: date, located: W.Loca
         today=today,
         estimates=estimates,
         basis=basis,
+        gauge=gauge,
     )
 
 
-def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: float, history, today: date, estimates, basis) -> dict[str, Any]:
-    """One canyon of the published file (ServerCanyonPredictionDto in the app)."""
+def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: float, history, today: date, estimates, basis, gauge=None) -> dict[str, Any]:
+    """One canyon of the published file (ServerCanyonPredictionDto in the app); ``gauge`` (the
+    measured flow of its river, river_gauges.RiverGauges.published) only when there is one."""
     past = [day for day, _ in history if day < W.epoch_day(today)]
-    return {
+    entry = {
         "tz": timezone_name,
         "src": target[2],
         "lat": round(target[0], 6),
@@ -711,6 +751,9 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
             for e in estimates
         ],
     }
+    if gauge is not None:
+        entry["gauge"] = gauge
+    return entry
 
 
 # 5. Publication

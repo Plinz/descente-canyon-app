@@ -134,6 +134,8 @@ data class CanyonDebitPredictions(
     val reliability: DebitPredictionReliability? = null,
     /** A dam, an intake or a hydro plant known to change the flow of this canyon, which the estimate does not see. */
     val flowRegulation: FlowRegulation? = null,
+    /** The flow measured on the canyon's river, when a gauge on it agrees with the canyon's reports. */
+    val measuredFlow: MeasuredRiverFlow? = null,
 ) {
     /** The estimate of [date], if it is one of the days computed. */
     fun forDate(date: LocalDate): DailyDebitPrediction? = predictions.firstOrNull { it.date == date }
@@ -184,3 +186,57 @@ enum class FlowRegulation {
 data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int, val firstYear: Int, val lastYear: Int) {
     val shownRightFraction: Double get() = if (reportCount == 0) 0.0 else shownRight.toDouble() / reportCount
 }
+
+/**
+ * The discharge measured at a gauge on the canyon's own river (French hydrometric network, Hub'Eau),
+ * downstream of the canyon or inside its catchment: a river flow, not the canyon's. It is read
+ * against [reportRanges], the gauge flow on the days of the canyon's reports, by level.
+ */
+data class MeasuredRiverFlow(
+    val stationName: String,
+    val river: String?,
+    /** The gauge is inside the canyon's catchment (upstream), else downstream on the same river. */
+    val isUpstream: Boolean,
+    /** Distance along the rivers from the canyon's exit down to the gauge, when downstream. */
+    val kmDownstream: Double?,
+    /** The latest measure (every 15 minutes, about half an hour late), null when none today. */
+    val flowM3s: Double?,
+    val measuredAt: Instant?,
+    /** The measure 24 hours before [measuredAt], for the trend. */
+    val flow24hBeforeM3s: Double?,
+    /** Yesterday's daily mean. */
+    val yesterdayMeanM3s: Double?,
+    /** Increasing levels, only when the canyon's reports agree with the gauge. */
+    val reportRanges: List<ReportFlowRange> = emptyList(),
+) {
+    /** The flow compared: the latest measure, else yesterday's mean. */
+    val shownFlowM3s: Double? get() = flowM3s ?: yesterdayMeanM3s
+
+    /** Rising or falling by more than [TREND_RATIO] over 24 hours, else steady (null without both values). */
+    val trend: FlowTrend?
+        get() {
+            val now = flowM3s ?: return null
+            val before = flow24hBeforeM3s?.takeIf { it > 0.0 } ?: return null
+            return when {
+                now >= before * TREND_RATIO -> FlowTrend.RISING
+                now * TREND_RATIO <= before -> FlowTrend.FALLING
+                else -> FlowTrend.STEADY
+            }
+        }
+
+    /** The levels whose middle half of report flows holds [shownFlowM3s]. */
+    val matchingLevels: List<NiveauDebit>
+        get() {
+            val flow = shownFlowM3s ?: return emptyList()
+            return reportRanges.filter { flow >= it.lowM3s && flow <= it.highM3s }.map { it.level }
+        }
+
+    companion object {
+        const val TREND_RATIO = 1.15
+    }
+}
+
+enum class FlowTrend { RISING, FALLING, STEADY }
+
+/** The gauge flow on the days the canyon's reports said [level]: quartiles and median, over [reportCount] reports. */
+data class ReportFlowRange(val level: NiveauDebit, val lowM3s: Double, val medianM3s: Double, val highM3s: Double, val reportCount: Int)

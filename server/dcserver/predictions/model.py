@@ -58,6 +58,8 @@ class CanyonInputs:
     rain_stations: list[tuple[str, float]] = field(default_factory=list)
     rain_values: dict[str, dict[int, float]] = field(default_factory=dict)
     automatic_rain: dict[str, float] = field(default_factory=dict)
+    # Gauge on the canyon's stream: (link of river_gauges.json, river_gauges.Station, log flow by epoch day).
+    river_gauge: tuple | None = None
 
 
 @dataclass
@@ -191,7 +193,7 @@ class ModelRunner:
                     inputs.static, inputs.canyon, inputs.history, inputs.lookup,
                     canyon_id=inputs.canyon_id, neighbor_list=inputs.neighbors, recent_cells=inputs.recent_cells,
                     cell_aggregates=inputs.cell_aggregates, rain_stations=inputs.rain_stations, rain_values=inputs.rain_values,
-                    horizon=horizon, automatic_rain=inputs.automatic_rain,
+                    horizon=horizon, automatic_rain=inputs.automatic_rain, river_gauge=inputs.river_gauge,
                 )
                 if values is None:
                     continue

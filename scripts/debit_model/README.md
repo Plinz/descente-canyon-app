@@ -45,6 +45,10 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/build_static
 # 3. Real-time sources (open data, no key): Météo-France daily climatology and MeteoSwiss OGD
 .venv/bin/python scripts/debit_model/fetch_meteofrance.py                      # RR-T-Vent, all departments
 .venv/bin/python scripts/debit_model/fetch_meteoswiss.py                       # stations within 25 km
+#    River gauges on the canyons' streams (Hub'Eau QmnJ, French canyons): OpenStreetMap waterways
+#    of France extracted once (see osm_waterways.py), Hub'Eau sites + series, then the links
+.venv/bin/python scripts/debit_model/fetch_hubeau.py                           # sites + daily series
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py
 
 # 4. Dataset (time, static, weather/hydro, neighbour reports, rain gauges + copies lagged by 1 and
 #    2 days for the J+1/J+2 model, including what is measured since the canyon's last report; ~4 min)
@@ -60,6 +64,8 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/train.py fin
 # 7. App assets (model.trees, model.mlp, model_horizon.*, lookups, canyon_reliability.json from the
 #    walk-forward predictions...), CatBoost parity check and golden vectors
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_app_assets.py --final-dir build/debit-model/final-v4 --walkforward-dir build/debit-model/walkforward-v4
+#    River gauges read by the server (links, climatology, report-day flows, what the app shows)
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py --dataset-dir build/debit-model/dataset
 bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTest*'
 ```
 
@@ -76,7 +82,12 @@ bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTes
 | `neighbors.py` | Recent reports of canyons within 30 km (site "derniers débits" day grid). |
 | `meteofrance.py`, `meteoswiss.py` | Rain gauges within 25 km (Météo-France + MeteoSwiss networks). |
 | `experiment.py`, `providers.py` | A/B harness for candidate sources and parameters (2 folds). |
-| `gauges.py`, `snow.py`, `fetch_hubeau.py` | Tested and rejected sources (Hub'Eau discharge, snow depth). |
+| `river_gauges.py` | Discharge of a Hub'Eau gauge on the canyon's own stream as features (`rg*`), shared by the dataset and the runtime path. |
+| `osm_waterways.py`, `osm_waterways.ini` | OpenStreetMap waterway network (GDAL extract): snapping and walking downstream. |
+| `link_river_gauges.py` | Links French canyons to a gauge downstream on the network or inside their catchment, with the agreement of the reports. |
+| `export_river_gauges.py` | Writes `modele_statistique/river_gauges.json` (links, climatology, flows of the report days, what the app shows), read by the server. |
+| `fetch_hubeau.py` | Hub'Eau sites and daily series (`QmnJ`). |
+| `gauges.py`, `snow.py` | Tested and rejected sources (Hub'Eau discharge by nearest gauge, snow depth). |
 | `label_quality.py` | Message-only high-flow reports (fire closures, works...) excluded from labels/history. |
 | `validate_recent.py` | Replays the exported app assets on reports published after training. |
 | `evaluation.py` | Cumulative ordinal decision rule, threshold tuning, metrics. |

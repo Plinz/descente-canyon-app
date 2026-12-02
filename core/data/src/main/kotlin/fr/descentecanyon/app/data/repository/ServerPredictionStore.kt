@@ -5,14 +5,17 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.remote.backend.LiveCheckDto
 import fr.descentecanyon.app.data.remote.backend.ServerCanyonPredictionDto
 import fr.descentecanyon.app.data.remote.backend.ServerPredictionsDto
+import fr.descentecanyon.app.data.remote.backend.ServerRiverGaugeDto
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DebitLiveCheck
 import fr.descentecanyon.app.domain.model.DebitLiveCheckHorizon
 import fr.descentecanyon.app.domain.model.DebitPredictionBasis
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
+import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.ReportFlowRange
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -20,6 +23,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
@@ -139,6 +143,9 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         /** The server runs four times a day: a file older than this one missed two runs. */
         val MAX_AGE: Duration = Duration.ofHours(14)
 
+        /** A river measure older than this is not shown as the current flow. */
+        val MEASURE_MAX_AGE: Duration = Duration.ofHours(12)
+
         /** A file estimates today and the next two days: after that it has nothing left to show. */
         val KEPT_MAX_AGE: Duration = Duration.ofDays(2)
 
@@ -164,6 +171,34 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 isFromCache = !current,
                 basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
+                measuredFlow = canyon.gauge?.let { measuredFlowOf(it, computedAt, now) },
+            )
+        }
+
+        /**
+         * The gauge of the file (computed at [computedAt]): its latest measure dropped once older
+         * than [MEASURE_MAX_AGE], yesterday's mean once the file is from an earlier (UTC) day.
+         */
+        internal fun measuredFlowOf(gauge: ServerRiverGaugeDto, computedAt: Instant, now: Instant): MeasuredRiverFlow? {
+            val measuredAt = gauge.at?.let(Instant::ofEpochSecond)?.takeIf { Duration.between(it, now) < MEASURE_MAX_AGE }
+            val flow = gauge.q?.takeIf { measuredAt != null && it.isFinite() && it >= 0.0 }
+            val sameDay = computedAt.atZone(ZoneOffset.UTC).toLocalDate() == now.atZone(ZoneOffset.UTC).toLocalDate()
+            val yesterday = gauge.qYesterday?.takeIf { sameDay && it.isFinite() && it >= 0.0 }
+            if (flow == null && yesterday == null) return null
+            val ranges = ORDINAL_DEBIT_LEVELS.mapNotNull { level ->
+                val values = gauge.ranges[level.name]?.takeIf { it.size >= 4 } ?: return@mapNotNull null
+                ReportFlowRange(level, values[0], values[1], values[2], values[3].toInt())
+            }
+            return MeasuredRiverFlow(
+                stationName = gauge.name,
+                river = gauge.river?.takeIf { it.isNotBlank() },
+                isUpstream = gauge.kind == "upstream",
+                kmDownstream = gauge.km?.takeIf { gauge.kind != "upstream" },
+                flowM3s = flow,
+                measuredAt = measuredAt.takeIf { flow != null },
+                flow24hBeforeM3s = gauge.q24h.takeIf { flow != null },
+                yesterdayMeanM3s = yesterday,
+                reportRanges = ranges,
             )
         }
 

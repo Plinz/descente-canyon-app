@@ -24,6 +24,7 @@ import history as H
 import meteofrance as M
 import neighbors as N
 import network as NN
+import river_gauges as RG
 import runtime_reference as R
 import tree_model as T
 from label_quality import is_message_only_high_report
@@ -175,7 +176,10 @@ def golden_vectors(
     cells: dict[int, list[tuple[int, int]]] | None = None,
     rain_series: dict | None = None,
     hourly_codes: set[str] | None = None,
+    river: tuple[dict, dict, dict] | None = None,
 ) -> int:
+    """``river``: the river gauge links, stations and series of ``RG.load`` (gauged canyons are
+    picked too, their gauge flows written with the vector)."""
     base = pd.read_pickle(dataset_dir / "base.pkl")
     store = WeatherStore.load(weather_path)
     targets = {}
@@ -186,8 +190,11 @@ def golden_vectors(
                 targets[int(canyon_id)] = target["targetId"]
     rng = np.random.default_rng(11)
     snowy = base[base["hSwe"] > 50].sample(min(count // 3, 50), random_state=3)
-    others = base.sample(count - len(snowy), random_state=5)
-    picks = pd.concat([snowy, others])
+    gauged = base.iloc[0:0]
+    if river is not None and "rgZ" in base:
+        gauged = base[base["rgZ"].notna() & (base["hSwe"] <= 50)].sample(min(count // 4, 20), random_state=7)
+    others = base.sample(count - len(snowy) - len(gauged), random_state=5)
+    picks = pd.concat([snowy, gauged, others])
     vectors = []
     for pick_number, (_, row) in enumerate(picks.iterrows()):
         horizon = (1 if pick_number % 3 == 2 else 0) + (1 if pick_number % 6 == 5 else 0)  # J0, J+1 and J+2
@@ -235,11 +242,24 @@ def golden_vectors(
             for code, by_day in rain_values.items()
             if M.is_automatic(code, hourly_codes or set()) and (day0 - horizon - 1) in by_day
         }
+        river_gauge = None
+        river_vector = None
+        if river is not None and canyon_id in river[0]:
+            link = river[0][canyon_id]
+            station, gauge_series = river[1][link["code"]], river[2][link["code"]]
+            # What the server holds: the gauge on the report days and on the days before today.
+            days = {d for d, _ in history[-RG.KNN_REPORTS:]} | set(range(day0 - horizon - 4, day0))
+            flows = {d: gauge_series.at(d) for d in sorted(days) if not np.isnan(gauge_series.at(d))}
+            asset_link = {"code": link["code"], "kind": link["kind"], "areaKm2": link["areaC"], "gaugeAreaKm2": link["areaG"]}
+            river_vector = {"link": asset_link, "station": station.to_json(), "flows": [[d, round(v, 6)] for d, v in flows.items()]}
+            # Read back as the server reads river_gauges.json (rounded values).
+            river_gauge = (asset_link, RG.Station.from_json(link["code"], river_vector["station"]), {d: v for d, v in river_vector["flows"]})
         values = R.compute_features(
             target, weather, series.latitude, series.longitude, series.elevation,
             static_values, canyon, history, lookup_values,
             canyon_id=canyon_id, neighbor_list=neighbor_list, recent_cells=recent, cell_aggregates=aggregates,
             rain_stations=stations, rain_values=rain_values, horizon=horizon, automatic_rain=automatic_rain,
+            river_gauge=river_gauge,
         )
         if values is None:
             continue
@@ -267,6 +287,7 @@ def golden_vectors(
             "neighbors": [[n, d] for n, d in neighbor_list],
             "cellSeasonal": {str(n): [*a[0], *a[1]] for n, a in aggregates.items()},
             "recentCells": [[n, d, lv] for n, d, lv in recent],
+            **({"riverGauge": river_vector} if river_vector is not None else {}),
             "expected": {name: clean_number(values.get(name)) for name in F.FEATURE_NAMES},
         })
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -307,6 +328,8 @@ def main() -> None:
     parser.add_argument("--history-observations", default="build/debit-pipeline/descente-refresh-2026-10-13/all_debit_observations.jsonl")
     parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch.pkl")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
+    parser.add_argument("--river-gauge-links", default="build/debit-model/river-gauges/links.json")
+    parser.add_argument("--hubeau-series", default="build/debit-model/hubeau/series")
     args = parser.parse_args()
 
     dataset_dir, final_dir, output_dir = Path(args.dataset_dir), Path(args.final_dir), Path(args.output_dir)
@@ -344,6 +367,7 @@ def main() -> None:
     sources.update({name: "weather" for name in F.RAIN_FEATURES})
     sources.update({name: "weather" for name in F.AUTO_RAIN_FEATURES})
     sources.update({name: "computed" for name in F.INFO_FEATURES})
+    sources.update({name: "riverGauge" for name in F.RIVER_GAUGE_FEATURES + F.RIVER_GAUGE_HISTORY_FEATURES})
     write_json(output_dir / "feature_spec.json", {
         "schemaVersion": 3,
         "labels": F.LEVELS,
@@ -393,6 +417,7 @@ def main() -> None:
         "realtimeSources": {
             "neighbourReports": "descente-canyon.com 'derniers débits' day grid, canyons within 30 km",
             "rainGauges": "Météo-France daily climatological network + MeteoSwiss SwissMetNet/precipitation networks, within 25 km",
+            "riverGauges": "Hub'Eau daily discharge (QmnJ) of a gauge on the canyon's own stream (OpenStreetMap waterways), French canyons",
         },
         "walkForward": {
             "pooled": pooled,
@@ -425,6 +450,7 @@ def main() -> None:
         Path(args.golden_path), args.golden_count, models, networks,
         {0: summary["today"]["thresholds"], 1: summary["horizon"]["thresholds"]}, cells, rain_cache["series"],
         {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes},
+        RG.load(Path(args.river_gauge_links), Path(args.hubeau_series)) if Path(args.river_gauge_links).exists() else None,
     )
     quality = report_quality_cases(Path(args.history_observations), Path(args.golden_path))
     print(json.dumps({"treeModel": max(model_info["treeMaxAbsDiff"], horizon_info["treeMaxAbsDiff"]), "network": [network_info, horizon_network_info], "reliability": reliability_info, "goldenVectors": golden, "reportQualityCases": quality}, indent=1))

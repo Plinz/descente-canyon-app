@@ -1,0 +1,112 @@
+"""Writes ``modele_statistique/river_gauges.json``: what the server needs for the river gauge
+features (river_gauges.py) and what the app shows next to the estimate.
+
+* ``stations``: each linked gauge (Hub'Eau site code), its name, river, position, basin area,
+  climatology of log daily flow per month (the anomaly of ``rgZ``), the last day of its series
+  here (``seriesEnd``: the server reads the following days from Hub'Eau) and its last
+  ``RECENT_DAYS`` log flows (``recent`` from epoch day ``recentStart``: the reports that came after
+  the dataset);
+* ``canyons``: the chosen link of each canyon (``link_river_gauges.py``, first usable gauge), the
+  log flow of the gauge on the canyon's report days up to the gauge's ``seriesEnd`` (``flows``,
+  epoch day -> log m³/s; the server measures the later days itself), and for the app the gauge flow of the canyon's reports by level
+  (``ranges``: quartiles and median in m³/s, levels with at least ``MIN_RANGE_REPORTS`` reports);
+* ``show``: whether the app shows the gauge. Not when the gauge is regulated all year (Hub'Eau
+  influence 3 or 4) or when the canyon's reports disagree with it (``MIN_SHOWN_RHO`` on at least
+  ``MIN_AGREEMENT_REPORTS`` reports); the ranges only when they agree with it.
+
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py \\
+        --dataset-dir build/debit-model/dataset-v10
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+import features as F
+import river_gauges as RG
+
+MIN_RANGE_REPORTS = 3
+MIN_AGREEMENT_REPORTS = 10
+MIN_SHOWN_RHO = 0.3
+HIDDEN_RHO = 0.15
+REGULATED = (3, 4)
+# Last days of each series, whatever the reports: those after the dataset's (``recent``).
+RECENT_DAYS = 120
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--links", default="build/debit-model/river-gauges/links.json")
+    parser.add_argument("--series-dir", default="build/debit-model/hubeau/series")
+    parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
+    parser.add_argument("--output", default="modele_statistique/river_gauges.json")
+    args = parser.parse_args()
+
+    links, stations, series = RG.load(Path(args.links), Path(args.series_dir))
+    raw = json.loads(Path(args.links).read_text())
+    histories = pd.read_pickle(Path(args.dataset_dir) / "canyon_history.pkl")
+    base = pd.read_pickle(Path(args.dataset_dir) / "base.pkl")[["canyonId", "day", "rank"]]
+    labels = {int(c): list(zip(g["day"], g["rank"])) for c, g in base.groupby("canyonId")}
+
+    out_stations = {}
+    out_canyons = {}
+    shown = with_ranges = 0
+    for canyon_id, link in sorted(links.items()):
+        code = link["code"]
+        s = series[code]
+        if code not in out_stations:
+            entry = next(b for b in raw[str(canyon_id)] if b["code"] == code)
+            out_stations[code] = {"label": entry["label"], "river": entry["river"], "latitude": round(entry["latitude"], 5),
+                                  "longitude": round(entry["longitude"], 5), "influence": entry["influence"],
+                                  "seriesEnd": F.from_epoch_day(int(s.days[-1])).isoformat(),
+                                  "recentStart": int(s.days[-RECENT_DAYS]),
+                                  "recent": [None if math.isnan(v) else round(float(v), 4) for v in s.log_q[-RECENT_DAYS:]],
+                                  **stations[code].to_json()}
+        history = histories.get(canyon_id, [])
+        flows = {}
+        for day, _ in history[-RG.KNN_REPORTS:]:
+            value = s.at(int(day))
+            if not math.isnan(value):
+                flows[str(int(day))] = round(value, 4)
+        ranges = {}
+        by_level: dict[int, list[float]] = {}
+        for day, rank in labels.get(canyon_id, []):
+            value = s.at(int(day))
+            if not math.isnan(value):
+                by_level.setdefault(int(rank), []).append(math.exp(value))
+        for rank, values in sorted(by_level.items()):
+            if len(values) >= MIN_RANGE_REPORTS:
+                q25, q50, q75 = np.percentile(values, [25, 50, 75])
+                ranges[F.LEVELS[rank]] = [round(float(q25), 3), round(float(q50), 3), round(float(q75), 3), len(values)]
+        agreement = link.get("agreement") or {}
+        count, rho = agreement.get("count") or 0, agreement.get("rho")
+        regulated = link.get("influence") in REGULATED
+        disagree = count >= MIN_AGREEMENT_REPORTS and rho is not None and rho < HIDDEN_RHO
+        show = not regulated and not disagree
+        ranges_ok = show and count >= MIN_AGREEMENT_REPORTS and rho is not None and rho >= MIN_SHOWN_RHO
+        shown += show
+        with_ranges += ranges_ok
+        out_canyons[str(canyon_id)] = {
+            "code": code, "kind": link["kind"], "areaKm2": link["areaC"], "gaugeAreaKm2": link["areaG"],
+            "pathKm": link.get("pathKm"), "distKm": link.get("distKm"),
+            "agreement": {"count": count, "rho": rho, "auc": agreement.get("auc")},
+            "show": show, "ranges": ranges if ranges_ok else {}, "flows": flows,
+        }
+    payload = {
+        "source": "Hub'Eau hydrométrie (Etalab Licence Ouverte 2.0), liens OpenStreetMap (ODbL)",
+        "stations": out_stations,
+        "canyons": out_canyons,
+    }
+    Path(args.output).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, shown {shown}, with ranges {with_ranges}, "
+          f"{Path(args.output).stat().st_size / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()

@@ -28,6 +28,7 @@ import hydro
 import meteofrance as M
 import meteoswiss as W
 import neighbors as N
+import river_gauges as RG
 from label_quality import is_message_only_high_report
 from weather_store import WeatherStore
 
@@ -50,6 +51,8 @@ DEFAULT_CANYONS = "offline-data/full/room-import/canyons.json"
 DEFAULT_STATIC = "build/debit-model/source/canyon_static_descriptors-2026-10-29.json"
 DEFAULT_TARGETS = "build/debit-pipeline/weather-planning-2026-10-29/weather_targets.jsonl"
 DEFAULT_WEATHER = "build/debit-model/weather/era5_daily-2026-10-29.npz"
+DEFAULT_RIVER_GAUGE_LINKS = "build/debit-model/river-gauges/links.json"
+DEFAULT_HUBEAU_SERIES = "build/debit-model/hubeau/series"
 # Information lags of the J+1 / J+2 model (realtime_lag<lag>.pkl).
 LAGS = (1, 2)
 
@@ -243,6 +246,8 @@ def main() -> None:
     parser.add_argument("--static", default=DEFAULT_STATIC)
     parser.add_argument("--targets", default=DEFAULT_TARGETS)
     parser.add_argument("--weather", default=DEFAULT_WEATHER)
+    parser.add_argument("--river-gauge-links", default=DEFAULT_RIVER_GAUGE_LINKS)
+    parser.add_argument("--hubeau-series", default=DEFAULT_HUBEAU_SERIES)
     parser.add_argument("--output-dir", default="build/debit-model/dataset")
     args = parser.parse_args()
 
@@ -271,6 +276,8 @@ def main() -> None:
         import meteofrance as M0
         M0.load_stations(Path(args.meteofrance_dir), points, Path(args.meteofrance_cache))
     hourly_codes = {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes}
+    gauge_links, gauge_stations, gauge_series = RG.load(Path(args.river_gauge_links), Path(args.hubeau_series))
+    print(f"river gauges: {len(gauge_links)} canyons linked to {len(gauge_stations)} gauges", flush=True)
 
     def realtime(lag: int) -> pd.DataFrame:
         """Real-time features known ``lag`` days before the morning of J (see features.py)."""
@@ -289,6 +296,9 @@ def main() -> None:
             frame[name] = rain_values[name].to_numpy()
         for name in F.AUTO_RAIN_FEATURES:
             frame[name] = auto_values[name].astype(float).to_numpy()
+        gauge_values = RG.dataset_frame(list(zip(data["canyonId"], data["day"])), gauge_links, gauge_stations, gauge_series, histories, lag)
+        for name in RG.ALL_FEATURES:
+            frame[name] = gauge_values[name]
         if lag:
             ids = frame["observationId"].to_numpy()
             for name in F.SINCE_LAST_FEATURES:
@@ -312,6 +322,8 @@ def main() -> None:
         "rowCount": int(len(data)),
         "droppedForWeather": dropped,
         "climatologyCanyonCount": len(climatology),
+        "riverGaugeLinks": args.river_gauge_links,
+        "riverGaugeCanyonCount": len(gauge_links),
         "firstDay": str(F.from_epoch_day(int(data["day"].min()))),
         "lastDay": str(F.from_epoch_day(int(data["day"].max()))),
         "seconds": round(time.time() - started),
