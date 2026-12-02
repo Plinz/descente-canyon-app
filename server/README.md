@@ -306,14 +306,17 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   la même rivière d'après le réseau OpenStreetMap, ou dans son bassin ; voir
   `scripts/debit_model/link_river_gauges.py`). Chaque passage complet lit, par lots de 20 stations,
   les débits moyens journaliers (`QmnJ`, les 7 derniers jours relus) et les observations en temps
-  réel des deux derniers jours (toutes les 15 min, une demi-heure de retard) : la dernière valeur et
-  celle de 24 h avant, et la moyenne d'hier (jour UTC) tant que son `QmnJ` n'est pas publié. Gardé
+  réel depuis hier 0 h UTC, ou des 25 dernières heures si c'est plus long (toutes les 5 à 15 min, une
+  demi-heure de retard) : la dernière valeur et celle de 24 h avant, et la moyenne d'hier (jour UTC)
+  tant que son `QmnJ` n'est pas publié. Un lot plus long qu'une page de Hub'Eau (20 000 lignes) est
+  lu page après page (5 au plus ; au-delà, ou si une page échoue, le lot compte dans `truncated`). Gardé
   dans `predictions/river-gauges.sqlite3`. Les variables `rg*` du modèle (quand il les lit) en
   sortent, et l'entrée `gauge` d'un canyon du fichier publié quand la station est montrée (ni
   influencée toute l'année, ni en désaccord avec les débits signalés du canyon) : débit mesuré, heure,
   débit 24 h avant, moyenne d'hier et débits de la station les jours des comptes rendus, par niveau.
   Le rapport du passage le dit (`riverGauges` : `calls`, `errors`, `truncated`, `withYesterday`,
-  `fromRealtime`, `latest`).
+  `fromRealtime`, `latest`). Environ 16 appels et 4 min ; une douzaine de stations ne publient pas
+  de temps réel (sources du Tarn, torrents du Champsaur) : leurs canyons n'ont pas de débit mesuré.
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
@@ -415,8 +418,11 @@ du nouveau jour. Interrupteur : `manifest feature serverPredictions off`.
   ```bash
   ssh -t dc@<domaine> /srv/dc/repo/server/deploy/update.sh
   ```
-  Le script (`deploy/update.sh`) récupère la branche main, reconstruit l'image et redémarre l'API si le
-  code du serveur a changé, recharge Caddy si sa configuration a changé, installe les unités systemd
+  Le script (`deploy/update.sh`) récupère la branche main, reconstruit l'image et redémarre l'API si
+  l'image n'a pas été construite avec le code serveur du dépôt (son étiquette
+  `fr.descentecanyon.server-source`, empreinte de `server/dcserver`, du Dockerfile et des dépendances ;
+  peu importe qui a fait le `git pull` : les tâches des estimations et du catalogue le font aussi, et
+  elles tournent avec l'image en place), recharge Caddy si sa configuration a changé, installe les unités systemd
   nouvelles ou modifiées, active les timers (la sauvegarde dès que `/srv/dc/backup.env` existe), lance
   en arrière-plan les tâches qui n'ont jamais tourné, puis vérifie `/v1/health`. Le relancer ne change
   rien. Le mot de passe sudo de `dc` n'est demandé que pour toucher à systemd. Options : `--rebuild`

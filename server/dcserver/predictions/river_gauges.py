@@ -5,9 +5,12 @@ gauges, their climatology and last months of flow and, per canyon, the link and 
 its report days, up to the gauge's ``seriesEnd``. Every full run reads from Hub'Eau, in batches of [BATCH] gauges:
 
 * the daily means (``QmnJ``) from the last day kept (``seriesEnd`` the first time) to yesterday;
-* the real-time observations (every 15 minutes, about half an hour late) of the last two days: the
-  latest value, shown in the app with its change over 24 hours, and yesterday's mean over the UTC
-  day while its QmnJ is not published yet (QmnJ is that mean; often only the next morning).
+* the real-time observations (every 5 to 15 minutes, about half an hour late) since yesterday 0 h UTC,
+  or the last 25 hours when that is longer: the latest value, shown in the app with its change over
+  24 hours, and yesterday's mean over the UTC day while its QmnJ is not published yet (QmnJ is that
+  mean; often only the next morning).
+
+A batch answering more rows than a page holds is read page after page (Hub'Eau's cursor).
 
 The values are kept in ``predictions/river-gauges.sqlite3``. A gauge Hub'Eau does not answer for
 simply has no recent value: its features are missing, as when the model learned without them.
@@ -17,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import urllib.parse
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -27,7 +31,10 @@ API = "https://hubeau.eaufrance.fr/api/v2/hydrometrie"
 ASSET = Path("modele_statistique/river_gauges.json")
 BATCH = 20
 PAGE_SIZE = 20000
-REALTIME_DAYS = 2
+# Pages read at most for one batch (a batch of real-time observations is about one page).
+MAX_PAGES = 5
+# The latest value and the one 24 hours before it (the latest being up to an hour late).
+REALTIME_HOURS = 25
 # Yesterday's mean from the real-time observations needs most of the day (96 quarter-hours).
 MIN_DAY_OBSERVATIONS = 72
 # Daily means already kept are read again over this many days (provisional values get corrected).
@@ -93,7 +100,7 @@ class RiverGauges:
             first = min(starts[c] for c in batch)
             if first <= yesterday:
                 self._daily(fetch_json, batch, first, report)
-            self._realtime(fetch_json, batch, today, report)
+            self._realtime(fetch_json, batch, now, report)
         self.db.commit()
         report["withYesterday"] = self.db.execute("SELECT COUNT(DISTINCT code) FROM daily WHERE day = ?", (yesterday,)).fetchone()[0]
         report["fromRealtime"] = self.db.execute("SELECT COUNT(*) FROM daily WHERE day = ? AND source = 'TR'", (yesterday,)).fetchone()[0]
@@ -102,15 +109,25 @@ class RiverGauges:
         return report
 
     def _get(self, fetch_json, path: str, params: dict, report: dict) -> list[dict] | None:
-        report["calls"] += 1
-        try:
-            payload = fetch_json(f"{API}/{path}", params)
-        except Exception as error:  # noqa: BLE001 - one batch never stops the others
-            report["errors"].append(f"{path}: {error!r}"[:200])
-            return None
-        rows = payload.get("data") or []
-        if (payload.get("count") or 0) > len(rows):
-            report["truncated"] += 1
+        """Every row of the query, page after page; None when its first page fails (the rows already
+        read when a later page fails, counted as truncated)."""
+        rows: list[dict] = []
+        cursor = None
+        for _ in range(MAX_PAGES):
+            report["calls"] += 1
+            try:
+                payload = fetch_json(f"{API}/{path}", params if cursor is None else {**params, "cursor": cursor})
+            except Exception as error:  # noqa: BLE001 - one batch never stops the others
+                report["errors"].append(f"{path}: {error!r}"[:200])
+                if not rows:
+                    return None
+                break
+            page = payload.get("data") or []
+            rows += page
+            cursor = _cursor_of(payload.get("next"))
+            if not page or cursor is None or len(rows) >= (payload.get("count") or 0):
+                return rows
+        report["truncated"] += 1
         return rows
 
     def _daily(self, fetch_json, codes: list[str], first_day: int, report: dict) -> None:
@@ -122,8 +139,12 @@ class RiverGauges:
         for code, day, litres in _site_values(rows or [], "date_obs_elab", "resultat_obs_elab"):
             self.db.execute("INSERT OR REPLACE INTO daily VALUES (?, ?, ?, 'QmnJ')", (code, epoch_day(day.date()), litres / 1000.0))
 
-    def _realtime(self, fetch_json, codes: list[str], today: date, report: dict) -> None:
-        since = datetime.combine(today - timedelta(days=REALTIME_DAYS), datetime.min.time(), timezone.utc)
+    def _realtime(self, fetch_json, codes: list[str], now: float, report: dict) -> None:
+        today = datetime.fromtimestamp(now, timezone.utc).date()
+        since = min(
+            datetime.combine(today - timedelta(days=1), datetime.min.time(), timezone.utc),
+            datetime.fromtimestamp(now - REALTIME_HOURS * 3600, timezone.utc).replace(minute=0, second=0, microsecond=0),
+        )
         rows = self._get(fetch_json, "observations_tr", {
             "code_entite": ",".join(codes), "grandeur_hydro": "Q", "date_debut_obs": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "fields": "code_site,code_station,date_obs,resultat_obs", "size": PAGE_SIZE,
@@ -197,6 +218,14 @@ class RiverGauges:
             "qYesterday": None if yesterday is None else round(yesterday, 3),
             "ranges": link.get("ranges") or {},
         }
+
+
+def _cursor_of(next_url: str | None) -> str | None:
+    """The cursor of Hub'Eau's next page link (None on the last page)."""
+    if not next_url:
+        return None
+    values = urllib.parse.parse_qs(urllib.parse.urlsplit(next_url).query).get("cursor")
+    return values[0] if values else None
 
 
 def _site_values(rows: list[dict], date_key: str, value_key: str):

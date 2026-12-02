@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from dcserver.predictions import river_gauges as RGS
 
@@ -45,6 +45,27 @@ class FakeHubEau:
                 litres = 5400.0
             rows.append({"code_site": CODE, "code_station": None, "date_obs": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "resultat_obs": litres})
         return {"count": len(rows), "data": rows}
+
+
+class PagedHubEau:
+    """FakeHubEau answering [size] rows per page, the next one behind a cursor (failing from [fail_from])."""
+
+    def __init__(self, size, fail_from=None):
+        self.calls = []
+        self.size = size
+        self.fail_from = fail_from
+        self.full = FakeHubEau()
+
+    def __call__(self, url, params):
+        self.calls.append((url.rsplit("/", 1)[-1], dict(params)))
+        start = int(params.get("cursor", 0))
+        if self.fail_from is not None and start >= self.fail_from:
+            raise OSError("timed out")
+        everything = self.full(url, {k: v for k, v in params.items() if k != "cursor"})
+        rows = everything["data"][start:start + self.size]
+        more = start + self.size < len(everything["data"])
+        following = f"{url}?code_entite=x&cursor={start + self.size}&size={self.size}" if more else None
+        return {"count": everything["count"], "first": url, "next": following, "data": rows}
 
 
 def test_refresh_keeps_daily_means_yesterday_from_real_time_and_the_latest_value(tmp_path):
@@ -108,3 +129,45 @@ def test_without_asset_nothing_is_read(tmp_path):
     report = gauges.refresh(lambda url, params: calls.append(url) or {"data": []}, NOW)
     assert report["gauges"] == 0 and not calls
     assert gauges.link(2223) is None and gauges.log_flows(2223) == {}
+
+
+def test_a_batch_larger_than_a_page_is_read_page_after_page(tmp_path):
+    write_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    fake = PagedHubEau(size=60)  # 217 real-time rows: 4 pages
+    report = gauges.refresh(fake, NOW)
+
+    realtime = [params for path, params in fake.calls if path == "observations_tr"]
+    assert len(realtime) == 4 and "cursor" not in realtime[0] and realtime[1]["cursor"] == "60"
+    assert realtime[3]["code_entite"] == CODE and realtime[3]["grandeur_hydro"] == "Q"
+    assert report["calls"] == 5 and report["truncated"] == 0 and not report["errors"]
+    latest = gauges.latest(CODE)
+    assert latest.q_m3s == 5.4 and latest.q_24h_before == 5.0
+    assert gauges.daily_m3s(CODE, RGS.epoch_day(date(2026, 12, 1))) == 5.0
+
+
+def test_a_batch_beyond_the_pages_or_a_failed_page_keeps_the_rows_read(tmp_path):
+    write_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    report = gauges.refresh(PagedHubEau(size=40), NOW)  # 6 pages, 5 read
+    assert report["truncated"] == 1 and report["calls"] == 1 + RGS.MAX_PAGES and not report["errors"]
+    assert gauges.latest(CODE).at == int(datetime(2026, 12, 2, 1, 45, tzinfo=timezone.utc).timestamp())  # row 200
+
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "other.sqlite3")
+    report = gauges.refresh(PagedHubEau(size=100, fail_from=100), NOW)
+    assert report["truncated"] == 1 and len(report["errors"]) == 1 and "timed out" in report["errors"][0]
+    assert gauges.latest(CODE) is not None
+
+
+def test_real_time_is_read_since_yesterday_or_over_the_last_25_hours(tmp_path):
+    write_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    fake = FakeHubEau()
+
+    def since():
+        return [params for path, params in fake.calls if path == "observations_tr"][-1]["date_debut_obs"]
+
+    gauges.refresh(fake, NOW)  # 07:00 UTC: all of yesterday
+    assert since() == "2026-12-01T00:00:00Z"
+    gauges.refresh(fake, datetime(2026, 12, 2, 0, 20, tzinfo=timezone.utc).timestamp())  # the 00:20 run
+    assert since() == "2026-11-30T23:00:00Z"

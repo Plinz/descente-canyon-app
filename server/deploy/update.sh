@@ -4,10 +4,11 @@
 #   From your PC:  ssh -t dc@<domain> /srv/dc/repo/server/deploy/update.sh
 #   On the VPS:    /srv/dc/repo/server/deploy/update.sh            (as dc)
 #
-# It pulls the repository, rebuilds the image and restarts the API when the server code changed,
-# reloads Caddy when its configuration changed, installs new or changed systemd units, enables the
-# timers, starts the jobs that never ran, then checks /v1/health and the file that lets Android open the
-# shared links in the app. Running it again changes nothing.
+# It pulls the repository, rebuilds the image and restarts the API when the image was not built from
+# the repository's server code (whoever pulled it), reloads Caddy when its configuration changed,
+# installs new or changed systemd units, enables the timers, starts the jobs that never ran, then checks
+# /v1/health and the file that lets Android open the shared links in the app. Running it again changes
+# nothing.
 # sudo (password of dc) is asked only when a unit or a timer must change, or a job must start.
 #
 # Options:
@@ -52,11 +53,21 @@ changed() { ! git -C "$REPO" diff --quiet "$before" HEAD -- "$@"; }
 cd "$DEPLOY"
 [[ -f .env ]] || { echo "server/deploy/.env is missing (see server/README.md, « Mise en service »)." >&2; exit 1; }
 
-# 2. Image and containers.
-if [[ $REBUILD == 1 ]] || changed server/Dockerfile server/requirements.lock server/pyproject.toml server/dcserver \
-    || ! docker image inspect dcserver:local >/dev/null 2>&1; then
-    echo "Image: rebuilding"
-    docker compose build --pull --quiet api
+# 2. Image and containers. The image is rebuilt whenever it was not built from the server code of
+# the repository (its label), whoever pulled the repository: the estimate and catalog jobs pull it
+# themselves before they run, so "nothing new since the last pull" says nothing about the image.
+source_id=$(git -C "$REPO" ls-tree -r HEAD -- server/Dockerfile server/requirements.lock server/pyproject.toml server/dcserver \
+    | sha256sum | cut -c1-16)
+built_id=$(docker image inspect -f '{{ index .Config.Labels "fr.descentecanyon.server-source" }}' dcserver:local 2>/dev/null || true)
+if [[ $REBUILD == 1 || "$built_id" != "$source_id" ]]; then
+    if [[ "$built_id" =~ ^[0-9a-f]{16}$ ]]; then
+        echo "Image: rebuilding (server code $built_id -> $source_id)"
+    else
+        echo "Image: rebuilding (server code $source_id)"
+    fi
+    DC_SOURCE="$source_id" docker compose build --pull --quiet api
+else
+    echo "Image: up to date (server code $source_id)"
 fi
 # Recreates only the containers whose image or compose definition changed.
 docker compose up -d --remove-orphans --quiet-pull

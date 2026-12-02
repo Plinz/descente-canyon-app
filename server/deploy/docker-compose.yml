@@ -22,7 +22,11 @@ services:
       - api
 
   api:
-    build: ..
+    build:
+      context: ..
+      # Fingerprint of the server code (set by update.sh, read back from the image's label).
+      args:
+        DC_SOURCE: ${DC_SOURCE:-unknown}
     image: dcserver:local
     restart: unless-stopped
     user: "${DC_UID:-1000}:${DC_GID:-1000}"
