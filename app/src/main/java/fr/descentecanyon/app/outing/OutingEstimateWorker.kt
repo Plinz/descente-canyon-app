@@ -15,7 +15,8 @@ import java.time.LocalTime
 
 /**
  * Computes again the flow estimates of the outings planned in the next days (see
- * [OutingEstimateMonitor]) and tells the user when the day of one becomes a high-flow risk. At
+ * [OutingEstimateMonitor]) and tells the user when the day of one becomes a high-flow risk, or when
+ * the reservoir above one of its canyons goes into EDF's red zone on the day. At
  * night the alert waits for the next run, after [QUIET_UNTIL]. The shared tracks of their canyons
  * are read again along the way when they are old ([OutingTracksPrefetcher]).
  */
@@ -27,10 +28,12 @@ class OutingEstimateWorker(appContext: Context, params: WorkerParameters) : Coro
         suspendRunCatching { entryPoint.outingTracksPrefetcher().refresh() }
         val monitor = entryPoint.outingEstimateMonitor()
         val alerts = runCatching { monitor.refresh() }.getOrElse { return Result.retry() }
+        val damAlerts = runCatching { monitor.refreshDamAlerts() }.getOrDefault(emptyList())
         val now = LocalTime.now()
         if (now.isBefore(QUIET_UNTIL) || !now.isBefore(QUIET_FROM)) return Result.success()
         val publisher = entryPoint.appNotificationPublisher()
         alerts.forEach { alert -> if (publisher.publishOutingFlowAlert(alert)) monitor.markAlerted(alert) }
+        damAlerts.forEach { alert -> if (publisher.publishOutingDamAlert(alert)) monitor.markDamAlerted(alert) }
         return Result.success()
     }
 

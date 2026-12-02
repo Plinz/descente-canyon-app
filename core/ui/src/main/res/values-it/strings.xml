@@ -342,6 +342,14 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="edf_status_risk_high">Il rischio di rilascio nelle prossime 4 ore è elevato.</string>
     <string name="edf_status_not_interpreted">EDF pubblica questo spot ma non fornisce ancora uno stato interpretabile.</string>
     <string name="edf_status_active_event">È segnalato un evento EDF in corso su questo spot.</string>
+    <string name="edf_status_margin_below">%1$s m sotto la soglia rossa</string>
+    <string name="edf_status_margin_above">%1$s m sopra la soglia rossa</string>
+    <string name="edf_status_trend_rising">in salita di %1$s m in %2$d h</string>
+    <string name="edf_status_trend_falling">in calo di %1$s m in %2$d h</string>
+    <string name="edf_status_trend_steady">stabile da %1$d h</string>
+    <string name="edf_status_projection">Al ritmo attuale, soglia rossa verso le %1$s (proiezione dell\'app, non una previsione EDF).</string>
+    <string name="notification_outing_dam_title">Invaso in zona rossa EDF</string>
+    <string name="notification_outing_dam_body">%1$s: %2$s è in zona rossa, EDF segnala un rischio elevato di sfioro nelle prossime 4 ore.</string>
     <string name="prediction_title">Stima della portata</string>
     <string name="prediction_loading">Caricamento della stima…</string>
     <string name="prediction_unavailable">Stima non disponibile per questo canyon.</string>

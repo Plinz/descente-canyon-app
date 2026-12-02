@@ -6,12 +6,14 @@ import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonTimeZone
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
+import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import java.time.Clock
 import java.time.Duration
@@ -35,16 +37,30 @@ data class OutingFlowAlert(
 )
 
 /**
+ * The reservoir above [canyonName] is in EDF's red zone (high risk of a spill within 4 hours) on the
+ * day of [outing], before it starts.
+ */
+data class OutingDamAlert(
+    val outing: PlannedOuting,
+    val canyonId: Int,
+    val canyonName: String,
+    val reservoirName: String,
+    val day: LocalDate,
+)
+
+/**
  * Keeps the flow estimates of the planned outings fresh, in the background: the evening before and
  * the morning of an outing, the server's file is read again and kept (the plan shows it offline, in
  * the mountains). When the day of an outing becomes a high-flow risk at one of its canyons, it is
- * told once; the risk falling back re-arms the alert.
+ * told once; the risk falling back re-arms the alert. On the day of an outing, the EDF status of the
+ * canyons below a dam (Ma Rivière et moi) is read too: the red zone is told the same way.
  */
 @Singleton
 class OutingEstimateMonitor @Inject constructor(
     private val outingRepository: OutingRepository,
     private val canyonRepository: CanyonRepository,
     private val predictionRepository: DebitPredictionRepository,
+    private val edfRepository: EdfPracticabilityRepository,
     private val appServer: AppServerRepository,
     private val keyValueDao: KeyValueDao,
     private val connectivityObserver: ConnectivityObserver,
@@ -99,20 +115,66 @@ class OutingEstimateMonitor @Inject constructor(
         writeState(state)
     }
 
+    /**
+     * Reads the EDF status of the canyons below a dam of the outings planned today (online) and
+     * returns those whose reservoir just went into the red zone.
+     */
+    suspend fun refreshDamAlerts(): List<OutingDamAlert> {
+        if (!connectivityObserver.isCurrentlyOnline()) return emptyList()
+        val now = clock.instant()
+        val outings = outingRepository.observeAll().first().filter { it.start.isAfter(now) }
+        val alerted = readState(DAM_STATE_KEY)
+        val kept = HashMap<Long, StoredAlerts>()
+        val alerts = mutableListOf<OutingDamAlert>()
+        for (outing in outings) {
+            val flagged = mutableSetOf<Int>()
+            var day: LocalDate? = null
+            for (canyonId in outing.canyonIds.distinct()) {
+                if (edfRepository.getReference(canyonId) == null) continue
+                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull() ?: continue
+                val zone = detail.zone()
+                val outingDay = outing.dayIn(zone)
+                if (outingDay != LocalDate.now(clock.withZone(zone))) continue
+                day = outingDay
+                val status = edfRepository.getStatus(canyonId).getOrNull() ?: continue
+                if (status.state != EdfPracticabilityCondition.NOT_APPROPRIATE) continue
+                flagged += canyonId
+                val already = alerted[outing.id]?.takeIf { it.day == outingDay.toString() }?.canyonIds.orEmpty()
+                if (canyonId !in already) {
+                    alerts +=
+                        OutingDamAlert(outing, canyonId, detail.canyon.nom, status.amenagementTitle.ifBlank { status.title }, outingDay)
+                }
+            }
+            val already = alerted[outing.id]?.takeIf { it.day == day?.toString() }?.canyonIds.orEmpty()
+            if (day != null) kept[outing.id] = StoredAlerts(day.toString(), already.intersect(flagged).toList())
+        }
+        writeState(kept, DAM_STATE_KEY)
+        return alerts
+    }
+
+    /** [alert] was shown: it is not repeated while the reservoir stays in the red zone. */
+    suspend fun markDamAlerted(alert: OutingDamAlert) {
+        val state = readState(DAM_STATE_KEY).toMutableMap()
+        val day = alert.day.toString()
+        val current = state[alert.outing.id]?.takeIf { it.day == day }
+        state[alert.outing.id] = StoredAlerts(day, (current?.canyonIds.orEmpty() + alert.canyonId).distinct())
+        writeState(state, DAM_STATE_KEY)
+    }
+
     private fun CanyonDetail.zone(): ZoneId {
         val point = geoPoints.firstOrNull { it.type == GeoPointType.PARKING_AMONT } ?: geoPoints.firstOrNull()
         return CanyonTimeZone.of(canyon.pays, point?.latitude, point?.longitude) ?: clock.zone
     }
 
-    private suspend fun readState(): Map<Long, StoredAlerts> = keyValueDao.get(STATE_KEY)
+    private suspend fun readState(key: String = STATE_KEY): Map<Long, StoredAlerts> = keyValueDao.get(key)
         ?.let { payload -> runCatching { json.decodeFromString(StoredState.serializer(), payload) }.getOrNull() }
         ?.outings
         ?.mapKeys { (id, _) -> id.toLong() }
         .orEmpty()
 
-    private suspend fun writeState(state: Map<Long, StoredAlerts>) {
+    private suspend fun writeState(state: Map<Long, StoredAlerts>, key: String = STATE_KEY) {
         val payload = json.encodeToString(StoredState.serializer(), StoredState(state.mapKeys { (id, _) -> id.toString() }))
-        keyValueDao.put(KeyValueEntity(STATE_KEY, payload, updatedAt = clock.millis()))
+        keyValueDao.put(KeyValueEntity(key, payload, updatedAt = clock.millis()))
     }
 
     @Serializable
@@ -124,6 +186,7 @@ class OutingEstimateMonitor @Inject constructor(
 
     private companion object {
         const val STATE_KEY = "outing.flowAlerts"
+        const val DAM_STATE_KEY = "outing.damAlerts"
 
         /** The model estimates today and the next two days. */
         const val LAST_ESTIMATED_DAY = 2

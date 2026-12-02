@@ -43,6 +43,7 @@ class EdfPracticabilityRepositoryImpl @Inject constructor(
     private fun EdfPracticabilityDto.toDomain(reference: EdfPracticabilityReference): CanyonEdfPracticability {
         val chart = charts.firstOrNull { it.type == WATER_LEVEL_CHART && it.activity == CANYONING_ACTIVITY }
             ?: charts.firstOrNull { it.type == WATER_LEVEL_CHART }
+        val samples = chart?.graph?.datas.orEmpty().mapNotNull { it.toDomainSample() }.sortedBy { it.recordedAt }
         val lastSample = chart?.graph?.datas?.lastOrNull()?.toDomainSample()
         return CanyonEdfPracticability(
             practicabilityId = id,
@@ -56,6 +57,7 @@ class EdfPracticabilityRepositoryImpl @Inject constructor(
             thresholds = chart?.graph?.limits.orEmpty().map { limit -> limit.toDomainThreshold() },
             description = description?.toPlainText(),
             hasPublishedEventInProgress = hasPublishedEventInProgress,
+            samples = samples,
         )
     }
 

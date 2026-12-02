@@ -342,6 +342,14 @@ Search for a canyon and add it to your favorites.</string>
     <string name="edf_status_risk_high">The risk of release in the next 4 hours is high.</string>
     <string name="edf_status_not_interpreted">EDF publishes this spot but does not yet provide an interpretable status.</string>
     <string name="edf_status_active_event">An EDF event is currently reported on this spot.</string>
+    <string name="edf_status_margin_below">%1$s m below the red threshold</string>
+    <string name="edf_status_margin_above">%1$s m above the red threshold</string>
+    <string name="edf_status_trend_rising">rising %1$s m in %2$d h</string>
+    <string name="edf_status_trend_falling">falling %1$s m in %2$d h</string>
+    <string name="edf_status_trend_steady">steady for %1$d h</string>
+    <string name="edf_status_projection">At the current rate, red threshold around %1$s (app projection, not an EDF forecast).</string>
+    <string name="notification_outing_dam_title">Reservoir in the EDF red zone</string>
+    <string name="notification_outing_dam_body">%1$s: %2$s is in the red zone, EDF reports a high risk of spill within the next 4 hours.</string>
     <string name="prediction_title">Flow estimate</string>
     <string name="prediction_loading">Loading the estimate…</string>
     <string name="prediction_unavailable">Estimate unavailable for this canyon.</string>

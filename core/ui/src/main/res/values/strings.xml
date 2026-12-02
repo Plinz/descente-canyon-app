@@ -343,6 +343,14 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="edf_status_risk_high">Le risque de déversement dans les 4 heures à venir est élevé.</string>
     <string name="edf_status_not_interpreted">EDF publie ce spot mais ne fournit pas encore de statut interprétable.</string>
     <string name="edf_status_active_event">Un événement EDF est signalé en cours sur ce spot.</string>
+    <string name="edf_status_margin_below">%1$s m sous le seuil rouge</string>
+    <string name="edf_status_margin_above">%1$s m au-dessus du seuil rouge</string>
+    <string name="edf_status_trend_rising">en hausse de %1$s m en %2$d h</string>
+    <string name="edf_status_trend_falling">en baisse de %1$s m en %2$d h</string>
+    <string name="edf_status_trend_steady">stable depuis %1$d h</string>
+    <string name="edf_status_projection">Au rythme actuel, seuil rouge vers %1$s (projection de l\'app, pas une prévision EDF).</string>
+    <string name="notification_outing_dam_title">Retenue en zone rouge EDF</string>
+    <string name="notification_outing_dam_body">%1$s : %2$s est en zone rouge, EDF indique un risque élevé de déversement dans les 4 heures à venir.</string>
     <string name="prediction_title">Estimation du débit</string>
     <string name="prediction_loading">Chargement de l\'estimation…</string>
     <string name="prediction_unavailable">Estimation indisponible pour ce canyon.</string>

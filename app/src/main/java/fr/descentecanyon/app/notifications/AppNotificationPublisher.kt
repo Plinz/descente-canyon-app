@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.data.repository.OutingDamAlert
 import fr.descentecanyon.app.data.repository.OutingFlowAlert
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.model.CanyonProposal
@@ -216,6 +217,35 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         return true
     }
 
+    /**
+     * The reservoir above a canyon of an outing planned today went into EDF's red zone: told before
+     * leaving. The notification opens the plan.
+     */
+    fun publishOutingDamAlert(alert: OutingDamAlert): Boolean {
+        if (!canPostNotifications(OUTINGS_CHANNEL_ID)) return false
+        val body = context.getString(R.string.notification_outing_dam_body, alert.canyonName, alert.reservoirName)
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putLaunchTarget(AppLaunchTarget.OutingPlan(alert.outing.id, alert.outing.canyonId))
+        val planIntent = PendingIntent.getActivity(
+            context,
+            OUTING_DAM_REQUEST_CODE_BASE + alert.outing.id.toInt() % OUTING_ID_RANGE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, OUTINGS_CHANNEL_ID)
+            .setSmallIcon(fr.descentecanyon.app.R.drawable.ic_launcher_foreground)
+            .setContentTitle(context.getString(R.string.notification_outing_dam_title))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(planIntent)
+            .build()
+        notifySafely(outingNotificationId(OUTING_DAM_NOTIFICATION_BASE, alert.outing.id), notification)
+        return true
+    }
+
     /** The outing was ended or cancelled: nothing about it stays in the notification shade. */
     fun cancelOutingNotifications(outingId: Long) {
         NotificationManagerCompat.from(context).run {
@@ -223,6 +253,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
             cancel(outingNotificationId(OUTING_END_NOTIFICATION_BASE, outingId))
             cancel(outingNotificationId(OUTING_ALERT_NOTIFICATION_BASE, outingId))
             cancel(outingNotificationId(OUTING_FLOW_NOTIFICATION_BASE, outingId))
+            cancel(outingNotificationId(OUTING_DAM_NOTIFICATION_BASE, outingId))
         }
     }
 
@@ -235,6 +266,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
                 OUTING_END_NOTIFICATION_BASE,
                 OUTING_ALERT_NOTIFICATION_BASE,
                 OUTING_FLOW_NOTIFICATION_BASE,
+                OUTING_DAM_NOTIFICATION_BASE,
             ).map {
                 outingNotificationId(it, id)
             }
@@ -627,14 +659,16 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         const val OUTING_END_NOTIFICATION_BASE = 3_100_000
         const val OUTING_ALERT_NOTIFICATION_BASE = 3_200_000
         const val OUTING_FLOW_NOTIFICATION_BASE = 3_300_000
+        const val OUTING_DAM_NOTIFICATION_BASE = 3_400_000
         const val OUTING_ID_RANGE = 100_000
         const val OUTING_PLAN_REQUEST_CODE_BASE = 50_000_000
         const val OUTING_FLOW_REQUEST_CODE_BASE = 60_000_000
+        const val OUTING_DAM_REQUEST_CODE_BASE = 70_000_000
 
         fun outingNotificationId(base: Int, outingId: Long): Int = base + (outingId % OUTING_ID_RANGE).toInt()
 
         fun isOutingNotificationId(id: Int): Boolean =
-            id in OUTING_ONGOING_NOTIFICATION_BASE until OUTING_FLOW_NOTIFICATION_BASE + OUTING_ID_RANGE
+            id in OUTING_ONGOING_NOTIFICATION_BASE until OUTING_DAM_NOTIFICATION_BASE + OUTING_ID_RANGE
         const val DEBIT_FORM_REQUEST_CODE_BASE = 20_000_000
         const val EMERGENCY_REQUEST_CODE_BASE = 30_000_000
         const val OUTING_BACK_REQUEST_CODE_BASE = 40_000_000

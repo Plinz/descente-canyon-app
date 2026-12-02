@@ -266,6 +266,14 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="edf_status_risk_high">Das Risiko einer Wasserabgabe in den nächsten 4 Stunden ist hoch.</string>
     <string name="edf_status_not_interpreted">EDF veröffentlicht diesen Spot, stellt aber noch keinen interpretierbaren Status bereit.</string>
     <string name="edf_status_active_event">Für diesen Spot ist derzeit ein EDF-Ereignis gemeldet.</string>
+    <string name="edf_status_margin_below">%1$s m unter der roten Schwelle</string>
+    <string name="edf_status_margin_above">%1$s m über der roten Schwelle</string>
+    <string name="edf_status_trend_rising">steigend um %1$s m in %2$d h</string>
+    <string name="edf_status_trend_falling">fallend um %1$s m in %2$d h</string>
+    <string name="edf_status_trend_steady">seit %1$d h stabil</string>
+    <string name="edf_status_projection">Bei gleichem Anstieg rote Schwelle gegen %1$s (Hochrechnung der App, keine EDF-Prognose).</string>
+    <string name="notification_outing_dam_title">Stausee in der roten EDF-Zone</string>
+    <string name="notification_outing_dam_body">%1$s: %2$s ist in der roten Zone, EDF meldet ein hohes Überlaufrisiko in den nächsten 4 Stunden.</string>
     <string name="prediction_title">Wasserstandsschätzung</string>
     <string name="prediction_loading">Schätzung wird geladen…</string>
     <string name="prediction_unavailable">Schätzung für diesen Canyon nicht verfügbar.</string>

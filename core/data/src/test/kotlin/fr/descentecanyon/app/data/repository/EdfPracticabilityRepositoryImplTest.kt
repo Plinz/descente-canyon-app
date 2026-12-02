@@ -47,6 +47,9 @@ class EdfPracticabilityRepositoryImplTest {
         assertEquals(1204.77, status.lastSample?.value ?: 0.0, 0.001)
         assertEquals(EdfPracticabilityCondition.APPROPRIATE, status.lastSample?.condition)
         assertEquals(2, status.thresholds.size)
+        assertEquals(listOf(1204.64, 1204.77), status.samples.map { it.value })
+        assertEquals(1209.15, status.redThreshold ?: 0.0, 0.001)
+        assertEquals(4.38, status.trend?.marginMeters ?: 0.0, 0.001)
         assertEquals(
             "https://mariviereetmoi.edf.fr/#/map/place/PRACTICABILITY/40746706",
             status.sourceUrl,

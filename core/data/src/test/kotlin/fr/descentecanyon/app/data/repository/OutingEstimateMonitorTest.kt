@@ -4,7 +4,10 @@ import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
+import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
+import fr.descentecanyon.app.domain.model.EdfPracticabilityReference
 import fr.descentecanyon.app.domain.model.GeoPoint
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.NiveauDebit
@@ -13,6 +16,7 @@ import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
+import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.testutil.InMemoryKeyValueDao
 import io.mockk.coEvery
@@ -49,6 +53,14 @@ class OutingEstimateMonitorTest {
     private val predictionRepository = mockk<DebitPredictionRepository> {
         coEvery { getCachedPredictions(42) } answers { predictions(level) }
     }
+    private var edfState = EdfPracticabilityCondition.NOT_APPROPRIATE
+    private val edfRepository = mockk<EdfPracticabilityRepository> {
+        every { getReference(any()) } returns null
+        every { getReference(42) } returns EdfPracticabilityReference(40746705L, "https://mariviereetmoi.edf.fr")
+        coEvery { getStatus(42) } answers {
+            Result.success(CanyonEdfPracticability(40746705L, "Canyon d'Ossoue", "Lac d'Ossoue", "https://mariviereetmoi.edf.fr", edfState))
+        }
+    }
     private val appServer = mockk<AppServerRepository> { coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit) }
     private val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
     private val monitor =
@@ -56,6 +68,7 @@ class OutingEstimateMonitorTest {
             outingRepository,
             canyonRepository,
             predictionRepository,
+            edfRepository,
             appServer,
             InMemoryKeyValueDao(),
             online,
@@ -94,6 +107,35 @@ class OutingEstimateMonitorTest {
 
         assertTrue(monitor.refresh().isEmpty())
         coVerify(exactly = 0) { predictionRepository.getCachedPredictions(any()) }
+    }
+
+    @Test
+    fun `the red zone of the dam above a canyon is told once on the day of the outing, before it starts`() = runTest {
+        // The outing is tomorrow: nothing yet, the EDF status is not read.
+        assertTrue(monitor.refreshDamAlerts().isEmpty())
+        coVerify(exactly = 0) { edfRepository.getStatus(any()) }
+
+        outings.value = listOf(outing.copy(start = clock.instant().plusSeconds(2 * 3600)))
+        val alert = monitor.refreshDamAlerts().single()
+        assertEquals("Riolan", alert.canyonName)
+        assertEquals("Lac d'Ossoue", alert.reservoirName)
+        monitor.markDamAlerted(alert)
+        assertTrue(monitor.refreshDamAlerts().isEmpty())
+
+        // Back in the green zone, then red again: told again.
+        edfState = EdfPracticabilityCondition.APPROPRIATE
+        assertTrue(monitor.refreshDamAlerts().isEmpty())
+        edfState = EdfPracticabilityCondition.NOT_APPROPRIATE
+        assertEquals(1, monitor.refreshDamAlerts().size)
+    }
+
+    @Test
+    fun `canyons without an EDF dam are not read`() = runTest {
+        every { edfRepository.getReference(42) } returns null
+        outings.value = listOf(outing.copy(start = clock.instant().plusSeconds(2 * 3600)))
+
+        assertTrue(monitor.refreshDamAlerts().isEmpty())
+        coVerify(exactly = 0) { edfRepository.getStatus(any()) }
     }
 
     private fun predictions(level: PredictedDebitLevel) = CanyonDebitPredictions(

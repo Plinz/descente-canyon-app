@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
+import fr.descentecanyon.app.domain.model.EdfReservoirTrend
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.theme.DebitCorrect
 import fr.descentecanyon.app.ui.theme.DebitCrue
@@ -36,6 +37,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun CanyonEdfStatusCard(
@@ -145,6 +147,8 @@ fun CanyonEdfStatusCard(
                         )
                     }
 
+                    status.trend?.let { trend -> ReservoirTrendLines(trend) }
+
                     val appropriateMax = status.thresholds.firstOrNull { it.condition == EdfPracticabilityCondition.APPROPRIATE }?.max
                     val restrictedMin = status.thresholds.firstOrNull { it.condition == EdfPracticabilityCondition.NOT_APPROPRIATE }?.min
                     appropriateMax?.let {
@@ -197,6 +201,43 @@ fun CanyonEdfStatusCard(
                 Text(stringResource(R.string.edf_status_open_source))
             }
         }
+    }
+}
+
+/** Margin to the red threshold, the change of the last hours and, while rising, when the threshold would be reached. */
+@Composable
+private fun ReservoirTrendLines(trend: EdfReservoirTrend) {
+    val margin = if (trend.marginMeters >= 0) {
+        stringResource(R.string.edf_status_margin_below, formatLevel(trend.marginMeters))
+    } else {
+        stringResource(R.string.edf_status_margin_above, formatLevel(-trend.marginMeters))
+    }
+    val hours = trend.changeHours.roundToInt()
+    val change = when {
+        trend.isRising -> stringResource(R.string.edf_status_trend_rising, formatLevel(trend.changeMeters), hours)
+        trend.isFalling -> stringResource(R.string.edf_status_trend_falling, formatLevel(-trend.changeMeters), hours)
+        else -> stringResource(R.string.edf_status_trend_steady, hours)
+    }
+    Text(
+        text = "$margin · $change",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    trend.redReachedAt?.let { reachedAt ->
+        val locale = LocalLocale.current.platformLocale
+        val zone = ZoneId.systemDefault()
+        val sameDay = reachedAt.atZone(zone).toLocalDate() == trend.measuredAt.atZone(zone).toLocalDate()
+        val formatter = if (sameDay) {
+            DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        } else {
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+        }
+        Text(
+            text = stringResource(R.string.edf_status_projection, formatter.withLocale(locale).format(reachedAt.atZone(zone))),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
