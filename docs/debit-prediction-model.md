@@ -252,6 +252,46 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### v11 (04/12/2026) : les stations du SAIH Ebro pour les canyons espagnols
+
+Le SAIH Ebro (Confederación Hidrográfica del Ebro, www.saihebro.com) mesure le débit d'environ 250
+stations du bassin de l'Èbre toutes les 15 minutes. Avec un compte (« Datos a la carta »), il donne
+les débits moyens journaliers depuis 1997 (`fetch_saih.py`, 217 stations avec une série depuis 2000) ;
+l'API Open Data (clé du même compte, 5 appels par minute, 365 jours) donne les valeurs récentes au
+serveur. Le SAIH ne publie pas la surface des bassins : elle vient de la fiche de la station dans
+l'Anuario de Aforos du CEDEX (code ROEA 9xxx pour la station SAIH Axxx, 221 surfaces, noms
+vérifiés). Quand une station publie le débit de la rivière seule et un débit « TOTAL » (rivière +
+canal ou centrale), le total, plus proche du débit naturel, est gardé.
+
+Les stations du SAIH sont sur les rivières principales : avec la règle française (bassin de la
+station au plus 20 fois celui du canyon), 31 canyons seulement sont reliés. En Espagne l'accord des
+reports avec la station ne baisse pas avec ce rapport (rho de Spearman médian 0,32 à 0,46, AUC des
+débits forts 0,78 à 0,92 jusqu'à plus de 500 fois) : la limite y est de 2 000 fois
+(`--saih-max-ratio`). 176 canyons espagnols sont reliés à 39 stations (71 % des reports espagnols ;
+Aragón 140 canyons sur 196). Restent sans station 17 canyons du Cinca (Escuain, Miraval, Consusa,
+Trasito…) dont la seule station, le Cinca à Escalona, ne mesure plus depuis septembre 2024, et les
+canyons hors du bassin (Catalogne intérieure, Baléares…).
+
+Comparaison appariée sur les 36 265 mêmes reports de test (v10 + les seules colonnes `rg*` des
+canyons espagnols reliés, 11 514 lignes), modèle servi, intervalles par bootstrap des canyons :
+
+| RPS | v10 | v11 | écart, IC 95 % |
+| --- | ---: | ---: | --- |
+| J0, canyons espagnols reliés (3 509 reports) | 0,03790 | 0,03657 | −3,5 % [−5,3 ; −1,7] (−3,0 / −5,0 / −3,2 % par période) |
+| dont station au plus 20 fois le bassin (1 093) | 0,03520 | 0,03327 | −5,5 % [−9,5 ; −1,0] |
+| dont station plus de 20 fois le bassin (2 416) | 0,03912 | 0,03806 | −2,7 % [−4,4 ; −1,2] |
+| J0, autres canyons | 0,03739 | 0,03738 | −0,04 % [−0,2 ; +0,2] |
+| J0, tous | 0,03744 | 0,03730 | −0,4 % [−0,6 ; −0,1] |
+| J+1, canyons espagnols reliés | 0,03882 | 0,03784 | −2,5 % [−4,1 ; −0,6] |
+
+Sur ces canyons, l'AUC des débits GROS et plus passe de 0,921 à 0,928 (J0) et de 0,915 à 0,922
+(J+1). Le gain est plus net qu'en France (v10) et vaut pour chaque période.
+
+Sur le serveur, `river_gauges.py` lit ces stations par l'API Open Data (`DC_SAIH_API_KEY`) : les
+dernières valeurs, les 24 h avant et la moyenne de chaque jour local manquant. Dans le fichier publié
+leur entrée s'appelle `riverGauge` (avec `source`), les applis jusqu'à 3.4.12 attribuant à Hub'Eau
+toute entrée `gauge` ; l'app crédite le SAIH Ebro sous la mesure.
+
 ### v10 (02/12/2026) : le débit mesuré sur la rivière du canyon
 
 Le test d'octobre (« Débits mesurés Hub'Eau », 6 stations les plus proches, toutes rivières) ne
@@ -293,12 +333,6 @@ tendance sur 24 h, station et distance) et, quand les reports du canyon s'accord
 (rho de Spearman ≥ 0,3 sur au moins 10 reports), les débits de la station les jours de ses comptes
 rendus, par niveau : 262 canyons montrent la station, 120 avec ces plages. Une station réglée toute
 l'année (influence Hub'Eau 3 ou 4) ou en désaccord avec les reports (rho < 0,15) n'est pas montrée.
-
-Espagne : le SAIH Ebro (www.saihebro.com) publie les stations sans compte (valeurs actuelles,
-position, seuils d'alerte), mais l'historique et l'API open data demandent un compte et une clé.
-202 canyons espagnols (78 % des reports espagnols depuis 2023, surtout la Sierra de Guara) sont
-reliés à une station à moins de 40 km en aval (`build/debit-model/saih/`, sans surface de bassin
-publiée) ; pas utilisable par le modèle sans historique.
 
 ### v9 testée (01/12/2026) : labels relus et trois graines CatBoost, pas mise en service
 
