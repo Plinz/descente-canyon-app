@@ -293,6 +293,16 @@ réponse finisse à 00:00 le lendemain. Sur trois jours relus, les 469 valeurs �
 statistiques journalières du site. `modele_statistique/saih_rain.json` (`export_saih_rain.py`) donne
 les pluviomètres lus et leurs 60 derniers jours.
 
+Les autres signaux du SAIH ont été écartés. Les 13 nivomètres (hauteur de neige depuis 2009, Pyrénées,
+Cantabrique, Ibérique) ont été testés sur la v12 : hauteur de la veille, variations sur 3 et 7 jours,
+maximum sur 30 jours au plus proche à moins de 25 km (209 canyons, 3 922 reports de test). Résultat : RPS
+−0,2 % [−0,9 ; +0,6] sur ces canyons à J0, −0,2 % [−1,2 ; +0,8] à J+1, AUC des débits forts en baisse
+et rappel GROS+ en baisse de 2 points avec les seuils réglés : rien de mieux que le stock de neige
+simulé, comme pour les postes Météo-France. Les stations de hauteur d'eau sans débit (65) ne touchent
+que 2 canyons espagnols sans station (37 reports) ; barrages et canaux ne concernent que 8 canyons
+aragonais de la liste des barrages, surtout derrière des ouvrages privés ; les thermomètres n'ont pas
+été testés (température ERA5 déjà lue).
+
 ### v11 (04/12/2026) : les stations du SAIH Ebro pour les canyons espagnols
 
 Le SAIH Ebro (Confederación Hidrográfica del Ebro, www.saihebro.com) mesure le débit d'environ 250
