@@ -252,6 +252,47 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### v12 (04/12/2026) : les pluviomètres du SAIH Ebro
+
+Le SAIH Ebro mesure aussi la pluie, au quart d'heure, sur 333 pluviomètres du bassin de l'Èbre. Le
+compte donne la pluie de chaque jour depuis 2004 (`fetch_saih.py --rain`, signal `PACUM` : cumul du
+jour local, de 0 h à 24 h heure de Madrid, la valeur horodatée 00:00 le lendemain ; vérifié sur les
+quarts d'heure). Ils rejoignent les pluviomètres Météo-France et MeteoSwiss dans un seul réseau
+(codes `SAIH_<station>`) : les variables `mf*` lisent les 8 plus proches à moins de 25 km quel que
+soit le pays. Le jour local est décalé de 6 à 7 h sur le jour 06-06 UTC de Météo-France ; il est le
+même à l'apprentissage et sur le serveur, et la pluie de la veille est connue dès minuit, d'où des
+pluviomètres « automatiques » (`mfAuto*`).
+
+Un filtre écarte ce que les 5 pluviomètres SAIH les plus proches contredisent : une année à moins de
+0,35 ou plus de 3,5 fois leur total médian (un pluviomètre de montagne en reçoit deux à trois fois
+plus que ceux des vallées), un jour au-dessus de 80 mm quand aucun d'eux n'a 10 mm la veille, le jour
+ou le lendemain, et tout jour au-dessus de 400 mm (2,1 % des valeurs manquent au total). 157
+pluviomètres entrent dans les listes de 342 canyons ; 194 d'entre eux n'avaient aucun pluviomètre
+(11 936 reports sans pluie mesurée jusque-là).
+
+Comparaison appariée sur les 36 265 mêmes reports de test (v11 + les seules colonnes de pluviomètres,
+22 954 lignes de 347 canyons), modèle servi, intervalles par bootstrap des canyons :
+
+| RPS | v11 | v12 | écart, IC 95 % |
+| --- | ---: | ---: | --- |
+| J0, canyons avec un pluviomètre SAIH (5 463 reports) | 0,03833 | 0,03755 | −2,0 % [−3,1 ; −0,9] (−2,5 / −4,4 / −0,6 % par période) |
+| dont sans pluviomètre avant (2 742) | 0,03580 | 0,03505 | −2,1 % [−3,5 ; −0,5] |
+| dont avec des pluviomètres français aussi (2 721) | 0,04087 | 0,04008 | −1,9 % [−3,8 ; −0,2] |
+| J0, autres canyons | 0,03712 | 0,03703 | −0,2 % [−0,5 ; 0,0] |
+| J0, tous | 0,03730 | 0,03711 | −0,5 % [−0,8 ; −0,2] |
+| J+1, canyons avec un pluviomètre SAIH | 0,03957 | 0,03889 | −1,7 % [−3,0 ; −0,6] |
+
+L'AUC des débits GROS et plus de ces canyons passe de 0,916 à 0,917 (J0) et de 0,909 à 0,911 (J+1).
+Avec les seuils réglés, l'exactitude globale gagne 0,4 point (75,5 → 76,0 %) à coût moindre
+(0,3666 → 0,3638) ; le rappel des GROS et plus perd 1,4 point à J0 (67,9 → 66,5 %), les fortes
+sous-estimations passant de 7,9 à 7,8 %, et ces dernières vont de 9,3 à 9,6 % à J+1.
+
+Sur le serveur, `saih_rain.py` lit les jours manquants par l'API Open Data (même clé et même rythme
+que les stations de débit) : un appel par jour et par 100 pluviomètres, `inicio` à 00:15 pour que la
+réponse finisse à 00:00 le lendemain. Sur trois jours relus, les 469 valeurs étaient celles des
+statistiques journalières du site. `modele_statistique/saih_rain.json` (`export_saih_rain.py`) donne
+les pluviomètres lus et leurs 60 derniers jours.
+
 ### v11 (04/12/2026) : les stations du SAIH Ebro pour les canyons espagnols
 
 Le SAIH Ebro (Confederación Hidrográfica del Ebro, www.saihebro.com) mesure le débit d'environ 250
