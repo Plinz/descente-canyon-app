@@ -1,9 +1,10 @@
 """Writes ``modele_statistique/river_gauges.json``: what the server needs for the river gauge
 features (river_gauges.py) and what the app shows next to the estimate.
 
-* ``stations``: each linked gauge (Hub'Eau site code), its name, river, position, basin area,
-  climatology of log daily flow per month (the anomaly of ``rgZ``), the last day of its series
-  here (``seriesEnd``: the server reads the following days from Hub'Eau) and its last
+* ``stations``: each linked gauge (Hub'Eau site code, or SAIH Ebro station code with ``provider``
+  ``saih`` and its quarter-hour ``signal``), its name, river, position, basin area, climatology of
+  log daily flow per month (the anomaly of ``rgZ``), the last day of its series here
+  (``seriesEnd``: the server reads the following days from Hub'Eau or SAIH Ebro) and its last
   ``RECENT_DAYS`` log flows (``recent`` from epoch day ``recentStart``: the reports that came after
   the dataset);
 * ``canyons``: the chosen link of each canyon (``link_river_gauges.py``, first usable gauge), the
@@ -44,11 +45,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--links", default="build/debit-model/river-gauges/links.json")
     parser.add_argument("--series-dir", default="build/debit-model/hubeau/series")
+    parser.add_argument("--saih-series-dir", default="build/debit-model/saih/series")
+    parser.add_argument("--saih-sites", default="build/debit-model/saih/sites.json")
     parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
     parser.add_argument("--output", default="modele_statistique/river_gauges.json")
     args = parser.parse_args()
 
-    links, stations, series = RG.load(Path(args.links), Path(args.series_dir))
+    links, stations, series = RG.load(Path(args.links), {"hubeau": Path(args.series_dir), "saih": Path(args.saih_series_dir)})
+    saih_signals = {site["code"]: site.get("signal") for site in json.loads(Path(args.saih_sites).read_text())} \
+        if Path(args.saih_sites).exists() else {}
     raw = json.loads(Path(args.links).read_text())
     histories = pd.read_pickle(Path(args.dataset_dir) / "canyon_history.pkl")
     base = pd.read_pickle(Path(args.dataset_dir) / "base.pkl")[["canyonId", "day", "rank"]]
@@ -62,7 +67,8 @@ def main() -> None:
         s = series[code]
         if code not in out_stations:
             entry = next(b for b in raw[str(canyon_id)] if b["code"] == code)
-            out_stations[code] = {"label": entry["label"], "river": entry["river"], "latitude": round(entry["latitude"], 5),
+            provider = {"provider": "saih", "signal": saih_signals.get(code)} if entry.get("provider") == "saih" else {}
+            out_stations[code] = {**provider, "label": entry["label"], "river": entry["river"], "latitude": round(entry["latitude"], 5),
                                   "longitude": round(entry["longitude"], 5), "influence": entry["influence"],
                                   "seriesEnd": F.from_epoch_day(int(s.days[-1])).isoformat(),
                                   "recentStart": int(s.days[-RECENT_DAYS]),
@@ -99,7 +105,8 @@ def main() -> None:
             "show": show, "ranges": ranges if ranges_ok else {}, "flows": flows,
         }
     payload = {
-        "source": "Hub'Eau hydrométrie (Etalab Licence Ouverte 2.0), liens OpenStreetMap (ODbL)",
+        "source": "Hub'Eau hydrométrie (Etalab Licence Ouverte 2.0), SAIH Ebro (Confederación Hidrográfica del Ebro, "
+                  "loi 18/2015), surfaces CEDEX Anuario de Aforos, liens OpenStreetMap (ODbL)",
         "stations": out_stations,
         "canyons": out_canyons,
     }

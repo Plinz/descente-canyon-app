@@ -171,3 +171,107 @@ def test_real_time_is_read_since_yesterday_or_over_the_last_25_hours(tmp_path):
     assert since() == "2026-12-01T00:00:00Z"
     gauges.refresh(fake, datetime(2026, 12, 2, 0, 20, tzinfo=timezone.utc).timestamp())  # the 00:20 run
     assert since() == "2026-11-30T23:00:00Z"
+
+
+# SAIH Ebro (Open Data API, Spanish local times)
+
+SAIH = "A091"
+SIGNAL = "A091G65QRIO1"
+MADRID = RGS.SAIH_ZONE
+
+
+def write_saih_asset(repo):
+    asset = repo / "modele_statistique" / "river_gauges.json"
+    asset.parent.mkdir(parents=True)
+    asset.write_text(json.dumps({
+        "stations": {SAIH: {"provider": "saih", "signal": SIGNAL, "label": "Río Alcanadre en Lascellas", "river": "Alcanadre",
+                            "latitude": 42.05, "longitude": -0.08, "influence": None, "seriesEnd": "2026-11-28",
+                            "recentStart": 20540, "recent": [0.5], "areaKm2": 501.0, "monthMean": [0.0] * 12, "monthStd": [1.0] * 12}},
+        "canyons": {"2551": {"code": SAIH, "kind": "downstream", "areaKm2": 17.3, "gaugeAreaKm2": 501.0, "pathKm": 32.9, "distKm": 20.0,
+                             "agreement": {"count": 300, "rho": 0.5, "auc": 0.9}, "show": True, "ranges": {}, "flows": {}}},
+    }))
+
+
+class FakeSaih:
+    """Quarter-hour values: 2.0 m³/s on 29 November, 3.0 on 30 November, 4.0 from 1 December (local days)."""
+
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
+
+    @staticmethod
+    def value(moment):
+        return {29: 2.0, 30: 3.0}.get(moment.day, 4.0) if moment.month == 11 else 4.0 + (moment.day == 2 and moment.hour >= 6)
+
+    def __call__(self, url, params):
+        assert url == RGS.SAIH_API and params["apikey"] == "secret-key"
+        self.calls.append(dict(params))
+        if self.fail:
+            raise OSError("refused for secret-key")
+        if "inicio" not in params:
+            return [{"senal": SIGNAL, "fecha": "2026-12-02 07:45:00", "valor": 5.0, "unidades": "m³/s"},
+                    {"senal": "OTHER", "fecha": "2026-12-02 07:45:00", "valor": 1.0}]
+        start = datetime.strptime(params["inicio"], "%Y-%m-%dT%H:%M:%S")
+        rows = []
+        for quarter in range(96):
+            moment = start + timedelta(minutes=15 * quarter)
+            rows.append({"senal": SIGNAL, "fecha": moment.strftime("%Y-%m-%d %H:%M:%S"), "valor": self.value(moment)})
+        return {"info": "solo se muestran las 24 horas siguientes", "senales": rows}
+
+
+def test_saih_gauges_are_read_from_the_open_data_api(tmp_path):
+    write_saih_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    fake, pauses = FakeSaih(), []
+    report = gauges.refresh(fake, NOW, "secret-key", pauses.append)  # 08:00 in Madrid
+
+    saih = report["saih"]
+    assert report["calls"] == 0 and saih["calls"] == 5 and not saih["errors"]
+    # Never faster than 5 calls a minute.
+    assert pauses == [RGS.SAIH_CALL_GAP_S] * 4
+    assert fake.calls[0] == {"senal": SIGNAL, "apikey": "secret-key"}
+    # The 24 hours before the run, from 07:00 local the day before.
+    assert fake.calls[1]["inicio"] == "2026-12-01T07:00:00"
+    # The local days after seriesEnd (28 November), the latest first.
+    assert [c["inicio"] for c in fake.calls[2:]] == ["2026-12-01T00:00:00", "2026-11-30T00:00:00", "2026-11-29T00:00:00"]
+    assert saih["days"] == ["2026-12-01", "2026-11-30", "2026-11-29"] and saih["missingDays"] == 0
+
+    latest = gauges.latest(SAIH)
+    assert latest.q_m3s == 5.0 and latest.q_24h_before == 4.0
+    assert latest.at == int(datetime(2026, 12, 2, 7, 45, tzinfo=MADRID).timestamp())
+    assert gauges.daily_m3s(SAIH, RGS.epoch_day(date(2026, 11, 29))) == 2.0
+    assert gauges.daily_m3s(SAIH, RGS.epoch_day(date(2026, 12, 1))) == 4.0
+    flows = gauges.log_flows(2551)
+    assert math.isclose(flows[RGS.epoch_day(date(2026, 11, 30))], math.log(3.0))
+
+    shown = gauges.published(2551, date(2026, 12, 2), NOW)
+    assert shown["source"] == "saih" and shown["q"] == 5.0 and shown["qYesterday"] == 4.0 and shown["km"] == 32.9
+
+    # The days read are not read again: the next run only reads the latest values.
+    fake.calls.clear()
+    report = gauges.refresh(fake, NOW + 3600, "secret-key", pauses.append)
+    assert len(fake.calls) == 2 and "days" not in report["saih"]
+
+
+def test_saih_days_are_caught_up_a_few_per_run_and_failures_hide_the_key(tmp_path):
+    write_saih_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    later = datetime(2026, 12, 20, 8, 0, tzinfo=timezone.utc).timestamp()
+    report = gauges.refresh(FakeSaih(), later, "secret-key")
+    assert len(report["saih"]["days"]) == RGS.SAIH_DAYS_PER_RUN and report["saih"]["days"][0] == "2026-12-19"
+    assert report["saih"]["missingDays"] == 21 - RGS.SAIH_DAYS_PER_RUN
+
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "other.sqlite3")
+    report = gauges.refresh(FakeSaih(fail=True), NOW, "secret-key")
+    assert report["saih"]["calls"] == 2 and len(report["saih"]["errors"]) == 2
+    assert all("secret-key" not in error and "<key>" in error for error in report["saih"]["errors"])
+    assert gauges.latest(SAIH) is None
+
+
+def test_saih_gauges_without_a_key_are_left_alone(tmp_path):
+    write_saih_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    calls = []
+    report = gauges.refresh(lambda url, params: calls.append(url), NOW)
+    assert not calls and report["saih"]["errors"] == ["no DC_SAIH_API_KEY"]
+    assert gauges.published(2551, date(2026, 12, 2), NOW) is None

@@ -188,9 +188,10 @@ data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int,
 }
 
 /**
- * The discharge measured at a gauge on the canyon's own river (French hydrometric network, Hub'Eau),
- * downstream of the canyon or inside its catchment: a river flow, not the canyon's. It is read
- * against [reportRanges], the gauge flow on the days of the canyon's reports, by level.
+ * The discharge measured at a gauge on the canyon's own river (French hydrometric network, Hub'Eau,
+ * or SAIH Ebro in the Ebro basin), downstream of the canyon or inside its catchment: a river flow,
+ * not the canyon's. It is read against [reportRanges], the gauge flow on the days of the canyon's
+ * reports, by level.
  */
 data class MeasuredRiverFlow(
     val stationName: String,
@@ -208,6 +209,8 @@ data class MeasuredRiverFlow(
     val yesterdayMeanM3s: Double?,
     /** Increasing levels, only when the canyon's reports agree with the gauge. */
     val reportRanges: List<ReportFlowRange> = emptyList(),
+    /** Who measures it, credited under the measure. */
+    val source: RiverGaugeSource = RiverGaugeSource.HUBEAU,
 ) {
     /** The flow compared: the latest measure, else yesterday's mean. */
     val shownFlowM3s: Double? get() = flowM3s ?: yesterdayMeanM3s
@@ -237,6 +240,8 @@ data class MeasuredRiverFlow(
 }
 
 enum class FlowTrend { RISING, FALLING, STEADY }
+
+enum class RiverGaugeSource { HUBEAU, SAIH_EBRO }
 
 /** The gauge flow on the days the canyon's reports said [level]: quartiles and median, over [reportCount] reports. */
 data class ReportFlowRange(val level: NiveauDebit, val lowM3s: Double, val medianM3s: Double, val highM3s: Double, val reportCount: Int)

@@ -16,6 +16,7 @@ import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.ReportFlowRange
+import fr.descentecanyon.app.domain.model.RiverGaugeSource
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -171,7 +172,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 isFromCache = !current,
                 basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
-                measuredFlow = canyon.gauge?.let { measuredFlowOf(it, computedAt, now) },
+                measuredFlow = (canyon.riverGauge ?: canyon.gauge)?.let { measuredFlowOf(it, computedAt, now) },
             )
         }
 
@@ -190,6 +191,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 ReportFlowRange(level, values[0], values[1], values[2], values[3].toInt())
             }
             return MeasuredRiverFlow(
+                source = if (gauge.source == "saih") RiverGaugeSource.SAIH_EBRO else RiverGaugeSource.HUBEAU,
                 stationName = gauge.name,
                 river = gauge.river?.takeIf { it.isNotBlank() },
                 isUpstream = gauge.kind == "upstream",

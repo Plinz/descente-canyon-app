@@ -48,6 +48,9 @@ class Settings:
     runs after the first one of the UTC day, about 765 weighted calls each)."""
     openmeteo_api_key: str | None = None
     """Key of a paid Open-Meteo plan (customer endpoints), if any."""
+    saih_api_key: str | None = None
+    """Open Data key of a SAIH Ebro account (river gauges of the Ebro basin); without it those gauges
+    have no recent value."""
     shadow_model_dir: Path | None = None
     """Folder of the shadow model of the estimates job (default: modele_statistique/shadow/ of the
     repository); the tests point it elsewhere."""
@@ -189,6 +192,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         openmeteo_seconds_per_call=float(env.get("DC_OPENMETEO_SECONDS_PER_CALL", "0.75")),
         openmeteo_reserve=float(env.get("DC_OPENMETEO_RESERVE", "2500")),
         openmeteo_api_key=env.get("DC_OPENMETEO_API_KEY") or None,
+        saih_api_key=(env.get("DC_SAIH_API_KEY") or "").strip() or None,
         debit_pages_per_run=int(env.get("DC_DEBIT_PAGES_PER_RUN", "200")),
         forecast_max_age_h=float(env.get("DC_FORECAST_MAX_AGE_H", "5")),
         admin_token=_admin_token(env.get("DC_ADMIN_TOKEN")),

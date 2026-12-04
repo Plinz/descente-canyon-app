@@ -53,6 +53,7 @@ DEFAULT_TARGETS = "build/debit-pipeline/weather-planning-2026-10-29/weather_targ
 DEFAULT_WEATHER = "build/debit-model/weather/era5_daily-2026-10-29.npz"
 DEFAULT_RIVER_GAUGE_LINKS = "build/debit-model/river-gauges/links.json"
 DEFAULT_HUBEAU_SERIES = "build/debit-model/hubeau/series"
+DEFAULT_SAIH_SERIES = "build/debit-model/saih/series"
 # Information lags of the J+1 / J+2 model (realtime_lag<lag>.pkl).
 LAGS = (1, 2)
 
@@ -248,6 +249,7 @@ def main() -> None:
     parser.add_argument("--weather", default=DEFAULT_WEATHER)
     parser.add_argument("--river-gauge-links", default=DEFAULT_RIVER_GAUGE_LINKS)
     parser.add_argument("--hubeau-series", default=DEFAULT_HUBEAU_SERIES)
+    parser.add_argument("--saih-series", default=DEFAULT_SAIH_SERIES)
     parser.add_argument("--output-dir", default="build/debit-model/dataset")
     args = parser.parse_args()
 
@@ -276,7 +278,8 @@ def main() -> None:
         import meteofrance as M0
         M0.load_stations(Path(args.meteofrance_dir), points, Path(args.meteofrance_cache))
     hourly_codes = {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes}
-    gauge_links, gauge_stations, gauge_series = RG.load(Path(args.river_gauge_links), Path(args.hubeau_series))
+    gauge_links, gauge_stations, gauge_series = RG.load(
+        Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series)})
     print(f"river gauges: {len(gauge_links)} canyons linked to {len(gauge_stations)} gauges", flush=True)
 
     def realtime(lag: int) -> pd.DataFrame:

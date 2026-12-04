@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.FlowTrend
 import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
+import fr.descentecanyon.app.domain.model.RiverGaugeSource
 import fr.descentecanyon.app.ui.components.debitLevelShortLabel
 import fr.descentecanyon.app.ui.design.dcFlowTextColor
 import java.text.NumberFormat
@@ -109,7 +110,12 @@ internal fun MeasuredRiverFlowSection(flow: MeasuredRiverFlow, detailed: Boolean
                 modifier = Modifier.padding(top = 4.dp),
             )
             Text(
-                text = stringResource(R.string.prediction_gauge_source),
+                text = stringResource(
+                    when (flow.source) {
+                        RiverGaugeSource.HUBEAU -> R.string.prediction_gauge_source
+                        RiverGaugeSource.SAIH_EBRO -> R.string.prediction_gauge_source_saih
+                    },
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -218,7 +218,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         _read_reports(context, today_utc)
         if context.gauges is not None:
             try:
-                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now)
+                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, settings.saih_api_key, sources.sleep)
             except Exception as error:  # noqa: BLE001 - the gauges are an input among others
                 report["riverGauges"] = {"error": repr(error)[:300]}
         weather = _WeatherUpdate(context, today_utc)
@@ -752,7 +752,8 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
         ],
     }
     if gauge is not None:
-        entry["gauge"] = gauge
+        # Apps up to 3.4.12 read "gauge" and credit Hub'Eau: the other sources go under "riverGauge".
+        entry["gauge" if gauge.get("source", "hubeau") == "hubeau" else "riverGauge"] = gauge
     return entry
 
 

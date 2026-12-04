@@ -595,3 +595,13 @@ def test_a_canyon_on_a_gauged_river_publishes_the_measure(job_settings, public_k
     assert gauge["code"] == "W2335210" and gauge["q"] == 1.5 and gauge["q24h"] == 1.5 and gauge["qYesterday"] == 1.5
     assert gauge["at"] == int(NOW)
     assert "gauge" not in canyons["23222"] and "gauge" not in canyons["2268"]
+
+
+def test_gauges_of_other_sources_are_published_apart_from_hubeau_ones():
+    common = dict(target=(42.0, -0.1, "site"), timezone_name="Europe/Madrid", lookup_source="grid", forecast_at=NOW,
+                  history=[], today=date(2026, 12, 2), estimates=[], basis={})
+    hubeau = J.entry_of(**common, gauge={"code": "W2335210", "source": "hubeau"})
+    saih = J.entry_of(**common, gauge={"code": "A091", "source": "saih"})
+    # Apps up to 3.4.12 credit Hub'Eau for any "gauge".
+    assert hubeau["gauge"]["code"] == "W2335210" and "riverGauge" not in hubeau
+    assert saih["riverGauge"]["source"] == "saih" and "gauge" not in saih

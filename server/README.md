@@ -317,6 +317,15 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   Le rapport du passage le dit (`riverGauges` : `calls`, `errors`, `truncated`, `withYesterday`,
   `fromRealtime`, `latest`). Environ 16 appels et 4 min ; une douzaine de stations ne publient pas
   de temps réel (sources du Tarn, torrents du Champsaur) : leurs canyons n'ont pas de débit mesuré.
+  Les canyons espagnols du bassin de l'Èbre sont liés de même aux stations du SAIH Ebro
+  (Confederación Hidrográfica del Ebro, réutilisation selon la loi espagnole 18/2015 en citant la
+  source), lues par son API Open Data avec la clé `DC_SAIH_API_KEY` du compte (5 appels par minute,
+  13 s entre deux, 365 jours gardés, heures locales espagnoles) : les dernières valeurs (1 appel), les
+  24 h avant le passage (1 appel) et la moyenne de chaque jour local manquant depuis le `seriesEnd` le plus récent (1
+  appel par jour, les plus récents d'abord, 6 au plus par passage). Sans clé, ces stations n'ont pas
+  de valeur récente. Leur entrée publiée s'appelle `riverGauge` (avec `source`) : les applis
+  jusqu'à 3.4.12 lisent `gauge` et l'attribuent à Hub'Eau. Le rapport : `riverGauges.saih`
+  (`calls`, `errors`, `latest`, `days`, `missingDays`).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)

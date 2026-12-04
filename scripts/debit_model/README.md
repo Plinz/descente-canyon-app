@@ -45,9 +45,12 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/build_static
 # 3. Real-time sources (open data, no key): Météo-France daily climatology and MeteoSwiss OGD
 .venv/bin/python scripts/debit_model/fetch_meteofrance.py                      # RR-T-Vent, all departments
 .venv/bin/python scripts/debit_model/fetch_meteoswiss.py                       # stations within 25 km
-#    River gauges on the canyons' streams (Hub'Eau QmnJ, French canyons): OpenStreetMap waterways
-#    of France extracted once (see osm_waterways.py), Hub'Eau sites + series, then the links
+#    River gauges on the canyons' streams (Hub'Eau QmnJ for French canyons, SAIH Ebro daily means
+#    for Spanish ones): OpenStreetMap waterways of France and Spain extracted once (see
+#    osm_waterways.py), Hub'Eau sites + series, SAIH Ebro gauges + series (needs the SAIH Ebro
+#    account: SAIH_USER / SAIH_PASSWORD or --env-file; ~10 min), then the links
 .venv/bin/python scripts/debit_model/fetch_hubeau.py                           # sites + daily series
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_saih.py --env-file .env-dc
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py
 
 # 4. Dataset (time, static, weather/hydro, neighbour reports, rain gauges + copies lagged by 1 and
@@ -82,9 +85,10 @@ bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTes
 | `neighbors.py` | Recent reports of canyons within 30 km (site "derniers débits" day grid). |
 | `meteofrance.py`, `meteoswiss.py` | Rain gauges within 25 km (Météo-France + MeteoSwiss networks). |
 | `experiment.py`, `providers.py` | A/B harness for candidate sources and parameters (2 folds). |
-| `river_gauges.py` | Discharge of a Hub'Eau gauge on the canyon's own stream as features (`rg*`), shared by the dataset and the runtime path. |
+| `river_gauges.py` | Discharge of a gauge on the canyon's own stream (Hub'Eau, SAIH Ebro) as features (`rg*`), shared by the dataset and the runtime path. |
+| `fetch_saih.py` | SAIH Ebro river gauges (Ebro basin): daily means since 2000 from the account's "Datos a la carta", positions, live signal codes, basin areas from the CEDEX Anuario de Aforos. |
 | `osm_waterways.py`, `osm_waterways.ini` | OpenStreetMap waterway network (GDAL extract): snapping and walking downstream. |
-| `link_river_gauges.py` | Links French canyons to a gauge downstream on the network or inside their catchment, with the agreement of the reports. |
+| `link_river_gauges.py` | Links French canyons (Hub'Eau) and Spanish ones (SAIH Ebro, larger area ratios allowed) to a gauge downstream on the network or inside their catchment, with the agreement of the reports. |
 | `export_river_gauges.py` | Writes `modele_statistique/river_gauges.json` (links, climatology, flows of the report days, what the app shows), read by the server. |
 | `fetch_hubeau.py` | Hub'Eau sites and daily series (`QmnJ`). |
 | `gauges.py`, `snow.py` | Tested and rejected sources (Hub'Eau discharge by nearest gauge, snow depth). |

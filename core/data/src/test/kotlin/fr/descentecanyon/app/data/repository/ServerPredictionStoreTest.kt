@@ -6,6 +6,7 @@ import fr.descentecanyon.app.data.remote.backend.ServerRiverGaugeDto
 import fr.descentecanyon.app.domain.model.FlowTrend
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.RiverGaugeSource
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -159,6 +160,7 @@ class ServerPredictionStoreTest {
 
         val flow = checkNotNull(ServerPredictionStore.measuredFlowOf(checkNotNull(canyon.gauge), computedAt, Instant.parse(MORNING)))
         assertEquals("L'Esteron à Sigale", flow.stationName)
+        assertEquals(RiverGaugeSource.HUBEAU, flow.source)
         assertFalse(flow.isUpstream)
         assertEquals(6.1, checkNotNull(flow.kmDownstream), 1e-9)
         assertEquals(1.2, checkNotNull(flow.flowM3s), 1e-9)
@@ -175,6 +177,37 @@ class ServerPredictionStoreTest {
         assertEquals(1.0, checkNotNull(evening.shownFlowM3s), 1e-9)
         // The next day nothing of the file is current.
         assertNull(ServerPredictionStore.measuredFlowOf(canyon.gauge!!, computedAt, Instant.parse("2026-11-26T09:00:00Z")))
+    }
+
+    @Test
+    fun `a gauge of another source comes apart from the hubeau one and is credited to it`() {
+        val day = JsonArray(
+            listOf(
+                JsonPrimitive("2026-11-25"),
+                JsonPrimitive(0),
+                JsonArray(listOf(0.1, 0.6, 0.2, 0.05, 0.03, 0.02).map(::JsonPrimitive)),
+                JsonPrimitive(1),
+                JsonPrimitive(1.0),
+                JsonPrimitive(0.27),
+            ),
+        )
+        val gauge = """
+            {"code":"A091","source":"saih","name":"Río Alcanadre en Lascellas","river":"Alcanadre","kind":"downstream","km":32.9,
+             "q":2.9,"at":${Instant.parse("2026-11-25T09:30:00Z").epochSecond},"q24h":3.1,"qYesterday":3.0}
+        """.trimIndent()
+        val canyon = json.decodeFromString(ServerCanyonPredictionDto.serializer(), """{"tz":"Europe/Madrid","riverGauge":$gauge}""")
+            .copy(days = listOf(day))
+        val file =
+            ServerPredictionsDto(
+                schema = 1,
+                computedAt = Instant.parse("2026-11-25T07:00:00Z").epochSecond,
+                canyons = mapOf("2551" to canyon),
+            )
+
+        val flow = checkNotNull(checkNotNull(ServerPredictionStore.toDomain(file, canyon, null, Instant.parse(MORNING))).measuredFlow)
+        assertEquals(RiverGaugeSource.SAIH_EBRO, flow.source)
+        assertEquals("Río Alcanadre en Lascellas", flow.stationName)
+        assertEquals(2.9, checkNotNull(flow.flowM3s), 1e-9)
     }
 
     @Test

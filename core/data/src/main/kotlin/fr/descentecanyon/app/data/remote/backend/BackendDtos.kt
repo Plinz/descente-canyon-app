@@ -218,14 +218,18 @@ data class ServerCanyonPredictionDto(
     val basis: Map<String, Double?> = emptyMap(),
     /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]` per day. */
     val days: List<kotlinx.serialization.json.JsonArray> = emptyList(),
-    /** The gauge on the canyon's river, when one is shown for it. */
+    /** The Hub'Eau gauge on the canyon's river, when one is shown for it. */
     val gauge: ServerRiverGaugeDto? = null,
+    /** A gauge of another source (SAIH Ebro), apart from [gauge]: apps up to 3.4.12 credit Hub'Eau for [gauge]. */
+    val riverGauge: ServerRiverGaugeDto? = null,
 )
 
 /** A river gauge of a canyon (server river_gauges.RiverGauges.published), flows in m³/s. */
 @Serializable
 data class ServerRiverGaugeDto(
     val code: String,
+    /** "hubeau" (default) or "saih" (SAIH Ebro). */
+    val source: String? = null,
     val name: String,
     val river: String? = null,
     /** "downstream" or "upstream" (inside the catchment). */

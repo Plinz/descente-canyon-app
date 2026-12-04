@@ -1,16 +1,17 @@
-"""Link French canyons to Hub'Eau gauges on their own stream (see river_gauges.py).
+"""Link canyons to river gauges on their own stream (see river_gauges.py): French canyons to the
+Hub'Eau gauges (``fetch_hubeau.py``), Spanish canyons to the SAIH Ebro gauges (``fetch_saih.py``).
 
 * downstream: gauge reached by walking down the OpenStreetMap waterways from the canyon's exit
-  (``osm_waterways.py``), gauge basin 0.7 to ``--max-ratio`` times the canyon's, at most
-  ``--max-km`` along the rivers;
+  (``osm_waterways.py``), gauge basin 0.7 to ``--max-ratio`` times the canyon's (Hub'Eau;
+  ``--saih-max-ratio`` for SAIH Ebro, whose gauges are on the larger rivers), at most ``--max-km``
+  along the rivers;
 * upstream: gauge inside the canyon's catchment polygon, 0.25 to 1.05 times its area.
 
-Candidates are sorted with a usable series first (3 years of QmnJ in ``--series-dir``, gauge still in
-service), then gauges
-without strong influence (Hub'Eau ``influence_generale_site`` 3 or 4: regulated all year), then the
-closest basin area. Each canyon's list also carries the agreement of the first usable gauge with its
-reports (``agreement``: count, Spearman rho and AUC of the flow for GROS and above), used to decide
-what the app shows.
+Candidates are sorted with a usable series first (3 years of daily means, gauge still in service),
+then gauges without strong influence (Hub'Eau ``influence_generale_site`` 3 or 4: regulated all
+year; SAIH gives none), then the closest basin area. Each link names its ``provider``. Each canyon's
+list also carries the agreement of the first usable gauge with its reports (``agreement``: count,
+Spearman rho and AUC of the flow for GROS and above), used to decide what the app shows.
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py
 """
@@ -32,6 +33,26 @@ import river_gauges as RG
 
 EXIT_POINTS = ("SORTIE", "PARKING_AVAL", "ENTREE")
 OVERSEAS_REGIONS = ("01", "02", "03", "04", "06")
+# Country of the canyons each provider's gauges are linked to.
+COUNTRIES = {"hubeau": "France", "saih": "Espagne"}
+
+
+def hubeau_sites(path: Path) -> list[dict]:
+    """Hub'Eau sites of metropolitan France with a position and a basin area."""
+    return [{"code": s["code_site"], "label": s.get("libelle_site"), "river": s.get("libelle_cours_eau"),
+             "latitude": s["latitude_site"], "longitude": s["longitude_site"], "area": float(s["surface_bv"]),
+             "influence": s.get("influence_generale_site")}
+            for s in json.loads(path.read_text())
+            if s.get("latitude_site") is not None and s.get("surface_bv") and s.get("code_region") and s["code_region"][0] not in OVERSEAS_REGIONS]
+
+
+def saih_sites(path: Path) -> list[dict]:
+    """SAIH Ebro gauges with a position and a basin area (``fetch_saih.py``)."""
+    if not path.exists():
+        return []
+    return [{"code": s["code"], "label": s.get("label"), "river": s.get("river"), "latitude": s["latitude"],
+             "longitude": s["longitude"], "area": float(s["areaKm2"]), "influence": None}
+            for s in json.loads(path.read_text()) if s.get("latitude") is not None and s.get("areaKm2")]
 
 
 def haversine_km(a, b, c, d) -> float:
@@ -66,6 +87,10 @@ def main() -> None:
     parser.add_argument("--sites", default="build/debit-model/hubeau/sites.json")
     parser.add_argument("--series-dir", default="build/debit-model/hubeau/series")
     parser.add_argument("--waterways", default="build/debit-model/osm-rivers/france-waterways.gpkg")
+    parser.add_argument("--saih-sites", default="build/debit-model/saih/sites.json")
+    parser.add_argument("--saih-series-dir", default="build/debit-model/saih/series")
+    parser.add_argument("--saih-waterways", default="build/debit-model/osm-rivers/espagne-waterways.gpkg")
+    parser.add_argument("--saih-max-ratio", type=float, default=RG.MAX_SAIH_AREA_RATIO)
     parser.add_argument("--observations", default="build/debit-pipeline/descente-refresh-2026-10-13/valid_debit_observations.jsonl")
     parser.add_argument("--max-ratio", type=float, default=RG.MAX_AREA_RATIO)
     parser.add_argument("--max-km", type=float, default=RG.MAX_PATH_KM)
@@ -78,16 +103,16 @@ def main() -> None:
     for p in json.loads(Path(args.geo_points).read_text()):
         if p.get("latitude") is not None:
             points.setdefault(p["canyonId"], {})[p["type"]] = (p["latitude"], p["longitude"])
-    sites = [s for s in json.loads(Path(args.sites).read_text())
-             if s.get("latitude_site") is not None and s.get("surface_bv") and s.get("code_region") and s["code_region"][0] not in OVERSEAS_REGIONS]
-    series_dir = Path(args.series_dir)
+    providers = {"hubeau": (hubeau_sites(Path(args.sites)), Path(args.series_dir), args.waterways),
+                 "saih": (saih_sites(Path(args.saih_sites)), Path(args.saih_series_dir), args.saih_waterways)}
     usable: dict[str, RG.Series] = {}
-    for s in sites:
-        path = series_dir / f"{s['code_site']}.json"
-        if path.exists():
-            payload = json.loads(path.read_text())
-            if RG.usable(payload):
-                usable[s["code_site"]] = RG.Series(payload["dates"], payload["q"])
+    for sites, series_dir, _ in providers.values():
+        for s in sites:
+            path = series_dir / f"{s['code']}.json"
+            if path.exists():
+                payload = json.loads(path.read_text())
+                if RG.usable(payload):
+                    usable[s["code"]] = RG.Series(payload["dates"], payload["q"])
     reports: dict[int, list[tuple[int, int]]] = {}
     with Path(args.observations).open(encoding="utf-8") as handle:
         for line in handle:
@@ -95,67 +120,69 @@ def main() -> None:
             if row.get("niveau") in F.RANK_BY_LEVEL and row.get("date"):
                 reports.setdefault(int(row["canyonId"]), []).append((F.to_epoch_day(date.fromisoformat(row["date"])), F.RANK_BY_LEVEL[row["niveau"]]))
 
-    net = W.Network(args.waterways)
-    on_way: dict[int, list] = {}
-    for s in sites:
-        river = W.norm(s.get("libelle_cours_eau"))
-        snap = net.snap(s["longitude_site"], s["latitude_site"], 400, {river} if river else set(), prefer_river=s["surface_bv"] > 100)
-        if snap is not None:
-            s["_snap"] = snap
-            on_way.setdefault(snap.way, []).append((snap.index, s))
-
-    def record(s, kind, area, ref, path_km=None, snap_m=None) -> dict:
-        code = s["code_site"]
-        return {"code": code, "kind": kind, "label": s.get("libelle_site"), "river": s.get("libelle_cours_eau"),
-                "latitude": s["latitude_site"], "longitude": s["longitude_site"],
-                "areaG": float(s["surface_bv"]), "areaC": round(area, 3), "ratio": round(s["surface_bv"] / area, 3),
-                "distKm": round(haversine_km(ref[0], ref[1], s["latitude_site"], s["longitude_site"]), 2),
-                "pathKm": None if path_km is None else round(path_km, 2), "influence": s.get("influence_generale_site"),
-                "usable": code in usable, "snapCanyonM": None if snap_m is None else round(snap_m),
+    def record(provider, s, kind, area, ref, path_km=None, snap_m=None) -> dict:
+        return {"code": s["code"], "provider": provider, "kind": kind, "label": s["label"], "river": s["river"],
+                "latitude": s["latitude"], "longitude": s["longitude"],
+                "areaG": s["area"], "areaC": round(area, 3), "ratio": round(s["area"] / area, 3),
+                "distKm": round(haversine_km(ref[0], ref[1], s["latitude"], s["longitude"]), 2),
+                "pathKm": None if path_km is None else round(path_km, 2), "influence": s["influence"],
+                "usable": s["code"] in usable, "snapCanyonM": None if snap_m is None else round(snap_m),
                 "snapGaugeM": round(s["_snap"].dist_m) if "_snap" in s else None}
 
     links: dict[str, list[dict]] = {}
     stats = Counter()
-    for cid, c in canyons.items():
-        if c.get("pays") != "France":
+    max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio}
+    for provider, (sites, _, waterways) in providers.items():
+        if not sites:
             continue
-        w, pts = sheds.get(cid), points.get(cid, {})
-        ref = next((pts[t] for t in EXIT_POINTS if t in pts), next(iter(pts.values()), None))
-        area = float((w or {}).get("upstreamCatchmentAreaKm2") or 0)
-        if ref is None or area <= 0:
-            stats["no catchment or point"] += 1
-            continue
-        names = {n for n in [W.norm(c.get("coursEau")), W.norm(c.get("bassin")), W.norm(c.get("nom"))]
-                 + [W.norm(x) for x in (c.get("nomComplet") or "").split(",")] if n}
-        found: dict[str, dict] = {}
-        geometry = w["geometry"] if isinstance(w["geometry"], dict) else json.loads(w["geometry"])
-        polygon = shape(geometry)
+        net = W.Network(waterways)
+        on_way: dict[int, list] = {}
         for s in sites:
-            if abs(s["latitude_site"] - ref[0]) > 0.4 or abs(s["longitude_site"] - ref[1]) > 0.6:
+            river = W.norm(s["river"])
+            snap = net.snap(s["longitude"], s["latitude"], 400, {river} if river else set(), prefer_river=s["area"] > 100)
+            if snap is not None:
+                s["_snap"] = snap
+                on_way.setdefault(snap.way, []).append((snap.index, s))
+        for cid, c in canyons.items():
+            if c.get("pays") != COUNTRIES[provider]:
                 continue
-            if 0.25 <= s["surface_bv"] / area <= 1.05 and polygon.contains(Point(s["longitude_site"], s["latitude_site"])):
-                found[s["code_site"]] = record(s, "upstream", area, ref)
-        snap = net.snap(ref[1], ref[0], 500, names)
-        if snap is None:
-            stats["exit off the network"] += 1
-        else:
-            for way, i0, i1, km0 in net.walk(snap, args.max_km):
-                for index, s in on_way.get(way, ()):
-                    if i0 <= index <= i1 and s["code_site"] not in found:
-                        km = km0 + net.km_along(way, i0, index)
-                        if 0.7 <= s["surface_bv"] / area <= args.max_ratio and km <= args.max_km:
-                            found[s["code_site"]] = record(s, "downstream", area, ref, km, snap.dist_m)
-        if not found:
-            stats["no gauge"] += 1
-            continue
-        ordered = sorted(found.values(), key=lambda b: (not b["usable"], b["influence"] in (3, 4), abs(math.log(b["ratio"])), b["distKm"]))
-        first = next((b for b in ordered if b["usable"]), None)
-        if first is not None:
-            series = usable[first["code"]]
-            pairs = [(series.at(d), r) for d, r in reports.get(cid, []) if not math.isnan(series.at(d))]
-            first["agreement"] = agreement([q for q, _ in pairs], [r for _, r in pairs])
-        links[str(cid)] = ordered
-        stats["linked" if first is not None else "linked, no usable series"] += 1
+            w, pts = sheds.get(cid), points.get(cid, {})
+            ref = next((pts[t] for t in EXIT_POINTS if t in pts), next(iter(pts.values()), None))
+            area = float((w or {}).get("upstreamCatchmentAreaKm2") or 0)
+            if ref is None or area <= 0:
+                stats[f"{provider}: no catchment or point"] += 1
+                continue
+            names = {n for n in [W.norm(c.get("coursEau")), W.norm(c.get("bassin")), W.norm(c.get("nom"))]
+                     + [W.norm(x) for x in (c.get("nomComplet") or "").split(",")] if n}
+            found: dict[str, dict] = {}
+            geometry = w["geometry"] if isinstance(w["geometry"], dict) else json.loads(w["geometry"])
+            polygon = shape(geometry)
+            for s in sites:
+                if abs(s["latitude"] - ref[0]) > 0.4 or abs(s["longitude"] - ref[1]) > 0.6:
+                    continue
+                if 0.25 <= s["area"] / area <= 1.05 and polygon.contains(Point(s["longitude"], s["latitude"])):
+                    found[s["code"]] = record(provider, s, "upstream", area, ref)
+            snap = net.snap(ref[1], ref[0], 500, names)
+            if snap is None:
+                stats[f"{provider}: exit off the network"] += 1
+            else:
+                for way, i0, i1, km0 in net.walk(snap, args.max_km):
+                    for index, s in on_way.get(way, ()):
+                        if i0 <= index <= i1 and s["code"] not in found:
+                            km = km0 + net.km_along(way, i0, index)
+                            if 0.7 <= s["area"] / area <= max_ratio[provider] and km <= args.max_km:
+                                found[s["code"]] = record(provider, s, "downstream", area, ref, km, snap.dist_m)
+            if not found:
+                stats[f"{provider}: no gauge"] += 1
+                continue
+            ordered = sorted(found.values(), key=lambda b: (not b["usable"], b["influence"] in (3, 4), abs(math.log(b["ratio"])), b["distKm"]))
+            first = next((b for b in ordered if b["usable"]), None)
+            if first is not None:
+                series = usable[first["code"]]
+                pairs = [(series.at(d), r) for d, r in reports.get(cid, []) if not math.isnan(series.at(d))]
+                first["agreement"] = agreement([q for q, _ in pairs], [r for _, r in pairs])
+            links[str(cid)] = ordered
+            stats[f"{provider}: " + ("linked" if first is not None else "linked, no usable series")] += 1
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(links, ensure_ascii=False, indent=0))

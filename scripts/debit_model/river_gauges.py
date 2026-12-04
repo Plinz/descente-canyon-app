@@ -40,6 +40,9 @@ GAUGE_FEATURES = F.RIVER_GAUGE_FEATURES
 HISTORY_FEATURES = F.RIVER_GAUGE_HISTORY_FEATURES
 ALL_FEATURES = GAUGE_FEATURES + HISTORY_FEATURES
 MAX_AREA_RATIO = 20.0
+# SAIH Ebro gauges are on the larger rivers: the reports of Spanish canyons agree with gauges up to
+# about a thousand times their basin as well as with closer ones (December 2026 check).
+MAX_SAIH_AREA_RATIO = 2000.0
 MAX_PATH_KM = 80.0
 MIN_SERIES_DAYS = 3 * 365
 ACTIVE_SINCE = "2025-10-01"  # last published day of a gauge still in service (series end in October 2026)
@@ -165,8 +168,13 @@ class Series:
         return float(self.log_q[i]) if 0 <= i < len(self.log_q) else math.nan
 
 
-def load(links_path: Path, series_dir: Path) -> tuple[dict[int, dict], dict[str, Station], dict[str, Series]]:
-    """Chosen link per canyon (the first one with a usable series), stations and their series."""
+def load(links_path: Path, series_dirs: Path | dict[str, Path]) -> tuple[dict[int, dict], dict[str, Station], dict[str, Series]]:
+    """Chosen link per canyon (the first one with a usable series), stations and their series.
+
+    ``series_dirs``: the series directory of each link ``provider`` (``hubeau`` when a link names
+    none); a single directory is Hub'Eau's."""
+    if not isinstance(series_dirs, dict):
+        series_dirs = {"hubeau": Path(series_dirs)}
     links = json.loads(links_path.read_text())
     chosen: dict[int, dict] = {}
     stations: dict[str, Station] = {}
@@ -174,9 +182,10 @@ def load(links_path: Path, series_dir: Path) -> tuple[dict[int, dict], dict[str,
     for key, candidates in links.items():
         for link in candidates:
             code = link["code"]
-            path = series_dir / f"{code}.json"
+            folder = series_dirs.get(link.get("provider", "hubeau"))
+            path = None if folder is None else folder / f"{code}.json"
             if code not in series:
-                if not path.exists():
+                if path is None or not path.exists():
                     continue
                 payload = json.loads(path.read_text())
                 if not usable(payload):
