@@ -36,15 +36,14 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
-from zoneinfo import ZoneInfo
+
+from . import saih as SAIH
 
 API = "https://hubeau.eaufrance.fr/api/v2/hydrometrie"
-SAIH_API = "https://www.saihebro.com/datos/apiopendata"
-SAIH_ZONE = ZoneInfo("Europe/Madrid")
-# The Open Data API answers 5 calls a minute and up to 100 signals a call; it keeps 365 days.
-SAIH_CALL_GAP_S = 13.0
-SAIH_SIGNALS_PER_CALL = 100
-SAIH_KEPT_DAYS = 364
+SAIH_API = SAIH.API
+SAIH_ZONE = SAIH.ZONE
+SAIH_CALL_GAP_S = SAIH.CALL_GAP_S
+SAIH_KEPT_DAYS = SAIH.KEPT_DAYS
 SAIH_DAYS_PER_RUN = 6
 ASSET = Path("modele_statistique/river_gauges.json")
 BATCH = 20
@@ -103,9 +102,9 @@ class RiverGauges:
     # Refresh
 
     def refresh(self, fetch_json: Callable[[str, dict], Any], now: float, saih_key: str | None = None,
-                sleep: Callable[[float], None] = lambda _: None) -> dict[str, Any]:
-        """Reads Hub'Eau for every Hub'Eau gauge of the asset, SAIH Ebro for the others (with its key).
-        Returns the report of the run."""
+                sleep: Callable[[float], None] = lambda _: None, saih: SAIH.SaihClient | None = None) -> dict[str, Any]:
+        """Reads Hub'Eau for every Hub'Eau gauge of the asset, SAIH Ebro for the others (with its key,
+        or through [saih], the client the run shares with the rain gauges). Returns the report of the run."""
         today = datetime.fromtimestamp(now, timezone.utc).date()
         yesterday = epoch_day(today) - 1
         hubeau = {code: station for code, station in self.stations.items() if station.get("provider", "hubeau") == "hubeau"}
@@ -129,7 +128,7 @@ class RiverGauges:
         report["fromRealtime"] = self.db.execute("SELECT COUNT(*) FROM daily WHERE day = ? AND source = 'TR'", (yesterday,)).fetchone()[0]
         report["latest"] = self.db.execute("SELECT COUNT(*) FROM latest WHERE at >= ?", (int(now) - 6 * 3600,)).fetchone()[0]
         report["errors"] = report["errors"][:10]
-        report["saih"] = self._saih(fetch_json, saih_key, now, sleep)
+        report["saih"] = self._saih(saih or SAIH.SaihClient(fetch_json, saih_key, sleep), now)
         self.db.commit()
         return report
 
@@ -193,35 +192,21 @@ class RiverGauges:
 
     # SAIH Ebro
 
-    def _saih(self, fetch_json, key: str | None, now: float, sleep: Callable[[float], None]) -> dict[str, Any]:
+    def _saih(self, client: SAIH.SaihClient, now: float) -> dict[str, Any]:
         """Latest values, values 24 hours before and missing daily means of the SAIH Ebro gauges."""
         stations = {code: s for code, s in self.stations.items() if s.get("provider") == "saih" and s.get("signal")}
         report: dict[str, Any] = {"gauges": len(stations), "calls": 0, "errors": []}
         if not stations:
             return report
-        if not key:
+        if not client.key:
             report["errors"].append("no DC_SAIH_API_KEY")
             return report
         code_of = {s["signal"]: code for code, s in stations.items()}
         signals = sorted(code_of)
-        calls = 0
+        calls_before = client.calls
 
         def get(params: dict) -> list[dict] | None:
-            """The values answered for every signal (in batches of 100), None when a call fails."""
-            nonlocal calls
-            rows: list[dict] = []
-            for index in range(0, len(signals), SAIH_SIGNALS_PER_CALL):
-                if calls:
-                    sleep(SAIH_CALL_GAP_S)
-                calls += 1
-                try:
-                    payload = fetch_json(SAIH_API, {"senal": ",".join(signals[index:index + SAIH_SIGNALS_PER_CALL]), **params, "apikey": key})
-                except Exception as error:  # noqa: BLE001 - one call never stops the others
-                    report["errors"].append(repr(error).replace(key, "<key>")[:200])
-                    return None
-                # A list for the latest values, {"info", "senales"} for a period.
-                rows += (payload.get("senales") or []) if isinstance(payload, dict) else (payload or [])
-            return rows
+            return client.rows(signals, params, report["errors"])
 
         local_now = datetime.fromtimestamp(now, SAIH_ZONE)
         latest = get({})
@@ -254,7 +239,7 @@ class RiverGauges:
             self.db.execute("INSERT OR IGNORE INTO read_days VALUES ('saih', ?)", (day,))
             report.setdefault("days", []).append((date(1970, 1, 1) + timedelta(days=day)).isoformat())
         report["missingDays"] = max(0, len(missing) - len(report.get("days", [])))
-        report["calls"] = calls
+        report["calls"] = client.calls - calls_before
         report["errors"] = report["errors"][:5]
         return report
 
@@ -315,21 +300,7 @@ class RiverGauges:
 
 def _saih_values(rows: list[dict], code_of: dict[str, str]) -> dict[str, list[tuple[int, float]]]:
     """(epoch second, m³/s) of each gauge in time order, from SAIH rows (local times)."""
-    out: dict[str, list[tuple[int, float]]] = defaultdict(list)
-    for row in rows:
-        code, value, stamp = code_of.get(row.get("senal")), row.get("valor"), row.get("fecha")
-        if code is None or value is None or not stamp:
-            continue
-        try:
-            moment = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").replace(tzinfo=SAIH_ZONE)
-            q = float(value)
-        except ValueError:
-            continue
-        if math.isfinite(q) and q >= 0:
-            out[code].append((int(moment.timestamp()), q))
-    for series in out.values():
-        series.sort()
-    return out
+    return SAIH.values(rows, code_of)
 
 
 def _cursor_of(next_url: str | None) -> str | None:

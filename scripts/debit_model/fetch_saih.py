@@ -9,10 +9,14 @@ account). Reuse under Spanish law 18/2015: cite "SAIH Ebro, Confederación Hidro
 1. stations: the gauges with a daily ``QRIO`` series, their position and river (public station
    page), their quarter-hour signal (Open Data code) and their basin area (CEDEX Anuario de Aforos
    station page, ROEA code 9xxx for SAIH Axxx: SAIH gives none);
-2. daily mean discharge of each gauge since ``--start``.
+2. daily mean discharge of each gauge since ``--start``;
+3. with ``--rain``: the rain gauges (``PACUM``, rain of the local day, 00:00 to 24:00 Madrid time:
+   the quarter-hour cumulative value stamped 00:00 the next day) since ``--rain-start``, rain gauge
+   features with Météo-France and MeteoSwiss (``meteoswiss.combined_network``).
 
 Outputs (``--output-dir``): ``sites.json``, ``series/<code>.json`` (same format as
-``fetch_hubeau.py``: dates and litres per second), raw downloads under ``raw-*``. Resumable.
+``fetch_hubeau.py``: dates and litres per second), ``rain_sites.json`` and ``rain/<code>.json``
+(dates and mm), raw downloads under ``raw-*``. Resumable.
 
 The account comes from ``SAIH_USER`` / ``SAIH_PASSWORD`` (or ``--env-file`` with ``SAIHUSER=`` /
 ``SAIHPASS=`` lines); it is never printed.
@@ -117,17 +121,29 @@ def cedex_area(code: str, raw_dir: Path, delay_s: float) -> float | None:
     return float(found.group(1).replace(".", "").replace(",", ".")) if found else None
 
 
-def read_daily_csv(data: bytes) -> list[tuple[str, float]]:
-    """(ISO date, mean m³/s) of a "Datos a la carta" daily CSV (point decimals), by date: the file
-    lists the days with partial statistics after the others."""
+def read_daily_csv(data: bytes, column: str = "MEDIA (m3/s)") -> list[tuple[str, float]]:
+    """(ISO date, value) of a "Datos a la carta" daily CSV (point decimals): the mean discharge, or
+    with ``column="ACUMULADO (l/m2)"`` the rain of the day. By date: the file lists the days with
+    partial statistics after the others."""
     rows = []
     for row in csv.DictReader(io.StringIO(data.decode("utf-8-sig", "replace")), delimiter=";"):
-        mean = row.get("MEDIA (m3/s)")
-        if mean in (None, "", "-"):
+        value = row.get(column)
+        if value in (None, "", "-"):
             continue
         day = datetime.strptime(row["FECHA_GRUPO"], "%d/%m/%Y").date().isoformat()
-        rows.append((day, float(mean)))
+        rows.append((day, float(value)))
     return sorted(dict(rows).items())
+
+
+def daily_signals(session: Session, kind: str) -> tuple[list[str], list[dict], list[dict]]:
+    """(stations, daily signals, quarter-hour signals) of a signal type (``QRIO``, ``PACUM``)."""
+    codes = [s["id"] for s in session.json(f"/api/datos-historicos/getEstaciones?tipoConsolidado=diario&tiposSenal={kind}")]
+    daily, quarter = [], []
+    for i in range(0, len(codes), 50):
+        stations = ",".join(codes[i:i + 50])
+        daily += session.json(f"/api/datos-historicos/getSenales?tipoConsolidado=diario&tiposSenal={kind}&estaciones={stations}")
+        quarter += session.json(f"/api/datos-historicos/getSenales?tipoConsolidado=quinceminutal&tiposSenal={kind}&estaciones={stations}")
+    return codes, [{"id": s["id"], "station": s["text"].split(" ")[0], "text": s["text"]} for s in daily], quarter
 
 
 def download_history(session: Session, signals: list[dict], raw_dir: Path, start: str) -> None:
@@ -170,19 +186,15 @@ def main() -> None:
     parser.add_argument("--start", default="01/01/2000", help="first day, dd/mm/yyyy")
     parser.add_argument("--env-file", help="file with SAIHUSER= and SAIHPASS= lines")
     parser.add_argument("--delay-s", type=float, default=1.0, help="pause after each public page")
+    parser.add_argument("--rain", action="store_true", help="the rain gauges too")
+    parser.add_argument("--rain-start", default="01/01/2004", help="first day of rain, dd/mm/yyyy")
     args = parser.parse_args()
 
     out = Path(args.output_dir)
     for name in ("raw-info", "raw-cedex", "raw-history", "series"):
         (out / name).mkdir(parents=True, exist_ok=True)
     session = Session(*account(args.env_file))
-    codes = [s["id"] for s in session.json("/api/datos-historicos/getEstaciones?tipoConsolidado=diario&tiposSenal=QRIO")]
-    daily, quarter = [], []
-    for i in range(0, len(codes), 50):
-        stations = ",".join(codes[i:i + 50])
-        daily += session.json(f"/api/datos-historicos/getSenales?tipoConsolidado=diario&tiposSenal=QRIO&estaciones={stations}")
-        quarter += session.json(f"/api/datos-historicos/getSenales?tipoConsolidado=quinceminutal&tiposSenal=QRIO&estaciones={stations}")
-    signals = [{"id": s["id"], "station": s["text"].split(" ")[0], "text": s["text"]} for s in daily]
+    codes, signals, quarter = daily_signals(session, "QRIO")
     print(f"{len(codes)} gauges, {len(signals)} daily discharge signals", flush=True)
     download_history(session, signals, out / "raw-history", args.start)
 
@@ -210,6 +222,37 @@ def main() -> None:
     (out / "sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
     print(f"{len(sites)} gauges with a series, {sum(1 for s in sites if s['areaKm2'])} with a basin area, "
           f"{sum(1 for s in sites if s['signal'])} with a live signal", flush=True)
+    if args.rain:
+        fetch_rain(session, out, args.rain_start, args.delay_s)
+
+
+def fetch_rain(session: Session, out: Path, start: str, delay_s: float) -> None:
+    """Daily rain (``PACUM``) of every SAIH rain gauge: ``rain_sites.json`` and ``rain/<code>.json``."""
+    for name in ("raw-rain", "rain"):
+        (out / name).mkdir(parents=True, exist_ok=True)
+    codes, signals, quarter = daily_signals(session, "PACUM")
+    print(f"{len(codes)} rain gauges, {len(signals)} daily rain signals", flush=True)
+    download_history(session, signals, out / "raw-rain", start)
+    sites = []
+    for code in codes:
+        own = [s for s in signals if s["station"] == code]
+        rows = []
+        for s in own:
+            path = out / "raw-rain" / f"{code}_{s['id']}.csv"
+            found = read_daily_csv(path.read_bytes(), "ACUMULADO (l/m2)") if path.exists() else []
+            if len(found) > len(rows):
+                rows, best = found, s
+        if not rows:
+            continue
+        info = station_info(code, out / "raw-info", delay_s)
+        live = [q["id"] for q in quarter if q["text"] == best["text"]]
+        if info["latitude"] is None or info["longitude"] is None:
+            continue
+        sites.append({"code": code, "latitude": info["latitude"], "longitude": info["longitude"], "label": info["label"],
+                      "signal": live[0] if len(live) == 1 else None})
+        (out / "rain" / f"{code}.json").write_text(json.dumps({"code": code, "dates": [d for d, _ in rows], "mm": [v for _, v in rows]}))
+    (out / "rain_sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
+    print(f"{len(sites)} rain gauges with a position and a series, {sum(1 for s in sites if s['signal'])} with a live signal", flush=True)
 
 
 if __name__ == "__main__":

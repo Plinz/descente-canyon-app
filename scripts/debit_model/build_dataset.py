@@ -241,7 +241,8 @@ def main() -> None:
     parser.add_argument("--meteofrance-dir", default="build/debit-model/meteofrance")
     parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/stations.pkl")
     parser.add_argument("--meteoswiss-dir", default="build/debit-model/meteoswiss")
-    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch.pkl")
+    parser.add_argument("--saih-rain-dir", default="build/debit-model/saih", help="SAIH Ebro rain gauges (fetch_saih.py --rain)")
+    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es.pkl")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
     parser.add_argument("--canyons", default=DEFAULT_CANYONS)
     parser.add_argument("--static", default=DEFAULT_STATIC)
@@ -288,9 +289,10 @@ def main() -> None:
         neighbor_values = N.build_frame(data, [Path(args.history_observations)], Path(args.geo_points), Path(args.targets), np.full(len(data), lag))
         shifted = data[["canyonId", "day"]].copy()
         shifted["day"] = shifted["day"] - lag - 1
-        # Météo-France + MeteoSwiss gauges as one network (closest gauges whatever the country).
-        rain_values = W.build_frame(shifted, Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache))
-        series, nearby = W.combined_network(Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache))
+        # Météo-France + MeteoSwiss + SAIH Ebro gauges as one network (closest gauges whatever the country).
+        saih_rain = Path(args.saih_rain_dir)
+        rain_values = W.build_frame(shifted, Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain)
+        series, nearby = W.combined_network(Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain)
         auto_rows = [M.auto_features(int(c), int(d) - lag, series, nearby, hourly_codes) for c, d in zip(data["canyonId"], data["day"])]
         auto_values = pd.DataFrame(auto_rows)
         for name in F.NEIGHBOR_FEATURES:

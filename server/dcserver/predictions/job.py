@@ -48,6 +48,8 @@ from ..publish import atomic_write_bytes, prune_files, publication_lock, publish
 from . import gauges as G
 from . import reports as RP
 from . import river_gauges as RGS
+from . import saih as SAIH
+from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
@@ -186,8 +188,10 @@ class _Context:
     partial: bool = False
     # Recorded in the journal next to the published model, never published.
     shadow: ModelRunner | None = None
-    # Gauges on the canyons' streams (Hub'Eau), None without the asset.
+    # Gauges on the canyons' streams (Hub'Eau, SAIH Ebro), None without the asset.
     gauges: RGS.RiverGauges | None = None
+    # SAIH Ebro rain gauges, None when they cannot be opened.
+    saih_rain: SR.SaihRain | None = None
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -209,6 +213,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     context = _Context(settings, sources, runner, catalog, store, meteo, RP.ReportStore(settings.data_dir), partial=ids is not None)
     context.shadow = load_shadow(settings, runner, context.report)
     context.gauges = _open_gauges(settings, context.report)
+    context.saih_rain = _open_saih_rain(settings, context.report)
     journal = _open_journal(work_dir, context.report)
     try:
         now = sources.clock()
@@ -216,11 +221,18 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         report = context.report
         report["modelVersion"] = runner.version
         _read_reports(context, today_utc)
+        # One SAIH Ebro client for the river and the rain gauges: the API's pace holds across both.
+        saih = SAIH.SaihClient(sources.fetch_json, settings.saih_api_key, sources.sleep)
         if context.gauges is not None:
             try:
-                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, settings.saih_api_key, sources.sleep)
+                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, saih=saih)
             except Exception as error:  # noqa: BLE001 - the gauges are an input among others
                 report["riverGauges"] = {"error": repr(error)[:300]}
+        if context.saih_rain is not None:
+            try:
+                report["saihRain"] = context.saih_rain.refresh(saih, now)
+            except Exception as error:  # noqa: BLE001 - the rain gauges are an input among others
+                report["saihRain"] = {"error": repr(error)[:300]}
         weather = _WeatherUpdate(context, today_utc)
         weather.refresh()
         # The estimates of the canyons already usable go out first: filling the new cells can take
@@ -239,8 +251,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     finally:
         if journal is not None:
             journal.close()
-        if context.gauges is not None:
-            context.gauges.close()
+        _close_gauges(context)
         store.close()
 
 
@@ -251,6 +262,22 @@ def _open_gauges(settings: Settings, report: dict[str, Any]) -> RGS.RiverGauges 
     except Exception as error:  # noqa: BLE001 - the estimates go out without them
         report["riverGauges"] = {"error": repr(error)[:300]}
         return None
+
+
+def _open_saih_rain(settings: Settings, report: dict[str, Any]) -> SR.SaihRain | None:
+    """The SAIH Ebro rain gauges (asset + days read); None, reported, when they cannot be opened."""
+    try:
+        return SR.SaihRain(settings.repo_dir, settings.data_dir / "predictions" / "saih-rain.sqlite3")
+    except Exception as error:  # noqa: BLE001 - the estimates go out without them
+        report["saihRain"] = {"error": repr(error)[:300]}
+        return None
+
+
+def _close_gauges(context: _Context) -> None:
+    if context.gauges is not None:
+        context.gauges.close()
+    if context.saih_rain is not None:
+        context.saih_rain.close()
 
 
 def _open_journal(work_dir: Path, report: dict[str, Any]) -> Journal | None:
@@ -388,12 +415,12 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     context = _Context(settings, sources, runner, {c: catalog[c] for c in sorted(affected) if c in catalog}, store, meteo, reports, result, partial=True)
     # The gauge values of the last full run (not read again here).
     context.gauges = _open_gauges(settings, result)
+    context.saih_rain = _open_saih_rain(settings, result)
     try:
         # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
         entries = _estimate(context, None, today_utc, now)
     finally:
-        if context.gauges is not None:
-            context.gauges.close()
+        _close_gauges(context)
         store.close()
     canyons = dict(published["canyons"])
     changed = sorted(int(k) for k, v in entries.items() if canyons.get(k) != v)
@@ -597,7 +624,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
     codes = sorted({code for values in stations.values() for code, _ in values})
     tables = G.GaugeTables(context.settings.data_dir / "predictions" / "gauges", context.sources.open_url, clock=context.sources.clock)
     try:
-        daily_rain, automatic = tables.rain_for(codes, today_utc)
+        daily_rain, automatic = tables.rain_for(codes, today_utc, context.saih_rain.daily if context.saih_rain is not None else None)
     except Exception as error:  # noqa: BLE001 - the gauges are an input among others
         daily_rain, automatic = {}, {}
         report["gaugeError"] = repr(error)[:300]
@@ -606,6 +633,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
         # The stations the features can read: with the daily file's last day (J-2).
         "withLastDay": sum(1 for days in daily_rain.values() if W.epoch_day(today_utc) - G.DAILY_LAST_DAY_LAG in days),
         "automatic": len(automatic),
+        "saih": sum(1 for code in daily_rain if G.is_saih(code)),
         "downloads": tables.downloads, "notModified": tables.not_modified,
         # Files still without the day the features read (not published yet): checked again hourly.
         "incomplete": len(tables.incomplete), "incompleteFiles": tables.incomplete[:20], "errors": tables.errors[:20],

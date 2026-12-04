@@ -326,6 +326,17 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   de valeur récente. Leur entrée publiée s'appelle `riverGauge` (avec `source`) : les applis
   jusqu'à 3.4.12 lisent `gauge` et l'attribuent à Hub'Eau. Le rapport : `riverGauges.saih`
   (`calls`, `errors`, `latest`, `days`, `missingDays`).
+- **Pluviomètres du SAIH Ebro** (`dcserver/predictions/saih_rain.py`) : ceux que lit le modèle
+  (codes `SAIH_<station>` avec les pluviomètres Météo-France et MeteoSwiss), listés avec leurs 60
+  derniers jours par `modele_statistique/saih_rain.json`. Chaque passage lit, par la même clé et au
+  même rythme que les stations de débit (un seul client pour les deux), les jours locaux manquants
+  depuis le `seriesEnd` de l'asset, les plus récents d'abord, 8 au plus (1 appel par jour et par
+  100 pluviomètres, `inicio` à 00:15 : la réponse finit à 00:00 le lendemain) : la pluie du jour est le
+  cumul `PACUM` horodaté 00:00 le lendemain, comme dans les statistiques journalières du site. Un
+  pluviomètre à moins de 72 quarts d'heure ou à plus de 400 mm n'a pas de valeur ce jour-là ; un jour
+  dont la réponse n'atteint pas encore 00:00 est relu au passage suivant. Gardé 40 jours dans
+  `predictions/saih-rain.sqlite3`. Le rapport : `saihRain` (`calls`, `errors`, `days`, `missingDays`,
+  `withYesterday`) et `gauges.saih` (pluviomètres SAIH lus pour les estimations).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)

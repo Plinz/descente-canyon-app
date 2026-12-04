@@ -1,7 +1,9 @@
-"""MeteoSwiss daily precipitation (``rre150d0``, 06-06 UTC like Météo-France RR) as rain gauges.
+"""MeteoSwiss daily precipitation (``rre150d0``, 06-06 UTC like Météo-France RR) and SAIH Ebro rain
+gauges (``PACUM``, rain of the local day in Madrid time, ``fetch_saih.py --rain``) as rain gauges.
 
-Swiss stations join the Météo-France gauges in a single network: the rain gauge features
-(``meteofrance.features_for``) use the closest gauges whatever their country.
+Swiss and Spanish stations join the Météo-France gauges in a single network: the rain gauge features
+(``meteofrance.features_for``) use the closest gauges whatever their country. SAIH codes are
+``SAIH_<station>``.
 """
 from __future__ import annotations
 
@@ -19,6 +21,13 @@ import features as F
 import meteofrance as M
 
 START_DAY = F.to_epoch_day(datetime(2004, 1, 1).date())
+SAIH_PREFIX = "SAIH_"
+# A day above this is a sensor fault (the wettest days of the Ebro basin stay well below).
+SAIH_MAX_DAY_MM = 400.0
+SAIH_MIN_YEAR_RATIO = 0.35
+SAIH_MAX_YEAR_RATIO = 3.5
+SAIH_SPIKE_MM = 80.0
+SAIH_SPIKE_NEIGHBOR_MM = 10.0
 
 
 def parse_daily(raw: bytes) -> dict[int, float]:
@@ -58,8 +67,77 @@ def load_series(directory: Path) -> tuple[dict, dict]:
     return series, meta
 
 
-def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tuple[float, float]], output_cache: Path):
-    """Merge Météo-France and MeteoSwiss gauges and recompute the nearby lists of every canyon."""
+def load_saih_series(directory: Path | None) -> tuple[dict, dict]:
+    """SAIH Ebro rain gauges (``rain_sites.json`` and ``rain/<code>.json`` of ``fetch_saih.py --rain``)."""
+    series, meta = {}, {}
+    if directory is None or not (directory / "rain_sites.json").exists():
+        return series, meta
+    for site in json.loads((directory / "rain_sites.json").read_text()):
+        path = directory / "rain" / f"{site['code']}.json"
+        if not path.exists():
+            continue
+        payload = json.loads(path.read_text())
+        values = {}
+        for day_text, mm in zip(payload["dates"], payload["mm"]):
+            day = F.to_epoch_day(datetime.strptime(day_text, "%Y-%m-%d").date())
+            if day >= START_DAY and mm is not None and 0.0 <= mm <= SAIH_MAX_DAY_MM:
+                values[day] = float(mm)
+        if len(values) < 365:
+            continue
+        start = min(values)
+        array = np.full(max(values) - start + 1, np.nan)
+        for d, v in values.items():
+            array[d - start] = v
+        code = SAIH_PREFIX + site["code"]
+        series[code] = (start, array)
+        meta[code] = (site["latitude"], site["longitude"], None)
+    _saih_quality(series, meta)
+    return series, meta
+
+
+def _saih_quality(series: dict, meta: dict) -> None:
+    """Leaves out (NaN) what the 5 closest SAIH gauges contradict: a year with less than
+    ``SAIH_MIN_YEAR_RATIO`` or more than ``SAIH_MAX_YEAR_RATIO`` times their median total (a blocked
+    or faulty gauge; a mountain gauge gets up to twice or three times the valley ones), and a day
+    above ``SAIH_SPIKE_MM`` while none of them got ``SAIH_SPIKE_NEIGHBOR_MM`` the day before, that
+    day or the day after."""
+    codes = list(series)
+    if len(codes) < 4:
+        return
+    first = min(start for start, _ in series.values())
+    last = max(start + len(values) for start, values in series.values())
+    matrix = np.full((len(codes), last - first), np.nan)
+    for i, code in enumerate(codes):
+        start, values = series[code]
+        matrix[i, start - first:start - first + len(values)] = values
+    years = np.array([F.from_epoch_day(first + t).year for t in range(last - first)])
+    lat = np.radians([meta[c][0] for c in codes])
+    lon = np.radians([meta[c][1] for c in codes])
+    clean = matrix.copy()
+    for i, code in enumerate(codes):
+        distance = np.hypot(lat - lat[i], (lon - lon[i]) * math.cos(lat[i]))
+        near = np.argsort(distance)[1:6]
+        for year in np.unique(years):
+            days = (years == year) & ~np.isnan(matrix[i])
+            if days.sum() < 200:
+                continue
+            others = [np.nansum(matrix[j, days]) for j in near if np.mean(~np.isnan(matrix[j, days])) > 0.9]
+            if len(others) >= 3:
+                ratio = np.nansum(matrix[i, days]) / max(float(np.median(others)), 1.0)
+                if ratio < SAIH_MIN_YEAR_RATIO or ratio > SAIH_MAX_YEAR_RATIO:
+                    clean[i, years == year] = np.nan
+        for t in np.where(matrix[i] > SAIH_SPIKE_MM)[0]:
+            around = matrix[near][:, max(t - 1, 0):t + 2]
+            if np.sum(~np.isnan(around[:, min(t, 1)])) >= 3 and np.nanmax(around) < SAIH_SPIKE_NEIGHBOR_MM:
+                clean[i, t] = np.nan
+    for i, code in enumerate(codes):
+        start, values = series[code]
+        series[code] = (start, clean[i, start - first:start - first + len(values)])
+
+
+def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tuple[float, float]], output_cache: Path,
+                     saih_dir: Path | None = None):
+    """Merge Météo-France, MeteoSwiss and SAIH Ebro gauges and recompute the nearby lists of every canyon."""
     if output_cache.exists():
         payload = pd.read_pickle(output_cache)
         return payload["series"], payload["nearby"]
@@ -69,6 +147,9 @@ def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tupl
     swiss_series, swiss_meta = load_series(swiss_dir)
     series.update(swiss_series)
     meta.update(swiss_meta)
+    saih_series, saih_meta = load_saih_series(saih_dir)
+    series.update(saih_series)
+    meta.update(saih_meta)
     codes = list(meta)
     lat_s = np.radians(np.array([meta[c][0] for c in codes]))
     lon_s = np.radians(np.array([meta[c][1] for c in codes]))
@@ -81,11 +162,12 @@ def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tupl
         nearby[canyon_id] = [(codes[i], round(float(distance[i]), 3)) for i in order[: M.MAX_STATIONS] if distance[i] <= M.RADIUS_KM]
     output_cache.parent.mkdir(parents=True, exist_ok=True)
     pd.to_pickle({"series": series, "nearby": nearby, "meta": meta}, output_cache)
-    print(f"combined gauges: {len(series)} ({len(swiss_series)} Swiss)", flush=True)
+    print(f"combined gauges: {len(series)} ({len(swiss_series)} Swiss, {len(saih_series)} SAIH Ebro)", flush=True)
     return series, nearby
 
 
-def build_frame(base: pd.DataFrame, france_cache: Path, swiss_dir: Path, points, output_cache: Path) -> pd.DataFrame:
-    series, nearby = combined_network(france_cache, swiss_dir, points, output_cache)
+def build_frame(base: pd.DataFrame, france_cache: Path, swiss_dir: Path, points, output_cache: Path,
+                saih_dir: Path | None = None) -> pd.DataFrame:
+    series, nearby = combined_network(france_cache, swiss_dir, points, output_cache, saih_dir)
     rows = [M.features_for(int(c), int(d), series, nearby) for c, d in zip(base["canyonId"], base["day"])]
     return pd.DataFrame(rows, index=base.index).astype(float)
