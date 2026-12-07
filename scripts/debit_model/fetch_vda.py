@@ -1,19 +1,22 @@
-"""Rain gauges of the Centro Funzionale of Valle d'Aosta (CC BY 4.0): the LAST 30 DAYS only.
+"""Rain gauges of the Centro Funzionale of Valle d'Aosta (CC BY 4.0).
 
-The public viewer ``https://presidi2.regione.vda.it/str_dataview`` is read as its station pages do
-it: ``str_dataview_get_map_stations`` (positions) and ``str_dataview_get_allparams_data`` (daily
-values, parameter [RAIN_PARAMETER] "Precipitazione ufficiale") over the longest period the page
-offers.
+* History: the zip files of the download form (``str_dataview_download``: daily step, parameter
+  "Precipitazione ufficiale", at most 50 stations a request), put in ``<output-dir>/export/``. The
+  form asks who is asking (name, e-mail, occupation, reason) and for the acceptance of the licence
+  and privacy notice, so this script does not send it;
+* real time: the public viewer ``str_dataview`` as its station pages read it,
+  ``str_dataview_get_map_stations`` (positions) and ``str_dataview_get_allparams_data`` (daily values
+  of the last 30 days, parameter [RAIN_PARAMETER]).
 
-The history is NOT read here. It is behind the download form (``str_dataview_download``), which asks
-for a name, an e-mail address, an occupation and a reason, and for the acceptance of the licence and
-privacy notice: for a person to fill in. Its export has no reader here yet.
+Over the period of an export, its days are the only ones kept: it leaves empty a day measured less
+than 90 % of the time, and the winter of the gauges without a heater, where the viewer still shows
+a total.
 
 The day is the UTC day (00-24 UTC): the daily value stamped J 00:00 is the sum of the hours stamped
-J 00:00 to J 23:00 (GMT in the viewer).
+J 00:00 to J 23:00 (GMT in the viewer), and the export gives the viewer's value for the same date.
 
 Outputs (``--output-dir``), the formats of ``fetch_saih.py --rain``: ``rain_sites.json`` +
-``rain/<station>.json`` (dates, mm). Each run adds its 30 days to the files.
+``rain/<station>.json`` (dates, mm). Each run adds the viewer's 30 days to the files.
 ``meteoswiss.load_saih_series`` leaves out a gauge with less than 365 days.
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_vda.py
@@ -24,6 +27,7 @@ import argparse
 import json
 import re
 import time
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -67,6 +71,26 @@ def daily(session: Session, station: int) -> dict[str, float]:
     return values
 
 
+def read_exports(directory: Path) -> dict[str, list[tuple[str, str, dict[str, float]]]]:
+    """Station -> (first day, last day, values) of each of its files in the form's zips."""
+    found: dict[str, list[tuple[str, str, dict[str, float]]]] = {}
+    for path in sorted(directory.glob("*.zip")):
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                station = re.match(r"Dati_(\d+)-Precipitazione", name)
+                if station is None:
+                    continue
+                text = archive.read(name).decode("latin-1")
+                first, last = (re.search(rf"^{label}: (\S+)", text, re.MULTILINE).group(1)
+                               for label in ("Data inizio", "Data fine"))
+                # "yyyy-mm-dd 00:00:00;1,20", nothing after the ";" for a day left out
+                values = {day: round(float(mm.replace(",", ".")), 1)
+                          for day, mm in re.findall(r"^(\d{4}-\d\d-\d\d) 00:00:00;(\d+(?:,\d+)?)", text, re.MULTILINE)
+                          if float(mm.replace(",", ".")) <= MAX_DAY_MM}
+                found.setdefault(station.group(1), []).append((first, last, values))
+    return found
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output-dir", default="build/debit-model/vda")
@@ -75,6 +99,8 @@ def main() -> None:
     out = Path(args.output_dir)
     (out / "rain").mkdir(parents=True, exist_ok=True)
 
+    exports = read_exports(out / "export")
+    print(f"history of {len(exports)} stations in {out / 'export'}", flush=True)
     session = open_session()
     markers = post(session, "str_dataview_get_map_stations", {"params": "[]"})["stations"]
     sites = []
@@ -87,6 +113,8 @@ def main() -> None:
             if target.exists():
                 before = json.loads(target.read_text())
                 values = {**dict(zip(before["dates"], before["mm"])), **values}
+            for first, last, history in sorted(exports.get(code, []), key=lambda e: e[1]):
+                values = {**{d: v for d, v in values.items() if not first <= d <= last}, **history}
             days = sorted(values)
             target.write_text(json.dumps({"code": code, "dates": days, "mm": [values[d] for d in days]}))
             altitude = re.search(r"Quota : </strong>\s*(\d+)", marker["marker_desc"])

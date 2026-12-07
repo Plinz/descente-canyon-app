@@ -11,7 +11,7 @@ contrôle (non versionnés) dans `build/debit-model/rain-a/` (`stats.py`, `corr.
 | Vénétie | `fetch_arpav.py` / `ARPAV_` | 187 | 2010 → 06/12/2026 | CC BY 3.0 |
 | Trentin | `fetch_tn.py` / `TN_` | 107 | 2005 → 06/12/2026 | CC BY 4.0 |
 | Haut-Adige | `fetch_bz.py` / `BZ_` | 61 | 31/07/2014 → 06/12/2026 | CC0 |
-| Val d'Aoste | `fetch_vda.py` / `VDA_` | 64 | **30 jours seulement** | CC BY 4.0 |
+| Val d'Aoste | `fetch_vda.py` / `VDA_` | 64 | 2015 → 06/12/2026 | CC BY 4.0 |
 
 Seuls les pluviomètres du flux temps réel sont gardés.
 
@@ -23,10 +23,9 @@ Seuls les pluviomètres du flux temps réel sont gardés.
   24 h**. L'archive exige les cookies de session et de bandeau ; sa case « j'accepte » renvoie à ces
   conditions. Le flux temps réel a bien plus de stations (protection civile) sans historique ici.
   Muggia Pluvio et Pontebba ne sont pas raccordés.
-  **Décision de l'utilisateur (07/12)** : les données de moins de 24 h ne sont pas republiées ; elles
-  servent au calcul, et leur affichage pour la sécurité avec la mention de la source est jugé
-  acceptable. À savoir : le texte d'ARPA FVG (« in qualsiasi formato o rielaborazione ») ne prévoit
-  pas d'exception pour la sécurité, seulement un accord préalable avec eux.
+  **Accord d'ARPA FVG obtenu par e-mail par l'utilisateur** (indiqué le 07/12) ; son usage : les
+  données de moins de 24 h ne sont pas republiées, elles servent au calcul et sont affichées pour la
+  sécurité avec la mention de la source.
 - **Vénétie** : `api.arpa.veneto.it/REST/v1/` (`meteo_storici*` validé, arrêté au 31/10/2026 ;
   `meteo_60gg*` jusqu'à la veille ; `meteo_ultime24ore`).
 - **Trentin** : `storico.meteotrentino.it` (Hydstra, un zip CSV par station) et
@@ -35,9 +34,13 @@ Seuls les pluviomètres du flux temps réel sont gardés.
 - **Haut-Adige** : `geoservices.buergernetz.bz.it/services/meteo/v1/` (nouvelle adresse), mesures à
   5 ou 10 min, journée gardée à 90 % de présence. L'heure répétée d'octobre compte deux fois (les
   15 dimanches concernés ont été relus : 52 jours-station remontés, surtout le 28/10/2018).
-- **Val d'Aoste** : visionneuse `presidi2.regione.vda.it/str_dataview` (30 jours, ce que la page
-  propose). L'historique passe par le formulaire `str_dataview_download` (nom, e-mail, profession,
-  motif, acceptation licence et confidentialité) : **non rempli**, à faire par l'utilisateur.
+- **Val d'Aoste** : historique par le formulaire `str_dataview_download` (pas journalier,
+  « Precipitazione ufficiale », 50 stations par demande), rempli le 07/12 à la demande de
+  l'utilisateur ; les deux zips sont dans `build/debit-model/vda/export/`. Temps réel : visionneuse
+  `presidi2.regione.vda.it/str_dataview` (30 jours). Dans l'export, un jour reste vide s'il est
+  mesuré à moins de 90 %, de même que l'hiver des pluviomètres non chauffés (4 des 64 ont moins de
+  la moitié de janvier-février 2021-2025) ; la visionneuse affiche quand même un total, **à ne pas
+  prendre tel quel côté serveur en hiver**. Année en cours non ou partiellement validée.
 
 ## Complétude
 
@@ -47,8 +50,10 @@ Seuls les pluviomètres du flux temps réel sont gardés.
 | Vénétie | 1 063 997 | 99,8 % (99,6 %) | 1 248 mm |
 | Trentin | 651 226 | 99,2 % (89,7 %) | 1 223 mm |
 | Haut-Adige | 237 737 | 99,7 % (99,4 %) | 907 mm |
+| Val d'Aoste | 256 574 | 97,7 % (90,9 %) | 836 mm |
 
-Début au plus tard le 01/01/2015 : Frioul 32/37, Vénétie 165/187, Trentin 101/107, Haut-Adige 45/61. Quelques jours
+Début au plus tard le 01/01/2015 : Frioul 32/37, Vénétie 165/187, Trentin 101/107, Haut-Adige 45/61,
+Val d'Aoste 46/64. Quelques jours
 dépassent 400 mm (Frioul 2, Vénétie 1) : `load_saih_series` les coupe (`SAIH_MAX_DAY_MM`).
 
 ## Convention de date
@@ -59,7 +64,7 @@ dépassent 400 mm (Frioul 2, Vénétie 1) : `load_saih_series` les coupe (`SAIH_
 | Vénétie | heure solaire (UTC+1) | commentaire du code de la page ARPAV (« toutes les dates sont en solaire ») ; limite du jour non recalculée |
 | Trentin | heure solaire, minuit à minuit ; la ligne horodatée J+1 00:00 est le jour J | note d'extraction du portail ; pas de trou au passage à l'heure d'été |
 | Haut-Adige | jour local (CET/CEST) | horodatages de l'API |
-| Val d'Aoste | UTC 00-24 | valeur journalière = somme des heures GMT de la même date (3 stations) |
+| Val d'Aoste | UTC 00-24 | valeur journalière = somme des heures GMT de la même date (3 stations) ; export = visionneuse sur 1 817 jours-station (écart ≤ 0,1 mm) |
 
 Corrélation avec les 3 voisins à ≤ 30 km (méthode du lot 4) : le même jour gagne, rien à décaler.
 
@@ -72,12 +77,8 @@ Corrélation avec les 3 voisins à ≤ 30 km (méthode du lot 4) : le même jour
 | Haut-Adige vs Trentin | 91 | 0,25 | **0,81** | 0,22 |
 | Haut-Adige vs ARPA Lombardia | 22 | 0,24 | **0,76** | 0,20 |
 | Haut-Adige vs MeteoSwiss (06-06) | 20 | 0,41 | **0,72** | 0,12 |
-| Val d'Aoste vs ARPA Piemonte (30 jours) | 128 | −0,09 | **0,83** | 0,00 |
+| Val d'Aoste vs ARPA Piemonte | 130 | 0,31 | **0,78** | 0,27 |
+| Val d'Aoste vs MeteoSwiss (06-06) | 112 | 0,29 | **0,64** | 0,14 |
 
 Temps réel contre archive sur les jours communs : Vénétie 767/767 identiques ; Trentin 629/629 à
 0,2 mm près ; Frioul 252/252 (semaine sèche).
-
-## Reste à faire
-
-Val d'Aoste : obtenir l'export historique par le formulaire, puis écrire sa lecture ; d'ici là le
-réseau est inutilisable (moins de 365 jours).
