@@ -127,7 +127,7 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW, hubeau: Fa
 
     def fetch_json(url: str, params: dict) -> dict:
         # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau.
-        return gauges(url, params) if url.startswith(J.RGS.API) else fake(url, params)
+        return gauges(url, params) if url.startswith(J.RGS.HUBEAU.API) else fake(url, params)
 
     return J.Sources(fetch_json=fetch_json, open_url=lambda url, if_modified_since=None: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
 

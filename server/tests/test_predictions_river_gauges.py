@@ -150,7 +150,7 @@ def test_a_batch_beyond_the_pages_or_a_failed_page_keeps_the_rows_read(tmp_path)
     write_asset(tmp_path)
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
     report = gauges.refresh(PagedHubEau(size=40), NOW)  # 6 pages, 5 read
-    assert report["truncated"] == 1 and report["calls"] == 1 + RGS.MAX_PAGES and not report["errors"]
+    assert report["truncated"] == 1 and report["calls"] == 1 + RGS.HUBEAU.MAX_PAGES and not report["errors"]
     assert gauges.latest(CODE).at == int(datetime(2026, 12, 2, 1, 45, tzinfo=timezone.utc).timestamp())  # row 200
 
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "other.sqlite3")
@@ -177,7 +177,7 @@ def test_real_time_is_read_since_yesterday_or_over_the_last_25_hours(tmp_path):
 
 SAIH = "A091"
 SIGNAL = "A091G65QRIO1"
-MADRID = RGS.SAIH_ZONE
+MADRID = RGS.SAIH.ZONE
 
 
 def write_saih_asset(repo):
@@ -204,7 +204,7 @@ class FakeSaih:
         return {29: 2.0, 30: 3.0}.get(moment.day, 4.0) if moment.month == 11 else 4.0 + (moment.day == 2 and moment.hour >= 6)
 
     def __call__(self, url, params):
-        assert url == RGS.SAIH_API and params["apikey"] == "secret-key"
+        assert url == RGS.SAIH.API and params["apikey"] == "secret-key"
         self.calls.append(dict(params))
         if self.fail:
             raise OSError("refused for secret-key")
@@ -228,7 +228,7 @@ def test_saih_gauges_are_read_from_the_open_data_api(tmp_path):
     saih = report["saih"]
     assert report["calls"] == 0 and saih["calls"] == 5 and not saih["errors"]
     # Never faster than 5 calls a minute.
-    assert pauses == [RGS.SAIH_CALL_GAP_S] * 4
+    assert pauses == [RGS.SAIH.CALL_GAP_S] * 4
     assert fake.calls[0] == {"senal": SIGNAL, "apikey": "secret-key"}
     # The 24 hours before the run, from 07:00 local the day before.
     assert fake.calls[1]["inicio"] == "2026-12-01T07:00:00"
@@ -258,8 +258,8 @@ def test_saih_days_are_caught_up_a_few_per_run_and_failures_hide_the_key(tmp_pat
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
     later = datetime(2026, 12, 20, 8, 0, tzinfo=timezone.utc).timestamp()
     report = gauges.refresh(FakeSaih(), later, "secret-key")
-    assert len(report["saih"]["days"]) == RGS.SAIH_DAYS_PER_RUN and report["saih"]["days"][0] == "2026-12-19"
-    assert report["saih"]["missingDays"] == 21 - RGS.SAIH_DAYS_PER_RUN
+    assert len(report["saih"]["days"]) == RGS.SAIH.GAUGE_DAYS_PER_RUN and report["saih"]["days"][0] == "2026-12-19"
+    assert report["saih"]["missingDays"] == 21 - RGS.SAIH.GAUGE_DAYS_PER_RUN
 
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "other.sqlite3")
     report = gauges.refresh(FakeSaih(fail=True), NOW, "secret-key")
@@ -275,3 +275,119 @@ def test_saih_gauges_without_a_key_are_left_alone(tmp_path):
     report = gauges.refresh(lambda url, params: calls.append(url), NOW)
     assert not calls and report["saih"]["errors"] == ["no DC_SAIH_API_KEY"]
     assert gauges.published(2551, date(2026, 12, 2), NOW) is None
+
+
+BAFU_CODE = "2086"
+ZURICH = RGS.BAFU.ZONE
+
+
+def write_bafu_asset(repo):
+    asset = repo / "modele_statistique" / "river_gauges.json"
+    asset.parent.mkdir(parents=True)
+    asset.write_text(json.dumps({
+        "stations": {BAFU_CODE: {"provider": "bafu", "label": "Brenno - Loderio", "river": "Brenno", "latitude": 46.38, "longitude": 8.97,
+                                 "influence": None, "seriesEnd": "2026-11-28", "recentStart": 20540, "recent": [0.5], "areaKm2": 397.0,
+                                 "monthMean": [0.0] * 12, "monthStd": [1.0] * 12}},
+        "canyons": {"3001": {"code": BAFU_CODE, "kind": "downstream", "areaKm2": 12.0, "gaugeAreaKm2": 397.0, "pathKm": 8.5, "distKm": 6.0,
+                             "agreement": {"count": 40, "rho": 0.5, "auc": 0.9}, "show": True, "ranges": {}, "flows": {}}},
+    }))
+
+
+class FakeBafu:
+    """Daily means 2.0 m³/s (local days up to 30 November, 1 December not published yet), hourly means
+    3.0 on 1 December and 5.0 on 2 December (local), live values 6.0."""
+
+    def __init__(self, fail=False):
+        self.queries = []
+        self.fail = fail
+
+    def __call__(self, url, body):
+        assert url == RGS.BAFU.API
+        query = body["query"]
+        self.queries.append(query)
+        if self.fail:
+            raise OSError("refused")
+        since = datetime.fromisoformat(query.split('_gte: "')[1].split('"')[0].replace("Z", "+00:00"))
+        if "data_1day_mean" in query:
+            rows, day = [], since.astimezone(ZURICH).date()
+            while day <= date(2026, 11, 30):
+                start = datetime.combine(day, datetime.min.time(), ZURICH).astimezone(timezone.utc)
+                rows.append({"timestamp": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "value": 2.0, "station": {"no": BAFU_CODE}})
+                day += timedelta(days=1)
+            return {"data": {"water": {"observations": {"data_1day_mean": rows}}}}
+        if "data_1hour_mean" in query:
+            rows, moment = [], since
+            while moment < datetime.fromtimestamp(NOW, timezone.utc) - timedelta(hours=2):
+                value = 3.0 if moment.astimezone(ZURICH).day == 1 else 5.0
+                rows.append({"timestamp": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "value": value, "station": {"no": BAFU_CODE}})
+                moment += timedelta(hours=1)
+            return {"data": {"water": {"observations": {"data_1hour_mean": rows}}}}
+        return {"data": {"water": {"observations": {"data_live": [
+            {"timestamp": "2026-12-02T06:40:00Z", "value": 6.0, "stationNo": BAFU_CODE},
+            {"timestamp": "2026-12-02T06:30:00Z", "value": 5.5, "stationNo": BAFU_CODE}]}}}}
+
+
+def test_bafu_gauges_are_read_from_the_graphql_api(tmp_path):
+    write_bafu_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    fake = FakeBafu()
+    report = gauges.refresh(lambda url, params: None, NOW, bafu=RGS.BAFU.BafuClient(fake))  # 08:00 in Zurich
+
+    bafu = report["bafu"]
+    assert bafu["calls"] == 3 and not bafu["errors"] and bafu["latest"] == 1 and bafu["withYesterday"] == 1
+    # Daily means from seriesEnd minus the days read again, hourly means since yesterday's local midnight.
+    assert '_gte: "2026-11-20T23:00:00Z"' in fake.queries[0]
+    assert '_gte: "2026-11-30T23:00:00Z"' in fake.queries[1]
+    assert gauges.daily_m3s(BAFU_CODE, RGS.epoch_day(date(2026, 11, 30))) == 2.0
+    # Yesterday (1 December) from the hourly means while its daily mean is not published.
+    assert gauges.daily_m3s(BAFU_CODE, RGS.epoch_day(date(2026, 12, 1))) == 3.0
+    latest = gauges.latest(BAFU_CODE)
+    assert latest.q_m3s == 6.0 and latest.at == int(datetime(2026, 12, 2, 6, 40, tzinfo=timezone.utc).timestamp())
+    assert latest.q_24h_before == 3.0
+    assert math.isclose(gauges.log_flows(3001)[RGS.epoch_day(date(2026, 11, 29))], math.log(2.0))
+
+    shown = gauges.published(3001, date(2026, 12, 2), NOW)
+    assert shown["source"] == "bafu" and shown["q"] == 6.0 and shown["qYesterday"] == 3.0
+
+
+def test_bafu_failures_and_missing_post_access_leave_the_gauges_unread(tmp_path):
+    write_bafu_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    report = gauges.refresh(lambda url, params: None, NOW)
+    assert report["bafu"]["errors"] == ["no POST access"]
+    report = gauges.refresh(lambda url, params: None, NOW, bafu=RGS.BAFU.BafuClient(FakeBafu(fail=True)))
+    assert report["bafu"]["calls"] == 3 and len(report["bafu"]["errors"]) == 3
+    assert gauges.latest(BAFU_CODE) is None and gauges.published(3001, date(2026, 12, 2), NOW) is None
+
+
+ACA_CODE = "EA116"
+
+
+def test_aca_gauges_read_the_daily_means_since_the_last_one_kept(tmp_path):
+    asset = tmp_path / "modele_statistique" / "river_gauges.json"
+    asset.parent.mkdir(parents=True)
+    asset.write_text(json.dumps({
+        "stations": {ACA_CODE: {"provider": "aca", "variable": "4654648", "label": "Brugent - Amer", "river": "Brugent",
+                                "latitude": 42.0, "longitude": 2.6, "influence": None, "seriesEnd": "2026-11-28", "recentStart": 20540,
+                                "recent": [0.5], "areaKm2": 100.0, "monthMean": [0.0] * 12, "monthStd": [1.0] * 12}},
+        "canyons": {"4001": {"code": ACA_CODE, "kind": "downstream", "areaKm2": 10.0, "gaugeAreaKm2": 100.0, "pathKm": 5.0, "distKm": 4.0,
+                             "agreement": {"count": 40, "rho": 0.5, "auc": 0.9}, "show": True, "ranges": {}, "flows": {}}},
+    }))
+    calls = []
+
+    def fake(url, params):
+        calls.append((url, params))
+        assert url == RGS.ACA.API
+        return [{"codi_estacio": ACA_CODE, "codi_variable": "4654648", "dia": "2026-11-30T00:00:00.000", "valor": "0.4"},
+                {"codi_estacio": ACA_CODE, "codi_variable": "4654648", "dia": "2026-12-01T00:00:00.000", "valor": "0.6"},
+                {"codi_estacio": ACA_CODE, "codi_variable": "999", "dia": "2026-12-01T00:00:00.000", "valor": "9.0"}]
+
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    report = gauges.refresh(fake, NOW)
+    aca = report["aca"]
+    assert aca["calls"] == 1 and aca["values"] == 2 and aca["withYesterday"] == 1 and not aca["errors"]
+    # From seriesEnd minus the days read again; the other variable of the station is left out.
+    assert "dia >= '2026-11-21T00:00:00'" in calls[0][1]["$where"] and "'EA116'" in calls[0][1]["$where"]
+    assert gauges.daily_m3s(ACA_CODE, RGS.epoch_day(date(2026, 12, 1))) == 0.6
+    shown = gauges.published(4001, date(2026, 12, 2), NOW)
+    assert shown["source"] == "aca" and shown["q"] is None and shown["qYesterday"] == 0.6

@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from .days import EPOCH, epoch_day
+
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 DAILY_VARIABLES = "precipitation_sum,temperature_2m_mean"
@@ -39,7 +41,6 @@ WINDOW_DAYS = 400
 ARCHIVE_REFRESH_DAYS = 12
 ARCHIVE_REFRESH_EVERY_S = 2 * 86400 - 3600
 LAPSE_RATE_C_PER_M = 0.0065
-EPOCH = date(1970, 1, 1)
 
 FetchJson = Callable[[str, dict], dict]
 
@@ -47,9 +48,6 @@ FetchJson = Callable[[str, dict], dict]
 class BudgetExhausted(RuntimeError):
     pass
 
-
-def epoch_day(day: date) -> int:
-    return (day - EPOCH).days
 
 
 def from_epoch_day(day: int) -> date:

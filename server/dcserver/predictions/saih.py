@@ -11,15 +11,19 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 from zoneinfo import ZoneInfo
+
+from .days import EPOCH, epoch_day
+
+if TYPE_CHECKING:
+    from .river_gauges import RiverGauges
 
 API = "https://www.saihebro.com/datos/apiopendata"
 ZONE = ZoneInfo("Europe/Madrid")
 CALL_GAP_S = 13.0
 SIGNALS_PER_CALL = 100
 KEPT_DAYS = 364
-EPOCH = date(1970, 1, 1)
 
 
 class SaihClient:
@@ -70,9 +74,6 @@ def values(rows: list[dict], code_of: dict[str, str]) -> dict[str, list[tuple[in
     return out
 
 
-def epoch_day(day: date) -> int:
-    return (day - EPOCH).days
-
 
 def local_midnight(day: int) -> datetime:
     """00:00 Spanish local time of the epoch day [day]."""
@@ -82,3 +83,64 @@ def local_midnight(day: int) -> datetime:
 def local_day_of(moment: int) -> int:
     """The Spanish local epoch day of an epoch second."""
     return epoch_day(datetime.fromtimestamp(moment, ZONE).date())
+
+
+# River gauge refresh (``river_gauges.py``)
+
+PROVIDER = "saih"
+SOURCE = "SAIH"
+GAUGE_DAYS_PER_RUN = 6
+# A daily mean needs most of the day's 96 quarter hours.
+MIN_DAY_QUARTERS = 72
+
+
+def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[str, Any]:
+    """The latest values (one call) and the 24 hours before the run (one call) for the change over 24
+    hours; the daily mean of each local day missing since the latest ``seriesEnd`` (one call a day,
+    the latest days first, at most [GAUGE_DAYS_PER_RUN] a run): what the site's daily statistics
+    give, the mean of the day's quarter hours."""
+    stations = {code: s for code, s in store.stations_of(PROVIDER).items() if s.get("signal")}
+    report: dict[str, Any] = {"gauges": len(stations), "calls": 0, "errors": []}
+    if not stations:
+        return report
+    if not client.key:
+        report["errors"].append("no DC_SAIH_API_KEY")
+        return report
+    code_of = {s["signal"]: code for code, s in stations.items()}
+    signals = sorted(code_of)
+    calls_before = client.calls
+
+    def get(params: dict) -> list[dict] | None:
+        return client.rows(signals, params, report["errors"])
+
+    local_now = datetime.fromtimestamp(now, ZONE)
+    latest = get({})
+    if latest is not None:
+        current = values(latest, code_of)
+        start = (local_now - timedelta(hours=25)).replace(minute=0, second=0, microsecond=0)
+        before = values(get({"inicio": start.strftime("%Y-%m-%dT%H:%M:%S")}) or [], code_of)
+        for code, series in current.items():
+            at, q = series[-1]
+            earlier = [v for t, v in before.get(code, []) if t <= at - 24 * 3600]
+            store.put_latest(code, at, q, earlier[-1] if earlier else None)
+        report["latest"] = len(current)
+    # Daily means of the local days not read yet, the latest first, after the asset's series (the
+    # latest seriesEnd: a gauge whose series stops earlier had no values to give for those days).
+    yesterday = epoch_day(local_now.date()) - 1
+    series_end = max(epoch_day(date.fromisoformat(s["seriesEnd"])) for s in stations.values())
+    read = store.read_days(PROVIDER)
+    missing = [d for d in range(yesterday, max(series_end, yesterday - KEPT_DAYS), -1) if d not in read]
+    for day in missing[:GAUGE_DAYS_PER_RUN]:
+        rows = get({"inicio": local_midnight(day).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")})
+        if rows is None:
+            break
+        for code, series in values(rows, code_of).items():
+            day_values = [v for t, v in series if local_day_of(t) == day]
+            if len(day_values) >= MIN_DAY_QUARTERS:
+                store.put_daily(code, day, sum(day_values) / len(day_values), SOURCE)
+        store.mark_read(PROVIDER, day)
+        report.setdefault("days", []).append((EPOCH + timedelta(days=day)).isoformat())
+    report["missingDays"] = max(0, len(missing) - len(report.get("days", [])))
+    report["calls"] = client.calls - calls_before
+    report["errors"] = report["errors"][:5]
+    return report

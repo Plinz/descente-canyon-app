@@ -7,7 +7,8 @@
   still missing in the morning file estimated as 0.125 x sqrt(sum) each (gauges with fewer than 18
   hours left out);
 * MeteoSwiss SwissMetNet (CHS_<abbr>) and precipitation (CHP_<abbr>) stations, daily file;
-* SAIH Ebro rain gauges (SAIH_<station>), read by ``saih_rain.py`` (rain of the local day).
+* SAIH Ebro rain gauges (SAIH_<station>), read by ``saih_rain.py``, and ARPA Piemonte ones
+  (ARPAP_<point>), read by ``arpap_rain.py`` (rain of the local day, both).
 
 The server reads each file for every canyon, where every phone used to download the 7 to 33 MB
 hourly file of its department. A copy is kept until it holds the day the features read (the
@@ -31,6 +32,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .days import epoch_day
+
 METEO_FRANCE_DAILY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_{dept}_latest-{first}-{last}_RR-T-Vent.csv.gz"
 METEO_FRANCE_HOURLY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/H_{dept}_latest-{first}-{last}.csv.gz"
 METEO_SWISS = "https://data.geo.admin.ch/ch.meteoschweiz.{network}/{abbr}/{network}_{abbr}_d_recent.csv"
@@ -41,7 +44,6 @@ MISSING_HOUR_RAIN_FACTOR = 0.125
 # The last day of the daily file the features read (meteofrance.features_for: J-2).
 DAILY_LAST_DAY_LAG = 2
 RECHECK_S = 3600
-EPOCH = date(1970, 1, 1)
 
 
 class _NotModified:
@@ -65,8 +67,13 @@ def is_saih(code: str) -> bool:
     return code.startswith("SAIH_")
 
 
-def epoch_day(day: date) -> int:
-    return (day - EPOCH).days
+# Networks read by their own module (rain of the local day), not from the Météo-France files.
+LOCAL_DAY_PREFIXES = ("SAIH_", "ARPAP_")
+
+
+def is_local_day(code: str) -> bool:
+    return code.startswith(LOCAL_DAY_PREFIXES)
+
 
 
 def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since: str | None = None):
@@ -325,14 +332,15 @@ class GaugeTables:
         return {int(d): v for d, v in self._cached(code, today, fetch, lambda table: yesterday in table).items()}
 
     def rain_for(
-        self, codes: list[str], today: date, saih: Callable[[list[str]], dict[str, dict[int, float]]] | None = None,
+        self, codes: list[str], today: date, local_day: Callable[[list[str]], dict[str, dict[int, float]]] | None = None,
     ) -> tuple[dict[str, dict[int, float]], dict[str, float]]:
         """(daily rain by station and day, yesterday's rain at the automatic gauges) of [codes];
-        [saih] gives the SAIH Ebro ones (``SaihRain.daily``), left out without it."""
+        [local_day] gives the SAIH Ebro and ARPA Piemonte ones (``SaihRain.daily``,
+        ``ArpapRain.daily``), left out without it."""
         yesterday = epoch_day(today) - 1
         daily: dict[str, dict[int, float]] = {}
         automatic: dict[str, float] = {}
-        french = [c for c in codes if not is_swiss(c) and not is_saih(c)]
+        french = [c for c in codes if not is_swiss(c) and not is_local_day(c)]
         for dept in sorted({department_of(c) for c in french}):
             table = self.daily(dept, today)
             hourly = self.hourly(dept, today)
@@ -349,9 +357,9 @@ class GaugeTables:
                 daily[code] = values
                 if yesterday in values:
                     automatic[code] = values[yesterday]
-        spanish = [c for c in codes if is_saih(c)]
-        if saih is not None and spanish:
-            for code, values in saih(spanish).items():
+        others = [c for c in codes if is_local_day(c)]
+        if local_day is not None and others:
+            for code, values in local_day(others).items():
                 daily[code] = values
                 if yesterday in values:
                     automatic[code] = values[yesterday]

@@ -15,11 +15,12 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+from .days import epoch_day
+
 GRID_URL = "https://www.descente-canyon.com/canyoning/derniers-debits"
 DEBIT_PAGE_URL = "https://www.descente-canyon.com/canyoning/canyon-debit/{id}/observations.html"
 GRID_KEEP_DAYS = 120
 RECENT_DAYS = 16
-EPOCH = date(1970, 1, 1)
 FRENCH_MONTHS = {
     "janvier": 1, "janv": 1, "février": 2, "fevrier": 2, "févr": 2, "fevr": 2, "mars": 3, "avril": 4, "avr": 4,
     "mai": 5, "juin": 6, "juillet": 7, "juil": 7, "août": 8, "aout": 8, "septembre": 9, "sept": 9,
@@ -29,9 +30,6 @@ GRID_START = re.compile(r"(\d{1,2})\s+(\w+)\.?\s+(\d{4})", re.UNICODE)
 GRID_LEVEL = re.compile(r"\bd([1-6])\b")
 CANYON_LINK = re.compile(r"/canyon/(\d+)/")
 
-
-def epoch_day(day: date) -> int:
-    return (day - EPOCH).days
 
 
 def parse_grid(html: str) -> list[tuple[int, int, int]]:

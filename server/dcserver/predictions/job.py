@@ -45,10 +45,12 @@ from .. import manifest
 from ..canyons.content import FIRST_APP_CANYON_ID
 from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
+from . import bafu as BAFU
 from . import gauges as G
 from . import reports as RP
 from . import river_gauges as RGS
 from . import saih as SAIH
+from . import arpap_rain as AR
 from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
@@ -80,6 +82,8 @@ class Sources:
     fetch_text: Callable[[str], str]
     clock: Callable[[], float] = time.time
     sleep: Callable[[float], None] = time.sleep
+    # post_json(url, body): JSON POST (BAFU GraphQL); None leaves the Swiss gauges unread.
+    post_json: Callable[[str, dict], Any] | None = None
 
 
 def default_sources(settings: Settings) -> Sources:
@@ -94,7 +98,10 @@ def default_sources(settings: Settings) -> Sources:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read().decode("utf-8", errors="replace")
 
-    return Sources(fetch_json, open_url, fetch_text)
+    def post_json(url: str, body: dict) -> dict:
+        return BAFU.http_post_json(url, body, settings.user_agent)
+
+    return Sources(fetch_json, open_url, fetch_text, post_json=post_json)
 
 
 @dataclass
@@ -192,6 +199,8 @@ class _Context:
     gauges: RGS.RiverGauges | None = None
     # SAIH Ebro rain gauges, None when they cannot be opened.
     saih_rain: SR.SaihRain | None = None
+    # ARPA Piemonte rain gauges, None when they cannot be opened.
+    arpap_rain: AR.ArpapRain | None = None
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -214,6 +223,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     context.shadow = load_shadow(settings, runner, context.report)
     context.gauges = _open_gauges(settings, context.report)
     context.saih_rain = _open_saih_rain(settings, context.report)
+    context.arpap_rain = _open_arpap_rain(settings, context.report)
     journal = _open_journal(work_dir, context.report)
     try:
         now = sources.clock()
@@ -225,7 +235,8 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         saih = SAIH.SaihClient(sources.fetch_json, settings.saih_api_key, sources.sleep)
         if context.gauges is not None:
             try:
-                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, saih=saih)
+                report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, saih=saih,
+                                                               bafu=BAFU.BafuClient(sources.post_json))
             except Exception as error:  # noqa: BLE001 - the gauges are an input among others
                 report["riverGauges"] = {"error": repr(error)[:300]}
         if context.saih_rain is not None:
@@ -233,6 +244,11 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
                 report["saihRain"] = context.saih_rain.refresh(saih, now)
             except Exception as error:  # noqa: BLE001 - the rain gauges are an input among others
                 report["saihRain"] = {"error": repr(error)[:300]}
+        if context.arpap_rain is not None:
+            try:
+                report["arpapRain"] = context.arpap_rain.refresh(sources.fetch_json, now)
+            except Exception as error:  # noqa: BLE001 - the rain gauges are an input among others
+                report["arpapRain"] = {"error": repr(error)[:300]}
         weather = _WeatherUpdate(context, today_utc)
         weather.refresh()
         # The estimates of the canyons already usable go out first: filling the new cells can take
@@ -273,11 +289,34 @@ def _open_saih_rain(settings: Settings, report: dict[str, Any]) -> SR.SaihRain |
         return None
 
 
+def _open_arpap_rain(settings: Settings, report: dict[str, Any]) -> AR.ArpapRain | None:
+    """The ARPA Piemonte rain gauges (asset + days read); None, reported, when they cannot be opened."""
+    try:
+        return AR.ArpapRain(settings.repo_dir, settings.data_dir / "predictions" / "arpap-rain.sqlite3")
+    except Exception as error:  # noqa: BLE001 - the estimates go out without them
+        report["arpapRain"] = {"error": repr(error)[:300]}
+        return None
+
+
+def _local_day_rain(context: _Context) -> Callable[[list[str]], dict[str, dict[int, float]]]:
+    """Daily rain of the networks read by their own module (SAIH Ebro, ARPA Piemonte)."""
+    def read(codes: list[str]) -> dict[str, dict[int, float]]:
+        out: dict[str, dict[int, float]] = {}
+        if context.saih_rain is not None:
+            out.update(context.saih_rain.daily([c for c in codes if G.is_saih(c)]))
+        if context.arpap_rain is not None:
+            out.update(context.arpap_rain.daily([c for c in codes if AR.is_arpap(c)]))
+        return out
+    return read
+
+
 def _close_gauges(context: _Context) -> None:
     if context.gauges is not None:
         context.gauges.close()
     if context.saih_rain is not None:
         context.saih_rain.close()
+    if context.arpap_rain is not None:
+        context.arpap_rain.close()
 
 
 def _open_journal(work_dir: Path, report: dict[str, Any]) -> Journal | None:
@@ -416,6 +455,7 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     # The gauge values of the last full run (not read again here).
     context.gauges = _open_gauges(settings, result)
     context.saih_rain = _open_saih_rain(settings, result)
+    context.arpap_rain = _open_arpap_rain(settings, result)
     try:
         # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
         entries = _estimate(context, None, today_utc, now)
@@ -624,7 +664,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
     codes = sorted({code for values in stations.values() for code, _ in values})
     tables = G.GaugeTables(context.settings.data_dir / "predictions" / "gauges", context.sources.open_url, clock=context.sources.clock)
     try:
-        daily_rain, automatic = tables.rain_for(codes, today_utc, context.saih_rain.daily if context.saih_rain is not None else None)
+        daily_rain, automatic = tables.rain_for(codes, today_utc, _local_day_rain(context))
     except Exception as error:  # noqa: BLE001 - the gauges are an input among others
         daily_rain, automatic = {}, {}
         report["gaugeError"] = repr(error)[:300]
@@ -634,6 +674,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
         "withLastDay": sum(1 for days in daily_rain.values() if W.epoch_day(today_utc) - G.DAILY_LAST_DAY_LAG in days),
         "automatic": len(automatic),
         "saih": sum(1 for code in daily_rain if G.is_saih(code)),
+        "arpap": sum(1 for code in daily_rain if AR.is_arpap(code)),
         "downloads": tables.downloads, "notModified": tables.not_modified,
         # Files still without the day the features read (not published yet): checked again hourly.
         "incomplete": len(tables.incomplete), "incompleteFiles": tables.incomplete[:20], "errors": tables.errors[:20],
@@ -780,8 +821,10 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
         ],
     }
     if gauge is not None:
-        # Apps up to 3.4.12 read "gauge" and credit Hub'Eau: the other sources go under "riverGauge".
-        entry["gauge" if gauge.get("source", "hubeau") == "hubeau" else "riverGauge"] = gauge
+        # Apps up to 3.4.12 read "gauge" and credit Hub'Eau, apps up to 3.5.x read "riverGauge" and
+        # credit SAIH Ebro or Hub'Eau: the later sources go under "flowGauge".
+        source = gauge.get("source", "hubeau")
+        entry["gauge" if source == "hubeau" else "riverGauge" if source == "saih" else "flowGauge"] = gauge
     return entry
 
 

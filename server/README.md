@@ -326,6 +326,17 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   de valeur récente. Leur entrée publiée s'appelle `riverGauge` (avec `source`) : les applis
   jusqu'à 3.4.12 lisent `gauge` et l'attribuent à Hub'Eau. Le rapport : `riverGauges.saih`
   (`calls`, `errors`, `latest`, `days`, `missingDays`).
+  Les stations fédérales suisses (BAFU, données ouvertes, GraphQL anonyme, 100 stations par appel)
+  donnent les moyennes journalières (jour local suisse, 40 jours au plus), la dernière valeur en
+  direct (12 h) et les moyennes horaires depuis hier minuit (valeur 24 h avant, moyenne d'hier tant
+  que la journalière n'est pas publiée, 18 h au moins) ; celles des bassins internes de Catalogne
+  (ACA, Socrata, un appel) la moyenne de chaque jour jusqu'à hier. Leur entrée publiée s'appelle
+  `flowGauge` (les applis 3.5.x ne connaissent que Hub'Eau et le SAIH dans `riverGauge`). Rapport :
+  `riverGauges.bafu`, `riverGauges.aca`.
+  Code : `river_gauges.py` garde les valeurs et lance la lecture de chaque réseau, un module par
+  réseau (`hubeau.py`, `saih.py`, `bafu.py`, `aca.py`, chacun avec `refresh(store, client, now)`) ;
+  un nouveau réseau = un module, une ligne dans `RiverGauges.refresh`, le fournisseur dans
+  `export_river_gauges.py` et dans `RiverGaugeSource` de l'appli.
 - **Pluviomètres du SAIH Ebro** (`dcserver/predictions/saih_rain.py`) : ceux que lit le modèle
   (codes `SAIH_<station>` avec les pluviomètres Météo-France et MeteoSwiss), listés avec leurs 60
   derniers jours par `modele_statistique/saih_rain.json`. Chaque passage lit, par la même clé et au
@@ -337,6 +348,16 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   dont la réponse n'atteint pas encore 00:00 est relu au passage suivant. Gardé 40 jours dans
   `predictions/saih-rain.sqlite3`. Le rapport : `saihRain` (`calls`, `errors`, `days`, `missingDays`,
   `withYesterday`) et `gauges.saih` (pluviomètres SAIH lus pour les estimations).
+- **Pluviomètres de l'ARPA Piemonte** (`dcserver/predictions/arpap_rain.py`, données ouvertes, sans
+  clé) : ceux que lit le modèle pour les canyons italiens (codes `ARPAP_PIE-<istat>-<progr>`),
+  listés avec leurs 60 derniers jours et leur code temps réel par `modele_statistique/arpap_rain.json`.
+  Chaque passage lit le flux temps réel (`/api_realtime/data_pie`, valeurs horaires des 3 derniers
+  jours, 3 appels) : la pluie d'un jour local (heure de Rome) est la somme de `cum_rain_1h` des heures
+  qui y commencent (22 heures au moins) ; puis les pluies journalières validées (`ptot`, environ
+  4 jours de retard, tous les points depuis le lendemain du `seriesEnd`, 40 jours au plus), qui
+  remplacent les sommes. Plus de 400 mm : pas de valeur. Gardé dans `predictions/arpap-rain.sqlite3`.
+  Le rapport : `arpapRain` (`calls`, `errors`, `realtimeDays`, `validatedDays`, `withYesterday`) et
+  `gauges.arpap`.
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
