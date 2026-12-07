@@ -17,19 +17,24 @@ of the next one, or, while that last one is not published, the hours 01:00 to 06
 (2026-12-01 to 03: 24 of 25 wet station-days within 1 mm of the climate value).
 
 "Ip" (a trace) is 0 mm; "Acum" (a total of several days) is left out. The mirror has no file for
-115 days between 2025-09-16 and 2026-05-06: only an OpenData key would fill them.
+115 days between 2025-09-16 and 2026-05-06: with an OpenData key (free, asked for at
+``https://opendata.aemet.es/centrodedescargas/altaUsuario``) the missing days are read from AEMET
+itself, ``valores/climatologicos/diarios/.../todasestaciones``, ``API_DAYS`` days at a time. The key
+comes from ``AEMET_API_KEY`` (or ``--env-file`` with an ``AEMETKEY=`` line); it is sent as a header
+and never printed.
 
 Outputs (``--output-dir``), the formats of ``fetch_saih.py --rain``: ``rain_sites.json`` +
 ``rain/<code>.json`` (dates, mm). The days of the mirror already read are kept in ``days/``:
 resumable, and a new run reads the new days only.
 
-    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_aemet.py
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_aemet.py [--env-file .env-dc]
 """
 from __future__ import annotations
 
 import argparse
 import io
 import json
+import os
 import re
 import tarfile
 import time
@@ -44,6 +49,8 @@ from http_json import USER_AGENT
 
 MIRROR = "https://huggingface.co/datasets/datania/aemet/resolve/main"
 AEMET = "https://www.aemet.es"
+API = "https://opendata.aemet.es/opendata/api"
+API_DAYS = 15  # the longest period of one request for all stations
 OBSERVATIONS = f"{AEMET}/es/eltiempo/observacion/ultimosdatos?k=bal&w=2&datos=det&x=d01&f=pre_0024"
 # The same province is spelt in several ways.
 PROVINCES = ["ILLES BALEARS", "BALEARES", "LAS PALMAS", "SANTA CRUZ DE TENERIFE", "STA. CRUZ DE TENERIFE",
@@ -99,6 +106,64 @@ def mirror_day(day: date, provinces: set[str], folder: Path) -> None:
             if value is not None:
                 values[row["indicativo"]] = value
     target.write_text(json.dumps(values))
+
+
+def api_key(env_file: str | None) -> str | None:
+    if env_file:
+        for line in Path(env_file).read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == "AEMETKEY":
+                return value.strip().strip("\"'") or None
+    return os.environ.get("AEMET_API_KEY")
+
+
+def api_json(url: str, key: str | None, retries: int = 5) -> object:
+    """The JSON of an OpenData answer (served as ISO-8859-15)."""
+    headers = {"User-Agent": USER_AGENT, **({"api_key": key} if key else {})}
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+                content = response.read()
+            try:
+                return json.loads(content.decode("utf-8"))
+            except UnicodeDecodeError:
+                return json.loads(content.decode("iso-8859-15"))
+        except urllib.error.HTTPError as error:
+            if error.code == 401:
+                raise SystemExit("AEMET refuses the API key") from None
+            print(f"HTTP {error.code} {url[:140]}", flush=True)
+        except Exception as error:  # noqa: BLE001 - network errors of every kind are retried
+            print(f"error {error!r} {url[:140]}", flush=True)
+        time.sleep(30.0 * (attempt + 1))
+    raise RuntimeError(url[:200])
+
+
+def fill_from_opendata(missing: list[date], key: str, provinces: set[str], folder: Path) -> None:
+    """Write the days of [missing] the way [mirror_day] does, from AEMET itself."""
+    pending = sorted(missing)
+    filled = 0
+    while pending:
+        first = pending[0]
+        period = [d for d in pending if (d - first).days < API_DAYS]
+        pending = pending[len(period):]
+        answer = api_json(f"{API}/valores/climatologicos/diarios/datos/fechaini/{first}T00%3A00%3A00UTC"
+                          f"/fechafin/{period[-1]}T23%3A59%3A59UTC/todasestaciones", key)
+        if answer.get("estado") == 401:
+            raise SystemExit("AEMET refuses the API key")
+        if answer.get("estado") != 200:
+            print(f"{first} to {period[-1]}: {answer.get('estado')} {answer.get('descripcion')}", flush=True)
+        else:
+            days: dict[str, dict[str, float]] = defaultdict(dict)
+            for row in api_json(answer["datos"], None):
+                value = amount(row.get("prec")) if row.get("provincia") in provinces else None
+                if value is not None:
+                    days[row["fecha"]][row["indicativo"]] = value
+            for day in period:
+                if days.get(day.isoformat()):
+                    (folder / f"{day.isoformat()}.json").write_text(json.dumps(days[day.isoformat()]))
+                    filled += 1
+        time.sleep(3.0)
+    print(f"{filled} of {len(missing)} missing days read from AEMET OpenData", flush=True)
 
 
 def total(parts: list[dict[str, float] | None]) -> dict[str, float] | None:
@@ -166,6 +231,7 @@ def main() -> None:
     parser.add_argument("--start", default="2015-01-01")
     parser.add_argument("--provinces", nargs="+", default=PROVINCES)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--env-file", help="file with an AEMETKEY= line (see the module docstring)")
     args = parser.parse_args()
     out = Path(args.output_dir)
     (out / "days").mkdir(parents=True, exist_ok=True)
@@ -177,6 +243,12 @@ def main() -> None:
         for number, _ in enumerate(pool.map(lambda d: mirror_day(d, set(args.provinces), out / "days"), days), start=1):
             if number % 250 == 0:
                 print(f"[{number}/{len(days)}] days", flush=True)
+
+    key = api_key(args.env_file)
+    if key:
+        latest = max(path.stem for path in (out / "days").glob("*.json"))
+        missing = [d for d in days if d.isoformat() < latest and not (out / "days" / f"{d.isoformat()}.json").exists()]
+        fill_from_opendata(missing, key, set(args.provinces), out / "days")
 
     series: dict[str, dict[str, float]] = defaultdict(dict)
     for path in sorted((out / "days").glob("*.json")):
