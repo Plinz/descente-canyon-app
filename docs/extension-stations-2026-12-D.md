@@ -21,8 +21,8 @@ réutilisation permise dans une app gratuite. « Comptes rendus » = depuis 2023
 | Canaries | 42 | **AEMET et Cabildo de Tenerife retenues** | 48/48 · 42/42 |
 | Oman, Turquie | 28, 26 | rien de simple | 0 |
 
-**Débits** : SAIH Guadalquivir (59 stations depuis 2000, 53 avec leur surface de bassin) et Hidrosur
-(36 stations depuis 1997, **sans surface de bassin**). Rien d'exploitable dans les autres zones de ce lot.
+**Débits** : SAIH Guadalquivir (59 stations depuis 2000, toutes avec une surface de bassin) et Hidrosur
+(36 stations depuis 1997, 32 avec une surface calculée depuis le relief). Rien d'exploitable dans les autres zones de ce lot.
 
 ## Madère
 
@@ -161,8 +161,8 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 | `fetch_aemet.py` | `AEMET_` | `aemet/` | **07 h-07 h UTC** (récents : 06 h-06 h locales) | 281 stations, 95,6 % |
 | `fetch_tenerife.py` | `TFE_` | `tenerife/` | civil | 68 stations (54 avec des données dès 2015), complétude médiane 100 % |
 | `fetch_lrec.py` | `LREC_` | `lrec/` | civil | 67 stations, dont 66 avec au moins un an |
-| `fetch_saih_guadalquivir.py` | `SAIHG_` | `saih-guadalquivir/` | civil | 225 pluviomètres, 59 stations de débit (`sites.json` + `series/`) |
-| `fetch_hidrosur.py` | `HSUR_` | `hidrosur/` | civil | 160 pluviomètres, 36 stations de débit sans surface |
+| `fetch_saih_guadalquivir.py` | `SAIHG_` | `saih-guadalquivir/` | civil | 225 pluviomètres, 59 stations de débit avec surface (`sites.json` + `series/`) |
+| `fetch_hidrosur.py` | `HSUR_` | `hidrosur/` | civil | 160 pluviomètres, 36 stations de débit dont 32 avec surface |
 | `fetch_aemet.py` (toutes provinces) | `AEMET_` | `aemet-es/` | idem `aemet/` | 920 pluviomètres, 811 actifs (remplace `aemet/`) |
 
 À savoir avant de brancher :
@@ -193,7 +193,9 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 - Une liste journalière couvre au plus 170 jours, 24 signaux à la fois ; environ 700 listes pour tout
   l'historique. Pluie du jour = somme des heures 00 à 23 (contrôlé), débit = moyenne du jour.
 - Positions : la liste PDF des points (UTM 30). 6 pluviomètres récents n'y sont pas (P84 à P90).
-- Surfaces de bassin : station CEDEX de la même rivière à moins de 2 km (6 stations sans surface).
+- Surfaces de bassin : station CEDEX de la même rivière à moins de 2 km (53) ; les 6 autres calculées
+  depuis le relief. Le calcul contredit le CEDEX de plus de moitié pour A22, A39, A41, A45, A51, A63 et
+  A70 : valeur CEDEX gardée, à surveiller.
 - Qualité : débits écartés au-delà de 3 m³/s/km² ou de cinq fois le 99,9e centile (pannes de capteur) ;
   138 mois-stations de pluie muets et la station B02 retirés. A44 reste douteuse de 2010 à 2013.
 - Pluie contrôlée : r médian 0,89 entre voisines au même jour ; cumuls à 98 % de ceux d'AEMET à moins
@@ -210,8 +212,14 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
   suites de plus de 150 jours à zéro et les mois muets sont retirés.
 - Pluie contrôlée : r médian 0,91 entre voisines au même jour ; cumuls à 96 % d'AEMET à moins de 5 km
   (29 paires).
-- **Aucune surface de bassin** (ni les fiches ni le CEDEX) : à calculer depuis le relief avant de
-  pouvoir lier les débits aux canyons.
+- Surfaces de bassin (ni les fiches ni le CEDEX n'en donnent) : calculées sur le MNT Copernicus 90 m
+  de deux façons, `gauge_areas.py` et `gauge_areas_burned.py` (rivières OSM gravées, station accrochée
+  à sa rivière), puis relues station par station (table `RIVERS` du script). Contrôle de la méthode sur
+  les 53 stations du Guadalquivir : erreur médiane 4 %, 79 % à moins de 20 %, 94 % à moins d'un facteur
+  2. Benamargosa et Albahacar ne reposent que sur un des deux calculs.
+- Sans surface : Canal de Paredones (canal), Jerez (zone à marée, trois fois le débit de l'amont),
+  Malagón (débit impossible pour son bassin), Álamo (aucun cours d'eau correspondant).
+- Séries à surveiller : Oraque (débit moyen très élevé), Almegíjar (presque nul).
 
 ### AEMET sur toute l'Espagne
 

@@ -12,8 +12,14 @@ Source: ``https://www.redhidrosurmedioambiente.es/saih/``.
 * river: the column named "Caudal Medio (m3/s)" holds in fact the **volume of the day in m³** (the
   sum of the hourly mean discharges times 3600; checked against the hourly table). Mean discharge =
   value / 86400. A day with more than ``MAX_ERROR`` % of errors is left out;
-* **no basin area**: neither the station sheets nor the CEDEX Anuario de Aforos give one for these
-  basins (``areaKm2`` is null).
+* **basin areas**: neither the station sheets nor the CEDEX Anuario de Aforos give one, so
+  ``RIVERS`` holds areas computed from the relief (``areaSource: "dem"``), reviewed station by
+  station: ``gauge_areas.py`` and ``gauge_areas_burned.py`` (OpenStreetMap rivers burned in, gauge
+  snapped to its river's line) on GLO-90, December 2026. The two agree within 20 % for most
+  stations; the river-named value is kept when they do not. None: Paredones (a canal), Jerez (tidal
+  reach, three times the flow of the gauge upstream), Malagón (flow impossible for its basin) and
+  Álamo (no matching stream). On the Guadalquivir gauges of known area the method is off by 4 %
+  (median), 79 % within 20 %, 94 % within a factor 2.
 
 Rain is **zero-filled** by the site before a station existed and during outages: runs of more than
 ``MAX_DRY_DAYS`` days of zeros are dropped, then the months a gauge reads nothing while its
@@ -51,6 +57,18 @@ FORM = f"{SITE}/datos/a/la/carta"
 MAX_DAY_MM = 400.0
 MAX_ERROR = 10.0
 MAX_DRY_DAYS = 150
+# station: (river, basin area in km² or None), see the module docstring.
+RIVERS = {
+    "9": ("Hozgarganta", 227), "11": ("Guadiaro", 612), "13": ("Genal", 162), "34": ("Canal de Paredones", None),
+    "38": ("Guadalhorce", 2829), "43": ("Benamargosa", 181), "46": ("Guadalhorce", 2726), "58": ("Adra", 525),
+    "69": ("Guadalfeo", 179), "73": ("Guadalfeo", 531), "74": ("Ízbor", 289), "85": ("Almanzora", 1079),
+    "86": ("Almanzora", 245), "90": ("Andarax", 504), "103": ("Guadiaro", 473), "104": ("Grande", 78),
+    "106": ("Campanillas", 161), "127": ("Guadalhorce", 748), "128": ("Turón", 222), "129": ("Guadalteba", 201),
+    "130": ("Guadalhorce", 337), "167": ("Trevélez", 77), "212": ("Guadalete", None), "214": ("Álamo", None),
+    "219": ("Guadalete", 2420), "220": ("Guadalete", 2513), "224": ("Ubrique", 118), "302": ("Chanza", 322),
+    "303": ("Albahacar", 119), "304": ("Malagón", None), "305": ("Cobica", 101), "308": ("Odiel", 890),
+    "309": ("Oraque", 266), "310": ("Odiel", 2066), "312": ("Tinto", 770), "314": ("Jarrama", 170),
+}
 
 
 def number(text: str) -> float | None:
@@ -187,17 +205,19 @@ def main() -> None:
         if code not in found:
             continue
         station = found[code]
-        river = re.sub(r"\(.*?\)", " ", station["label"]).strip().title()
-        values = plausible({day: v / 86400.0 for day, v in volumes.items()}, None)
+        river, area = RIVERS.get(code, (re.sub(r"\(.*?\)", " ", station["label"]).strip().title(), None))
+        values = plausible({day: v / 86400.0 for day, v in volumes.items()}, area)
         if not values or max(values.values()) == 0.0:  # nothing, or a sensor that never moved
             continue
         days = sorted(values)
         (out / "series" / f"{code}.json").write_text(
             json.dumps({"code_site": code, "dates": days, "q": [round(values[d] * 1000.0, 1) for d in days]}))
         sites.append({"code": code, "latitude": station["latitude"], "longitude": station["longitude"],
-                      "label": station["label"], "river": river, "areaKm2": None, "signal": sensor})
+                      "label": station["label"], "river": river, "areaKm2": area,
+                      **({"areaSource": "dem"} if area else {}), "signal": sensor})
     (out / "sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
-    print(f"done: {len(sites)} river gauges, {len(gauges)} rain gauges", flush=True)
+    print(f"done: {len(sites)} river gauges ({sum(1 for s in sites if s['areaKm2'])} with a basin area), "
+          f"{len(gauges)} rain gauges", flush=True)
 
 
 if __name__ == "__main__":

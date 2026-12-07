@@ -10,7 +10,10 @@ Guadalquivir". The history is published as "not validated".
   gauges: the signals ``<point>_202``;
 * positions: the PDF list of the control points (UTM 30N, ETRS89);
 * basin areas: SAIH gives none; the CEDEX Anuario de Aforos page of the gauging station of the same
-  river within ``AREA_MATCH_M`` (station numbers 5xxx).
+  river within ``AREA_MATCH_M`` (station numbers 5xxx). The six without one get an area computed
+  from the relief (``DEM_AREAS``, ``areaSource: "dem"``; ``gauge_areas.py`` and
+  ``gauge_areas_burned.py``). The computed areas contradict the CEDEX one by more than half at
+  A22, A39, A41, A45, A51, A63 and A70: the CEDEX value is kept, to be watched.
 
 The series are raw. A daily discharge is dropped when it is above ``MAX_SPECIFIC_Q`` m³/s per km²
 of the basin, or above five times the 99.9th percentile of its station and 50 m³/s (sensor faults
@@ -61,6 +64,7 @@ MAX_DAY_MM = 400.0
 AREA_MATCH_M = 2000.0
 MAX_SPECIFIC_Q = 3.0  # m³/s per km², mean of a day
 BROKEN_RAIN = {"B02"}
+DEM_AREAS = {"A18": 1748, "A25": 926, "A38": 13, "A47": 69, "I11": 30174, "I50": 1662}  # km²
 RIVER_SIGNAL = re.compile(r"CAUDAL (?:RIO|RÍO|ARROYO) (.+?) \(m")
 
 
@@ -303,6 +307,8 @@ def main() -> None:
     sites = []
     for _, signal, code, river in rivers:
         area, cedex = basin_area(points[code], river, stations)
+        computed = area is None and code in DEM_AREAS
+        area = DEM_AREAS[code] if computed else area
         values = {day: round(v * 1000.0, 1) for day, v in plausible(series.get(signal, {}), area).items()}
         if not values:
             continue
@@ -312,7 +318,7 @@ def main() -> None:
         point = points[code]
         sites.append({"code": code, "latitude": point["latitude"], "longitude": point["longitude"],
                       "label": point["label"], "river": river.title(), "areaKm2": area, "cedex": cedex,
-                      "signal": signal})
+                      "signal": signal, **({"areaSource": "dem"} if computed else {})})
     (out / "sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
 
     rain = {}
