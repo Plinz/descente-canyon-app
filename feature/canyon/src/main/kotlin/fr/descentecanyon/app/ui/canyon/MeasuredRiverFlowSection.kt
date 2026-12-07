@@ -114,6 +114,9 @@ internal fun MeasuredRiverFlowSection(flow: MeasuredRiverFlow, detailed: Boolean
                     when (flow.source) {
                         RiverGaugeSource.HUBEAU -> R.string.prediction_gauge_source
                         RiverGaugeSource.SAIH_EBRO -> R.string.prediction_gauge_source_saih
+                        RiverGaugeSource.BAFU -> R.string.prediction_gauge_source_bafu
+                        RiverGaugeSource.ACA -> R.string.prediction_gauge_source_aca
+                        RiverGaugeSource.ARPA_PIEMONTE -> R.string.prediction_gauge_source_arpap
                     },
                 ),
                 style = MaterialTheme.typography.labelSmall,

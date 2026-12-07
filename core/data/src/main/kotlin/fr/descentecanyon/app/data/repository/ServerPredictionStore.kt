@@ -172,7 +172,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 isFromCache = !current,
                 basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
-                measuredFlow = (canyon.riverGauge ?: canyon.gauge)?.let { measuredFlowOf(it, computedAt, now) },
+                measuredFlow = (canyon.flowGauge ?: canyon.riverGauge ?: canyon.gauge)?.let { measuredFlowOf(it, computedAt, now) },
             )
         }
 
@@ -191,7 +191,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 ReportFlowRange(level, values[0], values[1], values[2], values[3].toInt())
             }
             return MeasuredRiverFlow(
-                source = if (gauge.source == "saih") RiverGaugeSource.SAIH_EBRO else RiverGaugeSource.HUBEAU,
+                source = gaugeSourceOf(gauge.source),
                 stationName = gauge.name,
                 river = gauge.river?.takeIf { it.isNotBlank() },
                 isUpstream = gauge.kind == "upstream",
@@ -202,6 +202,15 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 yesterdayMeanM3s = yesterday,
                 reportRanges = ranges,
             )
+        }
+
+        /** The source of a server gauge ("hubeau" when not given or unknown). */
+        internal fun gaugeSourceOf(source: String?): RiverGaugeSource = when (source) {
+            "saih" -> RiverGaugeSource.SAIH_EBRO
+            "bafu" -> RiverGaugeSource.BAFU
+            "aca" -> RiverGaugeSource.ACA
+            "arpap" -> RiverGaugeSource.ARPA_PIEMONTE
+            else -> RiverGaugeSource.HUBEAU
         }
 
         /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]`, its horizon counted from [today]. */

@@ -180,6 +180,29 @@ class ServerPredictionStoreTest {
     }
 
     @Test
+    fun `a gauge of a later source comes under flowGauge and is credited to it`() {
+        val gauge = """
+            {"code":"2086","source":"bafu","name":"Brenno - Loderio","river":"Brenno","kind":"downstream","km":8.5,
+             "q":6.0,"at":${Instant.parse("2026-11-25T09:30:00Z").epochSecond},"q24h":3.0,"qYesterday":3.0}
+        """.trimIndent()
+        val canyon = json.decodeFromString(ServerCanyonPredictionDto.serializer(), """{"tz":"Europe/Zurich","flowGauge":$gauge}""")
+        val flow =
+            checkNotNull(
+                ServerPredictionStore.measuredFlowOf(
+                    checkNotNull(canyon.flowGauge),
+                    Instant.parse("2026-11-25T07:00:00Z"),
+                    Instant.parse(MORNING),
+                ),
+            )
+        assertEquals(RiverGaugeSource.BAFU, flow.source)
+        assertEquals(FlowTrend.RISING, flow.trend)
+        assertEquals(RiverGaugeSource.ACA, ServerPredictionStore.gaugeSourceOf("aca"))
+        assertEquals(RiverGaugeSource.ARPA_PIEMONTE, ServerPredictionStore.gaugeSourceOf("arpap"))
+        // A source this app does not know is credited to Hub'Eau, as before.
+        assertEquals(RiverGaugeSource.HUBEAU, ServerPredictionStore.gaugeSourceOf("other"))
+    }
+
+    @Test
     fun `a gauge of another source comes apart from the hubeau one and is credited to it`() {
         val day = JsonArray(
             listOf(

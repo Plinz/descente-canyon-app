@@ -222,13 +222,15 @@ data class ServerCanyonPredictionDto(
     val gauge: ServerRiverGaugeDto? = null,
     /** A gauge of another source (SAIH Ebro), apart from [gauge]: apps up to 3.4.12 credit Hub'Eau for [gauge]. */
     val riverGauge: ServerRiverGaugeDto? = null,
+    /** A gauge of a later source (BAFU, ACA, ARPA Piemonte): apps up to 3.5.x credit SAIH Ebro or Hub'Eau for [riverGauge]. */
+    val flowGauge: ServerRiverGaugeDto? = null,
 )
 
 /** A river gauge of a canyon (server river_gauges.RiverGauges.published), flows in m³/s. */
 @Serializable
 data class ServerRiverGaugeDto(
     val code: String,
-    /** "hubeau" (default) or "saih" (SAIH Ebro). */
+    /** "hubeau" (default), "saih" (SAIH Ebro), "bafu" (Swiss FOEN), "aca" (Catalan water agency) or "arpap" (ARPA Piemonte). */
     val source: String? = null,
     val name: String,
     val river: String? = null,

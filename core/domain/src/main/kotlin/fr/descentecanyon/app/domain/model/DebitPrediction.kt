@@ -241,7 +241,7 @@ data class MeasuredRiverFlow(
 
 enum class FlowTrend { RISING, FALLING, STEADY }
 
-enum class RiverGaugeSource { HUBEAU, SAIH_EBRO }
+enum class RiverGaugeSource { HUBEAU, SAIH_EBRO, BAFU, ACA, ARPA_PIEMONTE }
 
 /** The gauge flow on the days the canyon's reports said [level]: quartiles and median, over [reportCount] reports. */
 data class ReportFlowRange(val level: NiveauDebit, val lowM3s: Double, val medianM3s: Double, val highM3s: Double, val reportCount: Int)
