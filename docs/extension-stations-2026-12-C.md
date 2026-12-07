@@ -1,0 +1,139 @@
+# Passe complète, lot C : débits de Lombardie, Piémont, Autriche et Slovénie (07/12/2026)
+
+Récupération seule : aucun entraînement, rien de branché dans `link_river_gauges.py`,
+`build_dataset.py` ou le serveur. Suivi général : `extension-stations-2026-12.md`.
+
+## Résultat
+
+Sorties au format de `fetch_bafu.py` / `fetch_aca.py` : `build/debit-model/<dossier>/sites.json`
+(code, position, label, river, areaKm2) et `series/<code>.json` (code_site, dates, q en l/s),
+débits journaliers depuis 2000.
+
+| Dossier | Source | Stations | Série commencée au plus tard en 2010 | Jours (médiane) | Surfaces : officielles / MNT / aucune |
+|---|---|---|---|---|---|
+| `lomq` | ARPA Lombardia | 35 | 16 | 5 286 | 0 / 32 / 3 |
+| `pieq` | ARPA Piemonte | 135 | 125 | 7 076 | 133 / 2 / 0 |
+| `ehyd` | eHYD (Autriche) | 624 | 604 | 8 766 | 612 / 2 / 10 |
+| `arsoq` | ARSO (Slovénie) | 183 | 140 | 8 698 | 0 / 139 / 44 |
+
+Les stations qui commencent après 2010 n'ont pas d'historique plus ancien à la source (19 des 35
+capteurs lombards, par exemple).
+
+## Historique et temps réel : il y a des trous
+
+| Source | Historique validé jusqu'au | Temps réel | Trou à ce jour |
+|---|---|---|---|
+| Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | 01/01 au 07/05/2026 |
+| Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026 |
+| Autriche | 31/12/2023 | valeur courante seulement (249 des 624 stations) | depuis le 01/01/2024 |
+| Slovénie | 31/12/2024 | 30 jours glissants, horaire (167 stations) | 01/01/2025 au 06/11/2026 |
+
+La demande « Piémont : temps réel pour les jours depuis le 01/01/2026 » n'est pas réalisable :
+`api_realtime/data_pie` ne remonte pas au-delà de 3 jours, quel que soit `date_from`, et
+`meteoidro` n'a aucune ligne après 2025. Seuls les 04, 05 et 06/12 ont été ajoutés (99 stations).
+Pour combler ces trous, il faudrait une demande aux fournisseurs ou attendre la publication
+validée annuelle.
+
+### Conséquences avant le test v14
+
+- `river_gauges.usable` demande au moins 3 ans et un dernier jour ≥ 01/10/2025
+  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 30, `pieq` 104, `arsoq` 128,
+  **`ehyd` 0**. Toute l'Autriche serait écartée sans une règle propre.
+- `pieq` et `arsoq` passent cette règle grâce à quelques jours de temps réel, malgré un trou de
+  11 à 23 mois.
+- Comptes rendus avec un débit connu à l'entraînement : jusqu'à fin 2023 en Autriche, fin 2024 en
+  Slovénie, fin 2025 au Piémont, fin 2025 puis depuis mai 2026 en Lombardie. Un pli de test en
+  2025 ou 2026 voit donc peu ou pas ces stations, alors que le serveur les aurait.
+- La liaison demande aussi des extraits OSM : Italie (PBF déjà présent), Autriche et Slovénie
+  (à télécharger chez Geofabrik).
+
+## Sources et licences
+
+| Source | Accès | Licence |
+|---|---|---|
+| Lombardie | Socrata `dati.lombardia.it` : `nf78-nj6b` (capteurs), `3iu8-z7xf` (≤ 2010), `rdbp-83r6` (2011-2020), `ujnt-2rtf` (2021-2025), `647i-nhxk` (temps réel) | IODL 2.0 (métadonnées du jeu), crédit « ARPA Lombardia » |
+| Piémont | `utility.arpa.piemonte.it/meteoidro/` et `/api_realtime/` | CC BY 4.0 (`arpa.piemonte.it/note-legali`, lue le 07/12) |
+| Autriche | paquet `gis.lfrz.gv.at/api/ehyd/messstellen/paket/ehyd_messstellen_all_owf.zip` ; couches `messstellen_owf` et `pegel_aktuell` | CC BY 4.0, « Datenquelle: ehyd.gv.at » : vu dans un résultat de recherche citant la fiche INSPIRE, **fiche non ouverte** |
+| Slovénie | `vode.arso.gov.si/hidarhiv/` (CSV), `arso.gov.si/xml/vode/` et `/vode/podatki/amp/` | **aucune licence explicite trouvée** ; les publications ARSO demandent de citer « Vir: Agencija RS za okolje » |
+
+Noms des rivières lombardes : OpenStreetMap (ODbL). MNT : Copernicus GLO-90.
+
+GeoSphere Autriche n'a pas été utilisé pour les débits : l'eHYD les donne avec les surfaces.
+
+## Qualité des surfaces
+
+`gauge_areas.py --fill`, avec `--check` là où des surfaces officielles existent :
+
+| Région | Stations comparées | Erreur médiane | À moins de 20 % | À moins d'un facteur 2 |
+|---|---|---|---|---|
+| Piémont | 133 | 1,5 % | 85 % | 91 % |
+| Autriche | 603 | 2,3 % | 77 % | 85 % |
+
+En Lombardie et en Slovénie, **aucune surface officielle** : rien à comparer, et le garde-fou du
+débit spécifique laisse passer des erreurs. Repérées à la main (liste non exhaustive) :
+
+- `lomq` 22525, Lura à Lainate : 4,6 km² (188 l/s/km²), bien trop petit ;
+- `lomq` 22511, Chiese à Asola : 181 km² (111 l/s/km²), bien trop petit pour le Chiese ;
+- `lomq` 22030, Mincio à Monzambano : 3 275 km², probablement trop grand (aval du lac de Garde) ;
+- `arsoq`, Kolpa à Metlika : 550 km², alors que Sodevci, en amont, en a 1 177 ;
+- `arsoq`, Sora à Medvode II : 2 128 km² contre 570 à Suha : accrochée à la Save voisine.
+
+La plaine du Pô (canaux, pente faible) et le karst slovène (bassin souterrain différent du bassin
+topographique) rendent ces calculs peu sûrs. Les écarter ou les corriger avant la liaison.
+
+Sans surface : Chiese à Gavardo, Ticino à Vigevano, Lambro à Milan ; 10 canaux et petits cours
+d'eau autrichiens ; 44 stations slovènes.
+
+## Détails par source
+
+**Lombardie** (`fetch_lomq.py`)
+- Moyenne journalière calculée par l'API ; jour en heure solaire (UTC+1). Codes de qualité gardés :
+  mesures, calculs, estimations et interpolations (liste `GOOD_STATES`) ; jour gardé avec 75 % du
+  nombre habituel de valeurs.
+- Temps réel : valeurs `VA`, non validées. Aucun recouvrement avec le validé, donc pas de
+  comparaison possible ; en 2026 plusieurs stations sont nettement sous leur médiane 2021-2025.
+- 32 capteurs ont des jours en 2026. Arrêtés : Breggia à Cernobbio (19/12/2024), Lambro à Caslino
+  d'Erba (25/11/2025) et à Costa Masnaga (31/12/2025).
+- Le registre ne nomme pas les rivières : cours d'eau OSM nommé le plus proche à moins de 300 m
+  (34 sur 35 ; commande d'extraction dans l'en-tête du script).
+
+**Piémont** (`fetch_pieq.py`)
+- Temps réel converti en débit par la dernière courbe de tarage publiée (`scale_deflusso`, celle de
+  2025 pour presque toutes), sans extrapolation. `realtime-days.json` liste les jours ainsi
+  obtenus.
+- Contrôle de la méthode sur 2025 (niveau validé → courbe → comparaison au débit validé, 96
+  stations) : erreur médiane 2 %, 90e centile des stations 27 % ; 3 % des jours hors courbe.
+- Les jours de décembre 2026, eux, **ne sont pas vérifiables** (hauteurs temps réel brutes,
+  courbe de l'année précédente) : sur 89 stations, 9 sont sous leur minimum de 2025 et 1 au-dessus
+  de son maximum ; le Pô à Casale est à 854 m³/s pour une médiane 2025 de 124. À vérifier station
+  par station avant tout usage en service.
+- `superficie_bacino` arrive en texte (`"321.000"`) : converti ici. `fetch_arpa_piemonte.py` a le
+  même défaut dans sa partie débits (`gauge_areas.py --fill` plante dessus), non corrigé.
+
+**Autriche** (`fetch_ehyd.py`)
+- Annuaire validé, un fichier par station ; surfaces `egarea05`. 14 stations s'arrêtent avant 2023.
+- Pour la suite : les services des Länder publient leurs propres données récentes (non explorés),
+  ou le serveur accumule les moyennes à partir de `pegel_aktuell`.
+
+**Slovénie** (`fetch_arsoq.py`)
+- Seules les 193 stations du flux ont une position : les stations fermées sont absentes.
+  183 ont un débit.
+
+## Reprendre
+
+Les commandes sont dans l'en-tête de chaque script (`fetch_*.py` puis `gauge_areas.py --fill`).
+Journaux :
+`build/debit-model/{lomq,pieq,ehyd,arsoq}-{fetch,areas}.log`.
+
+- Relancer `fetch_pieq.py` et `fetch_arsoq.py` ajoute les derniers jours du temps réel à ceux déjà
+  gardés : à faire au moins tous les 3 jours (Piémont) et tous les 30 jours (Slovénie) pour ne plus
+  creuser le trou.
+- `fetch_lomq.py` ne retélécharge pas une série présente (supprimer `series/`), `fetch_ehyd.py`
+  garde le paquet dans `raw/`.
+- Les scripts réécrivent `sites.json` : relancer ensuite `gauge_areas.py --fill`.
+
+## Vu en passant, hors de ce lot
+
+La **pluie** lombarde (`build/debit-model/arpalom/`, utilisée par `dataset-v13f`) n'a aucun
+pluviomètre avec au moins 20 jours en mars ou en avril 2026 : `pstb-pga6` s'arrête au 01/03/2026 et
+`647i-nhxk` ne garde l'essentiel qu'à partir de mai.
