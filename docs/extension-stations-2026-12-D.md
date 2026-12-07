@@ -1,0 +1,185 @@
+# Lot D : zones sans source connue, et solutions de repli (07/12/2026)
+
+Suite de `extension-stations-2026-12.md` (passe complète). Recherche de pluie journalière et de débits
+pour Madère, les Açores, la Grèce, les Baléares, l'Andalousie, les Canaries, Oman et la Turquie.
+Récupération seule : aucun entraînement, rien de branché.
+
+Besoins : pluviomètres à moins de 25 km, historique depuis 2015, lecture à J-1 au plus tard,
+réutilisation permise dans une app gratuite. « Comptes rendus » = depuis 2023, jeu `dataset-v13e`.
+« Canyons » = ceux qui ont une position.
+
+## Résumé
+
+| Zone | Comptes rendus | Résultat | Couverture à ≤ 25 km (canyons / comptes rendus) |
+|---|---|---|---|
+| Madère | 338 | **LREC : tout y est sauf une licence explicite** (à demander) | 53/53 · 338/338 |
+| Baléares | 182 | **AEMET retenue** | 24/24 · 182/182 |
+| Grèce continentale | 130 | rien d'utilisable | 0 |
+| Crète | 125 | **Direction des eaux de Crète retenue** | 32/39 · 115/125 |
+| Açores | 103 | rien d'utilisable (temps réel sans historique) | 0 |
+| Andalousie | 56 | **RIA et AEMET retenues** | 34/35 · 56/56 |
+| Canaries | 42 | **AEMET et Cabildo de Tenerife retenues** | 48/48 · 42/42 |
+| Oman, Turquie | 28, 26 | rien de simple | 0 |
+
+**Débits** : aucune station de rivière exploitable trouvée dans ces zones.
+
+## Madère
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| **LREC** (Laboratório Regional de Engenharia Civil), <https://www.lrec.pt/index.php/mapas/DadosMeteorologicos> | export public sans clé (formulaire, xlsx) | **aucune licence trouvée**, pied de page « Todos os direitos reservados » | 18 stations actives depuis 2016 au plus tard, 36 depuis 2019 au plus tard, 63 actives en tout | quelques minutes (pas de 10 min) | 63 stations ; 338/338 comptes rendus à moins de 5 km | **à confirmer : écrire à lrec@madeira.gov.pt**. Pas de script tant que la réutilisation n'est pas permise |
+| IPMA, observations 24 h, `api.ipma.pt/open-data/observation/meteorology/stations/observations.json` | sans clé | usage sans but lucratif avec mention de la source | 24 dernières heures seulement | 1 h | 18 stations ; 338/338 | écartée : pas d'historique |
+| IPMA, climat par commune, `…/observation/climate/precipitation-total/` | sans clé | idem | — | — | continent seulement | écartée |
+| Zenodo 24585814, 41 pluviomètres reconstitués | fichier xlsx | CC BY 4.0 | 1937 à 09/2017 | — | non comptée | écartée : s'arrête en 2017 |
+| GHCNh (NOAA), Funchal `POM00008521` | sans clé | données SYNOP de l'IPMA | 2015-2026 (années contrôlées complètes) | ~5 jours | 1 station ; 9 canyons, 35 comptes rendus | écartée : une station de la côte sud, de l'autre côté du relief |
+| GHCNh, aéroport `POI0000LPMA` | sans clé | idem | — | — | — | écartée : aucune valeur de pluie (années contrôlées) |
+| SNIRH (`snirh.apambiente.pt`), dados.gov.pt | — | — | — | — | — | écartées : SNIRH refuse l'accès automatique (403), dados.gov.pt ne renvoie rien sur deux recherches |
+| Direção Regional de Estatística (DREM) | — | — | mensuel | — | — | écartée : pas journalier (d'après la recherche, non appelée) |
+
+### LREC en détail
+
+- Liste des capteurs d'une station et d'une année : `POST …/index.php/mapas/obterSensoresPorEstacaoEAno`
+  (`estacao_id`, `ano`) ; pluie = `sp`.
+- Export : `POST …/index.php/mapas/obterDadosExportacao` (`estacao_id`, `sensor=sp`, `data_inicial`,
+  `data_final` en `jj-mm-aaaa`, même année) → xlsx (date, heure, mm), ~0,7 Mo et 5 s par station-année.
+  Une année finie le 31/12 s'arrête ce jour-là à l'heure courante de la demande.
+- Pas de 10 minutes dans les années récentes, horaire en 2016-2018. Complétude des années
+  contrôlées : Porto Moniz 2025 354 jours, Seixal 2023 365, São Jorge 2024 366, Ponta do Pargo 2023 300.
+- **Aucune coordonnée publiée** : la page ne place les stations que sur une image. Positions estimées
+  ici par ajustement de cette image sur des lieux connus (erreur médiane 0,8 km, maximum 1,9 km).
+- Base légale possible (loi portugaise 68/2021 sur la réutilisation des informations publiques,
+  catégorie météo des « données de forte valeur » européennes) : **je n'ai pas vérifié qu'elle
+  s'applique au LREC**. Une réponse écrite du laboratoire règle la question.
+
+## Açores
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| REDEHIDRO (Direção Regional do Ambiente), `redehidro.ambiente.azores.gov.pt`, 103 stations | site protégé par un défi Cloudflare (403) | non lue | non lue | non lu | stations annoncées à Flores | écartée : accès automatique refusé, non contourné. **À demander à la DRA** |
+| IPMA, observations 24 h | sans clé | sans but lucratif, source citée | 24 h | 1 h | 15 stations ; 103/103 | écartée : pas d'historique |
+| GHCNh, aéroport de Flores `POI0000LPFL` | sans clé | SYNOP IPMA | pluie 2015-2022 et depuis 04/2026 ; **presque rien en 2023, 2024, 2025** | ~5 jours | 1 station ; 35 canyons, 92 comptes rendus | écartée : le trou tombe sur la période des comptes rendus |
+
+## Grèce
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| **Direction des eaux de l'Administration décentralisée de Crète**, `data.apdkritis.gov.gr` | CSV sans clé | **CC BY 4.0** (citer « Διεύθυνση Υδάτων Αποκεντρωμένης Διοίκησης Κρήτης ») | 2015 → (9 stations sur 11), Agios Stefanos 2022 → | J-1 (fichier demi-horaire) | 10 stations ; Crète 32/39 · 115/125 | **retenue** |
+| meteo.gr / Observatoire national d'Athènes (réseau NOANN) | meteosearch, 30 fichiers par jour | reproduction soumise à l'accord de l'Observatoire ; le site refuse les scripts (403) | — | — | non comptée | écartée. Seul réseau dense du continent : **permission à demander** si la Grèce compte |
+| OpenHi.net, `system.openhi.net/api/` (Enhydris) | sans clé | CC BY-SA 4.0 | surtout récent | temps réel | continent : 15 stations vivantes mais 6/67 canyons · 6/130 | écartée : hors des zones de canyons |
+| Hydroscope, `kyy.hydroscope.gr` | web | — | archives | — | une seule station avec des données 2025 | écartée |
+| Service météo national (HNMS/EMY) | paquet R `emyweather` | — | 1975-2004 | — | — | écartée |
+| data.gov.gr | jeton | — | — | — | — | non exploré au-delà de la page d'accueil |
+
+Les stations « hydrologiques » de Crète donnent des hauteurs d'eau, des conductivités et des volumes
+de barrage (sources, nappes, retenues), pas de débit de torrent.
+
+## Baléares
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| **AEMET** : miroir `huggingface.co/datasets/datania/aemet` (historique) + archive publique de la page d'observation (jours récents) | sans clé | « © AEMET. Autorizado el uso de la información y su reproducción citando a AEMET » | 2015 → (trou de 115 jours, 09/2025-05/2026) | J-1 | 19 stations, 18 vivantes ; 24/24 · 182/182 | **retenue** |
+| AEMET OpenData (officiel) | clé gratuite par courriel | idem | tout l'historique | climat J-4, observations horaires 12-24 h | idem | à préférer au miroir si tu demandes une clé |
+| Govern de les Illes Balears (DGRH) | — | — | — | — | — | rien trouvé : ni pluie ni débit des torrents publiés (recherche seulement) |
+| GHCN-Daily | sans clé | — | oui | quelques jours | 1 station (Palma) ; 9/24 | écartée : redondante |
+| Meteoclimatic, `meteoclimatic.net/feed/rss/ESIBA` | RSS | **CC BY-NC-ND 3.0** | instantané seulement | temps réel | 58 stations dans le flux | écartée : pas d'historique, pas de dérivés |
+
+## Andalousie
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| **RIA** (IFAPA), `juntadeandalucia.es/agriculturaypesca/ifapa/riaws/` | REST sans clé | CC BY 4.0 (fiche du portail ; d'anciens exports sont en CC BY-NC) | 2005 → demandé | J-1 vers 9 h 30 | 21 stations ; 31/35 · 50/56 | **retenue** |
+| **AEMET** (ci-dessus) | sans clé | © AEMET | 2015 → | J-1 | 33 stations, 27 vivantes ; 34/35 · 56/56 | **retenue** |
+| SAIH Guadalquivir, Hidrosur, Segura ; historique REDIAM | pages web | non établie | non établie | temps réel affiché | non comptée | **non instruites à fond** : les portails répondent, je n'ai pas trouvé d'API. À reprendre pour les débits |
+
+## Canaries
+
+| Source | Accès | Licence | Période | Retard | Couverture | Verdict |
+|---|---|---|---|---|---|---|
+| **AEMET** | sans clé | © AEMET | 2015 → | J-1 | 77 stations dont 42 vivantes ; 48/48 (vivantes 45/48 · 33/42) | **retenue** |
+| **Cabildo de Tenerife**, `datos.tenerife.es/api/meteo/latest/` | REST sans clé | CC BY | 2015 → (stations depuis 1996) | J-1 | 67 stations (66 à jour) ; 29/48 · 39/42 (Tenerife seule) | **retenue** |
+| Système d'observation du Gouvernement des Canaries, El Hierro | — | — | El Hierro arrêté en 2023 | — | — | non appelés : AEMET suffit |
+
+## Oman et Turquie
+
+Rien de simple : aucune station GHCN-Daily à moins de 25 km, aucune source ouverte trouvée (recherche
+rapide). Repli satellite seulement.
+
+## Replis valables partout
+
+| Source | Accès | Licence et conditions | Période | Retard | Verdict |
+|---|---|---|---|---|---|
+| Netatmo | compte et OAuth | usage non commercial seulement, licence révocable | non établie | temps réel | écartée (non testée : compte nécessaire) |
+| Weather Underground | clé réservée aux propriétaires de station | — | — | — | écartée (d'après la documentation, non testée) |
+| WOW (Met Office) | — | OGL | **fermé** (page vérifiée ; archive non publiée) | — | écartée |
+| Meteoclimatic | RSS | CC BY-NC-ND 3.0 | aucune | temps réel | écartée |
+| NOAA GSOD / ISD | sans clé | — | **arrêtés le 24/08/2025** | — | écartée |
+| NOAA GHCNh (successeur) | sans clé | selon la source nationale | variable, trous | ~5 jours | à voir station par station |
+| GPM IMERG Late (NASA) | **compte Earthdata** (le fichier renvoie vers la connexion) | données NASA libres | 2000 → | demi-horaire ~14 h ; le journalier du 05/12 était le dernier le 07/12 | seul candidat sérieux pour les Açores, Madère, la Grèce |
+| CMORPH (NOAA) | sans clé (`ftp.cpc.ncep.noaa.gov/precip/CMORPH_RT`, CDR sur AWS) | domaine public | CDR depuis 1998 (jusqu'à 06/2026 au test), temps réel à part | ~20 h | repli sans compte, deux traitements différents entre historique et temps réel |
+| OPERA (radar européen), `openradar-archive` + `api.meteogate.eu` | sans clé (200 requêtes/h) | CC BY 4.0 | 2012 → | 24 h glissantes ; archive à ~4 semaines | écartée, voir ci-dessous |
+
+### Radar OPERA : testé, écarté
+
+- Couverture : Baléares, Andalousie (partielle certaines années), Portugal continental. **Rien** sur la
+  Crète, la Grèce, Madère, les Açores, les Canaries, Oman, la Turquie.
+- Comparaison jour par jour avec de vrais pluviomètres (moyenne de 3 × 3 pixels de 2 km) :
+
+| Pluviomètres | 2015 : corrélation · cumul radar / sol | 10/2025-03/2026 : corrélation · cumul radar / sol |
+|---|---|---|
+| Palma (GHCN) | 0,79 · 0,76 | 0,71 · 0,39 |
+| 12 stations RIA | 0,75 · 0,40 | 0,83 · 0,49 |
+| 10 à 12 SAIH Ebre | 0,73 · 0,59 | 0,78 · **0,15** |
+
+La chronologie est bonne mais le cumul est biaisé, et le biais change d'une époque à l'autre : un
+modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'essai est hors dépôt
+(`build/debit-model/opera/fetch_opera.py`) ; son téléchargement a été arrêté.
+
+### Recommandation satellite / radar
+
+1. **Pas de radar.**
+2. **Pas de satellite maintenant.** Les sources au sol couvrent désormais les Baléares, la Crète,
+   l'Andalousie, les Canaries et, avec l'accord du LREC, Madère. Le modèle a déjà une pluie sur grille
+   (variables météo) : le satellite ajouterait une deuxième estimation, pas une mesure.
+3. Si la passe v14 montre un gain net des pluviomètres, essayer **IMERG Late** hors ligne sur les
+   Açores et la Grèce continentale (233 comptes rendus), en gardant le même produit à l'entraînement
+   et au service. Il faut un compte Earthdata à ton nom. Le satellite voit mal la pluie de relief sur
+   les petites îles : ne rien brancher côté serveur sans gain mesuré.
+
+## Scripts et données
+
+| Script (`scripts/debit_model/`) | Préfixe proposé | Dossier `build/debit-model/` | Jour | Contenu |
+|---|---|---|---|---|
+| `fetch_apd_crete.py` | `APDK_` | `apdkritis/` | civil, heure grecque | 11 stations, complétude médiane 99,6 % |
+| `fetch_ria.py` | `RIA_` | `ria/` | civil | 98 stations, 99,6 % |
+| `fetch_aemet.py` | `AEMET_` | `aemet/` | **07 h-07 h UTC** (récents : 06 h-06 h locales) | 281 stations, 95,6 % |
+| `fetch_tenerife.py` | `TFE_` | `tenerife/` | civil | 68 stations (54 avec des données dès 2015), complétude médiane 100 % |
+
+À savoir avant de brancher :
+
+- `meteoswiss.load_saih_series` coupe à `SAIH_MAX_DAY_MM = 400` : Anogia (Crète) a un vrai jour à
+  426 mm en 2026.
+- Crète : le CSV journalier du portail est **décalé d'un jour** (la ligne J contient la pluie de J-1,
+  vérifié sur les demi-heures). Le script somme les demi-heures ; le serveur peut lire la fin du fichier
+  (~12 Mo, requêtes `Range` acceptées). Les valeurs sont brutes.
+- RIA : les stations sous serre (0 mm) sont écartées.
+- AEMET : l'historique dépend d'un miroir tiers ; une clé OpenData le remplacerait et comblerait le
+  trou. En lecture quotidienne, la veille n'est complète qu'avec les valeurs horaires de la nuit, que
+  l'archive ne garde qu'environ 24 h : lire en fin de matinée.
+- Convention de date AEMET / RIA (3 voisins à ≤ 30 km, 269 paires) : r = 0,70 au même jour, 0,47 et
+  0,21 aux jours voisins ; l'asymétrie est celle d'un jour 07-07 contre un jour civil.
+- Tenerife : sur 12 380 jours-stations contrôlés, 21 donnent une pluie alors que la température
+  manque (zéros possibles de station muette, 0,17 %). L'API laisse parfois une connexion pendante
+  (délais courts et reprises dans le script). Date contrôlée contre AEMET : r = 0,74 au même jour,
+  0,46 et 0,20 aux jours voisins.
+- Les réseaux espagnols se recouvrent (RIA et AEMET en Andalousie, Tenerife et AEMET) : à compter
+  comme deux réseaux dans la passe.
+- Limiter ces réseaux aux canyons de leur pays (`EXTRA_RAIN_COUNTRY`) : « Grèce », « Espagne ».
+
+## À faire par toi
+
+1. **Écrire au LREC** (lrec@madeira.gov.pt) : permission de réutiliser les pluies dans une app gratuite
+   avec citation, et coordonnées des stations. C'est le plus gros gain disponible (338 comptes rendus).
+2. Écrire à la DRA des Açores pour REDEHIDRO.
+3. Facultatif : demander une clé AEMET OpenData.
+4. Si le LREC ou la DRA refusent : archiver dès maintenant le flux 24 h de l'IPMA (côté serveur) pour
+   avoir un historique de Madère et des Açores dans un à deux ans.
