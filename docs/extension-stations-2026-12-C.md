@@ -24,7 +24,7 @@ capteurs lombards, par exemple).
 | Source | Historique validé jusqu'au | Temps réel | Trou à ce jour |
 |---|---|---|---|
 | Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | comblé le 07/12 par le formulaire (32 stations ; voir plus bas) |
-| Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026, comblé pour 14 stations par le formulaire (envois 1 et 2) |
+| Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026, comblé par le formulaire pour les stations utilisées (28 avec au moins 200 jours) |
 | Autriche | 31/12/2023 | valeur courante seulement (249 des 624 stations) | depuis le 01/01/2024 |
 | Slovénie | 31/12/2024 | 30 jours glissants, horaire (167 stations) | 01/01/2025 au 06/11/2026 |
 
@@ -83,6 +83,10 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
   (288 à 339 jours) ; Spineto et Domodossola restent sans.
 - Envoi 2 : les 8 stations ont 2026 (240 à 340 jours, sauf Crescentino : 58 à la source). Stations
   utilisables : 97.
+- Envois 3 à 5 : intégrés (Basaluzzo Orba absent du fichier reçu). **28 stations ont au moins 200
+  jours de 2026**, soit 171 des 252 liaisons canyon-station piémontaises de `links-v14`. Serravalle
+  Scrivia (144 jours sur 331) et Ponte di Nava (253 sur 333) perdent des basses eaux, sous le premier
+  point de leur courbe ; aucune crue.
 - `dataset-v14` (18 h 42) a été construit avant ce changement. Un lecteur côté serveur devra
   appliquer le même contrôle.
 - Les courbes datent de 2025 au plus : une crue de 2026 qui déplace le lit n'est pas visible.
