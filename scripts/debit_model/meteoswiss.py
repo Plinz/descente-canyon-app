@@ -6,7 +6,8 @@ Swiss and Spanish stations join the Météo-France gauges in a single network: t
 ``SAIH_<station>``. Other networks in the same files as SAIH Ebro (``rain_sites.json`` +
 ``rain/<code>.json``: dates, mm of the local day) join with their own prefix (``EXTRA_RAIN``:
 ARPA Piemonte ``ARPAP_<point>``, ``fetch_arpa_piemonte.py``; ARPA Lombardia ``ARPALOM_<sensor>``,
-``fetch_arpa_lombardia.py``), with the same quality filter.
+``fetch_arpa_lombardia.py``; ARPA Liguria ``ARPAL_<code>``, ``fetch_arpal_liguria.py``, UTC day), with
+the same quality filter.
 """
 from __future__ import annotations
 
@@ -33,12 +34,14 @@ SAIH_SPIKE_MM = 80.0
 SAIH_SPIKE_NEIGHBOR_MM = 10.0
 ARPAP_PREFIX = "ARPAP_"
 ARPALOM_PREFIX = "ARPALOM_"
+ARPAL_PREFIX = "ARPAL_"
 # Prefix and default directory of the other rain networks.
-EXTRA_RAIN = {ARPAP_PREFIX: "build/debit-model/arpap", ARPALOM_PREFIX: "build/debit-model/arpalom"}
+EXTRA_RAIN = {ARPAP_PREFIX: "build/debit-model/arpap", ARPALOM_PREFIX: "build/debit-model/arpalom",
+              ARPAL_PREFIX: "build/debit-model/arpal"}
 # An extra network serves only the canyons of its country (``pays`` of the catalog): the ARPA
 # Piemonte gauges helped the Italian canyons (-3.3 % RPS) but not the French and Swiss ones nearby,
 # which already had their own gauges (+0.5 %, v13d against v13d0, 2026-12-07).
-EXTRA_RAIN_COUNTRY = {ARPAP_PREFIX: "Italie", ARPALOM_PREFIX: "Italie"}
+EXTRA_RAIN_COUNTRY = {ARPAP_PREFIX: "Italie", ARPALOM_PREFIX: "Italie", ARPAL_PREFIX: "Italie"}
 
 
 def parse_daily(raw: bytes) -> dict[int, float]:
