@@ -23,7 +23,7 @@ capteurs lombards, par exemple).
 
 | Source | Historique validé jusqu'au | Temps réel | Trou à ce jour |
 |---|---|---|---|
-| Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | 01/01 au 07/05/2026 |
+| Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | 01/01 au 07/05/2026 (7 stations sur 32 comblées par le formulaire) |
 | Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026 |
 | Autriche | 31/12/2023 | valeur courante seulement (249 des 624 stations) | depuis le 01/01/2024 |
 | Slovénie | 31/12/2024 | 30 jours glissants, horaire (167 stations) | 01/01/2025 au 06/11/2026 |
@@ -42,7 +42,9 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
 - **Lombardie** : vérifié aussi sur `i95f-5avh`, aucun de nos capteurs n'a de valeur du
   02/01 au 07/05/2026. En revanche le [formulaire de
   l'ARPA](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) envoie par
-  courriel les débits non validés (protégé par un CAPTCHA, à remplir à la main). Démarche et courriels : `demandes-donnees-2026-12.md`.
+  courriel les débits non validés (protégé par un CAPTCHA, à remplir à la main). Premier export reçu
+  le 07/12 : 7 stations, 118 à 126 des 126 jours du trou, 08 et 09/05 identiques au temps réel à
+  0,01 m³/s près. Démarche et courriels : `demandes-donnees-2026-12.md`.
 - **Autriche et Slovénie** : trous non comblés, volontairement. Pour 0,6 % des comptes rendus,
   gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
   Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).

@@ -36,14 +36,15 @@ capteurs y sont, avec des données à partir du 01/01/2026.
 
 5 demandes :
 
-- **Demande 1** : ASOLA - v. Carducci [22511] ; BOVEGNO - ponte Zigole [22077] ; CAMERATA CORNELLO - via Orbrembo 37 [22515] ; CAPRIOLO - SP12 [22078] ; CASTELLANZA - C.so G. Matteotti [10800] ; CASTIGLIONE OLONA - v. XXIV Maggio [22524] ; CAVARIA CON PREMEZZO - v. Cantalupa [22517]
+- **Demande 1** (reçue et intégrée le 07/12) : ASOLA - v. Carducci [22511] ; BOVEGNO - ponte Zigole [22077] ; CAMERATA CORNELLO - via Orbrembo 37 [22515] ; CAPRIOLO - SP12 [22078] ; CASTELLANZA - C.so G. Matteotti [10800] ; CASTIGLIONE OLONA - v. XXIV Maggio [22524] ; CAVARIA CON PREMEZZO - v. Cantalupa [22517]
 - **Demande 2** : CENE - Ponte [22519] ; CHIAVENNA - Inferno [22512] ; GAMBOLÒ - via Roma [22521] ; GANDELLINO - Grabiasca [22518] ; GAVARDO - SP 116 [10798] ; GERA LARIO - Fuentes [10797] ; LAINATE - SP 109 [22525]
 - **Demande 3** : LESMO - Peregallo [10803] ; LODI - v. X Maggio [10799] ; MEZZANA BIGLI - Passerella [22534] ; MILANO - v.Feltre [10804] ; MOLTENO - Cimitero [22516] ; OLGINATE - S.Maria Lavello [10805] ; OPERA - Ponte Matteotti [22531]
 - **Demande 4** : ORIO LITTA - v.Francigena [22537] ; PONTI SUL MINCIO - Monzambano [22030] ; SALERANO SUL LAMBRO - SP115 [22522] ; SEVESO - c.so Isonzo [22587] ; SONCINO - v. Brescia [22028] ; SONDALO - Le Prese [10793] ; SONDRIO - Ponte Eifell [10794]
 - **Demande 5** : TEGLIO - S. Giacomo [22520] ; TIRANO - Via Poschiavino [22532] ; TRESCORE BALNEARIO - V. Cherio [22588] ; VIGEVANO - SS494 [22027]
 
 La même page donne la pluie (trou de mars-avril 2026 vu dans `build/debit-model/arpalom/`).
-Quand tu as les fichiers, donne-les-moi : je les ajoute aux séries.
+Les fichiers reçus vont dans `build/debit-model/lomq/export/` (un dossier par archive), puis
+`PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_lomq.py --exports-only`.
 
 ## 2. ARPA Lombardia (surfaces et licence)
 

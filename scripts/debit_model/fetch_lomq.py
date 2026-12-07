@@ -4,7 +4,10 @@
 * discharge (``valore``, m³/s, solar time UTC+1, stamped at the end of the interval) in three
   validated datasets, ``3iu8-z7xf`` (up to 2010, 30-minute values), ``rdbp-83r6`` (2011-2020) and
   ``ujnt-2rtf`` (2021 to 2025), and the real-time one, ``647i-nhxk`` (``stato = VA``; it holds these
-  sensors from 2026-05-08 to the current hour: 2026-01-01 to 2026-05-07 is published nowhere).
+  sensors from 2026-05-08 to the current hour: 2026-01-01 to 2026-05-07 is in no open dataset);
+* that gap: CSV files sent by e-mail by ARPA's request form (daily means, unvalidated; see
+  ``docs/demandes-donnees-2026-12.md``), unzipped under ``<output-dir>/export/``. They only fill the
+  days missing from a series; ``--exports-only`` adds them without downloading anything.
 
 Daily means are computed by the API over the good and estimated quality codes ([GOOD_STATES],
 file "codici_qualità.csv" of the datasets), kept when the day has [MIN_SHARE] of the usual number
@@ -30,6 +33,7 @@ computes the others afterwards. Resumable.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import sqlite3
@@ -97,15 +101,43 @@ def river_names(gpkg: Path, sites: list[dict]) -> dict[str, str]:
     return {code: value[2] for code, value in best.items()}
 
 
+def add_exports(out: Path) -> None:
+    """Days of the request form's files (``Id Sensore, Data-Ora, Valore Medio Giornaliero, …``, -999
+    when missing) that a series does not have yet."""
+    found: dict[str, dict[str, float]] = {}
+    for path in sorted((out / "export").rglob("*.csv")):
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            for row in list(csv.reader(handle))[1:]:
+                value = float(row[2])
+                if value >= 0:
+                    found.setdefault(row[0], {})[row[1][:10].replace("/", "-")] = value * 1000.0
+    for code, days in found.items():
+        target = out / "series" / f"{code}.json"
+        if not target.exists():
+            continue
+        series = json.loads(target.read_text())
+        values = dict(zip(series["dates"], series["q"]))
+        new = {day: round(q, 1) for day, q in days.items() if day not in values}
+        if new:
+            values.update(new)
+            ordered = sorted(values)
+            target.write_text(json.dumps({"code_site": code, "dates": ordered, "q": [values[d] for d in ordered]}))
+        print(f"export {code}: {len(new)} days added", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output-dir", default="build/debit-model/lomq")
     parser.add_argument("--waterways", default="build/debit-model/lomq/lombardy-waterways.gpkg")
     parser.add_argument("--start", default="2000-01-01")
     parser.add_argument("--delay-s", type=float, default=0.5)
+    parser.add_argument("--exports-only", action="store_true", help="only add the export/ files to the series")
     args = parser.parse_args()
     out = Path(args.output_dir)
     (out / "series").mkdir(parents=True, exist_ok=True)
+    if args.exports_only:
+        add_exports(out)
+        return
 
     sensors = get_json(f"{API}/{SENSORS}.json", {"tipologia": "Portata fiume", "$limit": 5000})
     (out / "stations-raw.json").write_text(json.dumps(sensors, ensure_ascii=False))
@@ -126,6 +158,7 @@ def main() -> None:
             sites.append({"code": code, "latitude": float(s["lat"]), "longitude": float(s["lng"]), "label": s["nomestazione"],
                           "river": None, "station": s["idstazione"], "province": s.get("provincia"), "areaKm2": None})
         print(f"[{number}/{len(found)}] {code}", flush=True)
+    add_exports(out)
     rivers = river_names(Path(args.waterways), sites)
     for site in sites:
         site["river"] = rivers.get(site["code"])
