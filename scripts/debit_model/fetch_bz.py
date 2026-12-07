@@ -35,22 +35,18 @@ MAX_DAY_MM = 700.0
 STALE_DAYS = 30
 
 
-def daily(station: str, first_year: int, last_day: date) -> dict[str, float]:
+def day_totals(rows: list[dict], last_day: date) -> dict[str, float]:
+    """The rain of each day that has enough of its slots, up to [last_day]."""
     # day -> {(minute of the day closing the slot (1..1440), CET or CEST: the hour that autumn
     # repeats is two hours of rain): mm}
     slots: dict[date, dict[tuple[int, str], float]] = defaultdict(dict)
-    for year in range(first_year, last_day.year + 1):
-        rows = get_json(f"{API}/timeseries", {
-            "station_code": station, "sensor_code": "N",
-            "date_from": f"{year}0101", "date_to": f"{year + 1}0101",
-        }, timeout=600)
-        for row in rows:
-            if row["VALUE"] is None or row["VALUE"] < 0:
-                continue
-            stamp = datetime.fromisoformat(row["DATE"][:19])
-            day = (stamp - timedelta(seconds=1)).date()
-            minute = stamp.hour * 60 + stamp.minute or 1440
-            slots[day][(minute, row["DATE"][19:])] = float(row["VALUE"])
+    for row in rows:
+        if row["VALUE"] is None or row["VALUE"] < 0:
+            continue
+        stamp = datetime.fromisoformat(row["DATE"][:19])
+        day = (stamp - timedelta(seconds=1)).date()
+        minute = stamp.hour * 60 + stamp.minute or 1440
+        slots[day][(minute, row["DATE"][19:])] = float(row["VALUE"])
     values = {}
     for day, measures in slots.items():
         if day > last_day:
@@ -63,6 +59,19 @@ def daily(station: str, first_year: int, last_day: date) -> dict[str, float]:
         if len(minutes) >= MIN_COVERAGE * 1440 / steps.most_common(1)[0][0] and total <= MAX_DAY_MM:
             values[day.isoformat()] = total
     return values
+
+
+def measures(station: str, date_from: str, date_to: str) -> list[dict]:
+    return get_json(f"{API}/timeseries", {
+        "station_code": station, "sensor_code": "N", "date_from": date_from, "date_to": date_to,
+    }, timeout=600)
+
+
+def daily(station: str, first_year: int, last_day: date) -> dict[str, float]:
+    rows = []
+    for year in range(first_year, last_day.year + 1):
+        rows += measures(station, f"{year}0101", f"{year + 1}0101")
+    return day_totals(rows, last_day)
 
 
 def main() -> None:
