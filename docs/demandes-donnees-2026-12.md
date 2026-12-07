@@ -9,7 +9,7 @@ d'Aoste.
 
 | # | Destinataire | Adresse | Adresse vérifiée sur | Pourquoi | Enjeu |
 |---|---|---|---|---|---|
-| 1 | ARPA Lombardia (formulaire, pas de courriel) | [formulaire](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) | — | débits du 01/01 au 07/05/2026 | Italie |
+| 1 | ARPA Lombardia (formulaire, pas de courriel) | [formulaire](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) | — | débits du 01/01 au 07/05/2026 (**fait**) | Italie |
 | 2 | ARPA Lombardia | dati.idrometeo@arpalombardia.it | [Guida richiesta dati](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/guida-richiesta-dati/) | surfaces des bassins, licence | Italie |
 | 3 | ARPA Piemonte | info.meteo@arpa.piemonte.it | [formulaire horaire](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_hh_idro_2024.php) | débits depuis le 01/01/2026 | Italie |
 | 4 | ARPAL Liguria | info@arpal.liguria.it | **non lue par moi** (le site refuse ; vue dans un résultat de recherche) | licence, non vérifiée à ce jour | Italie |
@@ -23,7 +23,7 @@ d'Aoste.
 
 Aussi, sans courriel : clé [AEMET OpenData](https://opendata.aemet.es/centrodedescargas/altaUsuario) (facultatif, remplace un miroir).
 
-## 1. ARPA Lombardia : le formulaire (à faire en premier)
+## 1. ARPA Lombardia : le formulaire (fait le 07/12)
 
 À remplir à la main : il se termine par un CAPTCHA. Il envoie les fichiers à l'adresse saisie en
 une vingtaine de minutes, avec les débits **non validés**. Vérifié le 07/12 dans ses listes : les 35
@@ -37,7 +37,7 @@ capteurs y sont, avec des données à partir du 01/01/2026.
 5 demandes :
 
 - **Demande 1** (reçue et intégrée le 07/12) : ASOLA - v. Carducci [22511] ; BOVEGNO - ponte Zigole [22077] ; CAMERATA CORNELLO - via Orbrembo 37 [22515] ; CAPRIOLO - SP12 [22078] ; CASTELLANZA - C.so G. Matteotti [10800] ; CASTIGLIONE OLONA - v. XXIV Maggio [22524] ; CAVARIA CON PREMEZZO - v. Cantalupa [22517]
-- **Demande 2** (**à faire**) : CENE - Ponte [22519] ; CHIAVENNA - Inferno [22512] ; GAMBOLÒ - via Roma [22521] ; GANDELLINO - Grabiasca [22518] ; GAVARDO - SP 116 [10798] ; GERA LARIO - Fuentes [10797] ; LAINATE - SP 109 [22525]
+- **Demande 2** (reçue et intégrée le 07/12) : CENE - Ponte [22519] ; CHIAVENNA - Inferno [22512] ; GAMBOLÒ - via Roma [22521] ; GANDELLINO - Grabiasca [22518] ; GAVARDO - SP 116 [10798] ; GERA LARIO - Fuentes [10797] ; LAINATE - SP 109 [22525]
 - **Demande 3** (reçue et intégrée le 07/12) : LESMO - Peregallo [10803] ; LODI - v. X Maggio [10799] ; MEZZANA BIGLI - Passerella [22534] ; MILANO - v.Feltre [10804] ; MOLTENO - Cimitero [22516] ; OLGINATE - S.Maria Lavello [10805] ; OPERA - Ponte Matteotti [22531]
 - **Demande 4** (reçue et intégrée le 07/12) : ORIO LITTA - v.Francigena [22537] ; PONTI SUL MINCIO - Monzambano [22030] ; SALERANO SUL LAMBRO - SP115 [22522] ; SEVESO - c.so Isonzo [22587] ; SONCINO - v. Brescia [22028] ; SONDALO - Le Prese [10793] ; SONDRIO - Ponte Eifell [10794]
 - **Demande 5** (reçue et intégrée le 07/12) : TEGLIO - S. Giacomo [22520] ; TIRANO - Via Poschiavino [22532] ; TRESCORE BALNEARIO - V. Cherio [22588] ; VIGEVANO - SS494 [22027]

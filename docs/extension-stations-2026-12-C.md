@@ -23,7 +23,7 @@ capteurs lombards, par exemple).
 
 | Source | Historique validé jusqu'au | Temps réel | Trou à ce jour |
 |---|---|---|---|
-| Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | 01/01 au 07/05/2026 (25 stations sur 32 comblées par le formulaire) |
+| Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | comblé le 07/12 par le formulaire (32 stations ; voir plus bas) |
 | Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026 |
 | Autriche | 31/12/2023 | valeur courante seulement (249 des 624 stations) | depuis le 01/01/2024 |
 | Slovénie | 31/12/2024 | 30 jours glissants, horaire (167 stations) | 01/01/2025 au 06/11/2026 |
@@ -44,8 +44,9 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
   l'ARPA](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) envoie par
   courriel les débits non validés (protégé par un CAPTCHA, à remplir à la main). Premier export reçu
   le 07/12 : 7 stations, 118 à 126 des 126 jours du trou, 08 et 09/05 identiques au temps réel à
-  0,01 m³/s près. Quatre exports sur cinq intégrés (25 stations) ; reste la demande 2. Orio Litta
-  (70 jours) et la Certesa (89 jours) ne sont que partiellement couvertes à la source. Démarche et courriels : `demandes-donnees-2026-12.md`.
+  0,01 m³/s près. Les cinq exports sont intégrés (32 stations). Couverture partielle à la
+  source : Chiavenna (2 jours), Orio Litta (70), la Certesa (89), Cene (96) ; les 28 autres ont au
+  moins 100 des 126 jours. Démarche et courriels : `demandes-donnees-2026-12.md`.
 - **Autriche et Slovénie** : trous non comblés, volontairement. Pour 0,6 % des comptes rendus,
   gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
   Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).
