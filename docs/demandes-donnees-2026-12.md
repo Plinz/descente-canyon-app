@@ -24,15 +24,22 @@ Aussi, sans courriel : clé [AEMET OpenData](https://opendata.aemet.es/centroded
 
 ## 1. ARPA Lombardia : le formulaire (à faire en premier)
 
-Il envoie les fichiers à ton adresse en une vingtaine de minutes, avec les débits **non validés**.
-Demander le paramètre « Portata », valeurs **journalières**, du 01/01/2026 au 09/05/2026, CSV,
-7 stations au plus par demande, soit 5 demandes :
+À remplir à la main : il se termine par un CAPTCHA. Il envoie les fichiers à l'adresse saisie en
+une vingtaine de minutes, avec les débits **non validés**. Vérifié le 07/12 dans ses listes : les 35
+capteurs y sont, avec des données à partir du 01/01/2026.
 
-1. Adda - Gera Lario Fuentes ; Adda - Lodi v. X Maggio ; Adda - Olginate S.Maria Lavello ; Adda - Sondalo Le Prese ; Adda - Teglio S. Giacomo ; Bevera - Molteno Cimitero ; Certesa - Seveso c.so Isonzo
-2. Fiume Brembo - Camerata Cornello via Orbrembo 37 ; Fiume Cherio - Trescore Balneario V. Cherio ; Fiume Chiese - Asola v. Carducci ; Fiume Chiese - Gavardo SP 116 ; Fiume Mella - Bovegno ponte Zigole ; Fiume Mincio - Ponti sul Mincio Monzambano ; Fiume Ticino - Vigevano SS494
-3. Lambro - Lesmo Peregallo ; Lambro - Milano v.Feltre ; Lambro - Orio Litta v.Francigena ; Lambro - Salerano sul Lambro SP115 ; Liro - Chiavenna Inferno ; Lura - Lainate SP 109 ; Oglio - Capriolo SP12
-4. Oglio - Soncino v. Brescia ; Olona - Castellanza C.so G. Matteotti ; Olona - Castiglione Olona v. XXIV Maggio ; Opera Ponte Matteotti ; Serio - Cene Ponte ; Serio - Gandellino Grabiasca ; Torrente Agogna - Mezzana Bigli Passerella
-5. Torrente Arno - Cavaria con Premezzo v. Cantalupa ; Torrente Mallero - Sondrio Ponte Eifell ; Torrente Poschiavino - Tirano Via Poschiavino ; Torrente Terdoppio - Gambolò via Roma
+1. Provincia et Località : laisser « Seleziona » ; Tipologia : « Portata fiume ».
+2. Surligner les capteurs d'un groupe (le numéro est entre crochets) et les ajouter, 7 au plus.
+3. Data Dal 01/01/2026, Data Al 09/05/2026 ; Aggregazione « Giornaliera » ; Formato « CSV ».
+4. Email (deux fois), CAPTCHA, envoyer.
+
+5 demandes :
+
+- **Demande 1** : ASOLA - v. Carducci [22511] ; BOVEGNO - ponte Zigole [22077] ; CAMERATA CORNELLO - via Orbrembo 37 [22515] ; CAPRIOLO - SP12 [22078] ; CASTELLANZA - C.so G. Matteotti [10800] ; CASTIGLIONE OLONA - v. XXIV Maggio [22524] ; CAVARIA CON PREMEZZO - v. Cantalupa [22517]
+- **Demande 2** : CENE - Ponte [22519] ; CHIAVENNA - Inferno [22512] ; GAMBOLÒ - via Roma [22521] ; GANDELLINO - Grabiasca [22518] ; GAVARDO - SP 116 [10798] ; GERA LARIO - Fuentes [10797] ; LAINATE - SP 109 [22525]
+- **Demande 3** : LESMO - Peregallo [10803] ; LODI - v. X Maggio [10799] ; MEZZANA BIGLI - Passerella [22534] ; MILANO - v.Feltre [10804] ; MOLTENO - Cimitero [22516] ; OLGINATE - S.Maria Lavello [10805] ; OPERA - Ponte Matteotti [22531]
+- **Demande 4** : ORIO LITTA - v.Francigena [22537] ; PONTI SUL MINCIO - Monzambano [22030] ; SALERANO SUL LAMBRO - SP115 [22522] ; SEVESO - c.so Isonzo [22587] ; SONCINO - v. Brescia [22028] ; SONDALO - Le Prese [10793] ; SONDRIO - Ponte Eifell [10794]
+- **Demande 5** : TEGLIO - S. Giacomo [22520] ; TIRANO - Via Poschiavino [22532] ; TRESCORE BALNEARIO - V. Cherio [22588] ; VIGEVANO - SS494 [22027]
 
 La même page donne la pluie (trou de mars-avril 2026 vu dans `build/debit-model/arpalom/`).
 Quand tu as les fichiers, donne-les-moi : je les ajoute aux séries.

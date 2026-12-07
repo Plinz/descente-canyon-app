@@ -42,7 +42,7 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
 - **Lombardie** : vérifié aussi sur `i95f-5avh`, aucun de nos capteurs n'a de valeur du
   02/01 au 07/05/2026. En revanche le [formulaire de
   l'ARPA](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) envoie par
-  courriel les débits non validés (non testé). Démarche et courriels : `demandes-donnees-2026-12.md`.
+  courriel les débits non validés (protégé par un CAPTCHA, à remplir à la main). Démarche et courriels : `demandes-donnees-2026-12.md`.
 - **Autriche et Slovénie** : trous non comblés, volontairement. Pour 0,6 % des comptes rendus,
   gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
   Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).
