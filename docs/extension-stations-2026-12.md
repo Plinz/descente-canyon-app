@@ -349,6 +349,25 @@ partagé par `meteofrance`/`runtime_inputs`), `build_dataset.py --extra-rain ARP
 `none`). Prochaine étape : convention horaire (heure solaire UTC+1 ?) par corrélation, puis test
 v13e contre v13f (même chose + Lombardie, nouveau `--rain-cache`), puis lecteur serveur.
 
+### Passe complète (décidée le 07/12 par l'utilisateur)
+
+Plutôt qu'un test par région : récupérer d'un coup toutes les sources restantes (pluie et débits,
+pour tous les canyons de la base), puis **un seul jeu `dataset-v14`, un seul walk-forward contre
+`walkforward-v13e`**, lu par groupes disjoints (une région = un groupe, plus ses voisins d'autres
+pays pour voir une éventuelle gêne, comme l'ARPAP chez les canyons français). Un réseau dont le
+groupe se dégrade est retiré avant l'entraînement final ; les lecteurs serveur ne sont écrits que
+pour les réseaux gardés.
+
+Récupération en parallèle (sessions séparées, notes de chacune dans
+`docs/extension-stations-2026-12-<lot>.md` pour éviter les conflits) :
+
+| Lot | Sources | Préfixes / dossiers |
+|---|---|---|
+| A | Italie nord-est et Alpes : Frioul-Vénétie julienne, Vénétie, Trentin, Haut-Adige, Val d'Aoste (pluie) | `FVG_`, `ARPAV_`, `TN_`, `BZ_`, `VDA_` |
+| B | Sardaigne, Catalogne (Meteocat XEMA), Autriche (GeoSphere), Slovénie (ARSO) (pluie) | `SAR_`, `XEMA_`, `GSA_`, `ARSO_` |
+| C | Débits : Lombardie (35 capteurs), Piémont (temps réel + historique), Autriche, Slovénie | dossiers comme `bafu/` |
+| — | Déjà récupérés : Lombardie (`ARPALOM_`), Ligurie (`ARPAL_`, jour UTC) | branchés |
+
 ### Incidents
 
 - 06/12 (après-midi) : deux autres redémarrages de session ; les calculs détachés ont survécu.
