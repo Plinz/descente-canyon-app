@@ -109,9 +109,10 @@ Objet : Condizioni di riutilizzo dei dati OMIRL e delle serie pluviometriche
 
 ## 5. Région Frioul-Vénétie julienne, Unité hydrographique
 
-Avant d'écrire : la [banque de données de la Région](https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/link/Rete_di_monitoraggio)
-est gratuite après inscription, mais répondait « erreur 500 » le 07/12. Si elle revient, elle évite
-ce courriel. La Région publie aussi un
+La [banque de données de la Région](https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/link/Rete_di_monitoraggio)
+est en ligne par intermittence (erreurs 500) et sans inscription, mais s'arrête en 2012 : aucun
+pluviomètre n'y a de données à partir de 2013 (vérifié le 07/12 avec son filtre par dates).
+La Région publie aussi un
 [modèle de demande](https://www.regione.fvg.it/rafvg/export/sites/default/RAFVG/ambiente-territorio/tutela-ambiente-gestione-risorse-naturali/FOGLIA205/modulistica/modello_richiesta_dati.pdf)
 (PDF, à joindre si on te le demande ; il exige nom, adresse, commune et téléphone).
 
@@ -123,15 +124,17 @@ Objet : Richiesta dati pluviometrici giornalieri (rete regionale e Protezione Ci
 > pratica il torrentismo. L'applicazione stima la portata nelle forre per aiutare a decidere se è sicuro
 > scendere; la stima è calcolata a partire dalla pioggia e dalle stazioni idrometriche.
 >
-> La banca dati idrometeorologica online non risponde (errore 500). Vi chiedo, per tutti i pluviometri
-> della rete regionale e della Protezione Civile del Friuli Venezia Giulia:
+> Nella vostra banca dati idrometeorologica online non trovo dati pluviometrici successivi al 2012. Vi
+> chiedo, per tutti i pluviometri della rete regionale e della Protezione Civile del Friuli Venezia
+> Giulia:
 >
-> 1. le precipitazioni giornaliere dal 01/01/2015 a oggi, anche non validate, preferibilmente in CSV;
+> 1. le precipitazioni giornaliere dal 01/01/2015 (se possibile dal 2012) a oggi, anche non validate,
+>    preferibilmente in CSV;
 > 2. codici, nomi, coordinate e quota delle stazioni;
 > 3. la convenzione del giorno (orario di inizio e fine, ora solare o UTC);
 > 4. le condizioni di riutilizzo e la dicitura da usare per la fonte.
 >
-> In alternativa, se la banca dati torna disponibile, vi prego di indicarmi l'indirizzo per registrarmi.
+> Se questi dati sono già scaricabili altrove, vi prego di indicarmi dove.
 >
 > Grazie per il vostro lavoro e per la risposta.
 > Cordiali saluti,
