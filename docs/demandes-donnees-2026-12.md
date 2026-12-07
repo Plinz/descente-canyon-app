@@ -4,20 +4,21 @@ Remplace `[Nom]` (ou équivalent) par ta signature. Rien n'a été envoyé.
 
 ## Ordre conseillé
 
+Déjà réglés, rien à envoyer : accord du LREC (Madère) et historique de la Vallée d'Aoste.
+
 | # | Destinataire | Adresse | Adresse vérifiée sur | Pourquoi | Enjeu |
 |---|---|---|---|---|---|
 | 1 | ARPA Lombardia (formulaire, pas de courriel) | [formulaire](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) | — | débits du 01/01 au 07/05/2026 | Italie |
-| 2 | LREC Madère | lrec@madeira.gov.pt | [lrec.pt](https://www.lrec.pt/) | autorisation + positions des pluviomètres | 338 comptes rendus |
-| 3 | ARPA Lombardia | dati.idrometeo@arpalombardia.it | [Guida richiesta dati](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/guida-richiesta-dati/) | surfaces des bassins, licence | Italie |
-| 4 | ARPA Piemonte | info.meteo@arpa.piemonte.it | [formulaire horaire](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_hh_idro_2024.php) | débits depuis le 01/01/2026 | Italie |
-| 5 | ARPAL Liguria | info@arpal.liguria.it | **non lue par moi** (le site refuse ; vue dans un résultat de recherche) | licence, non vérifiée à ce jour | Italie |
-| 6 | ARPA FVG | meteo@arpa.fvg.it (copie urp@arpa.fvg.it) | [arpa.fvg.it](https://www.arpa.fvg.it/contatti/) | accord pour afficher les données de moins de 24 h | leurs conditions l'exigent |
-| 7 | Vallée d'Aoste (formulaire) | [formulaire](https://presidi2.regione.vda.it/str_dataview_download) | — | historique (30 jours seulement aujourd'hui) | Italie |
-| 8 | DRA Açores | info.dra@azores.gov.pt (copie info.sraac@azores.gov.pt) | [gov.pt](https://www.gov.pt/entidades/direcao-regional-do-ambiente), [fiche du réseau](https://sma.idea.azores.gov.pt/geonetwork/static/api/records/7db2640e-6e1a-4239-bf26-0711cd5273e3) | accès REDEHIDRO | 92 comptes rendus (Flores) |
-| 9 | Observatoire d'Athènes | lagouvar@noa.gr (copie kotroni@noa.gr) | [iersd.noa.gr](https://www.iersd.noa.gr/en/weather-forecast-and-observation-meteo-gr/) | autorisation meteo.gr | Grèce continentale, ~130 comptes rendus |
-| 10 | ARPAS Sardaigne | opendata@arpa.sardegna.it | ils ont déjà répondu | pluie 2024-2026 | test des comptes rendus récents |
-| 11 | ARSO Slovénie (facultatif) | gp.arso@gov.si | [gov.si](https://www.gov.si/drzavna-uprava/organi-v-sestavi/agencija-za-okolje/) | débits depuis 2025, licence | 52 comptes rendus |
-| 12 | Hydrographie autrichienne (facultatif) | wasserhaushalt@bmluk.gv.at | [bmluk.gv.at](https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/der-weg-zu-den-daten/Datenbestand_Bezug.html) | débits depuis 2024 | 139 comptes rendus |
+| 2 | ARPA Lombardia | dati.idrometeo@arpalombardia.it | [Guida richiesta dati](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/guida-richiesta-dati/) | surfaces des bassins, licence | Italie |
+| 3 | ARPA Piemonte | info.meteo@arpa.piemonte.it | [formulaire horaire](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_hh_idro_2024.php) | débits depuis le 01/01/2026 | Italie |
+| 4 | ARPAL Liguria | info@arpal.liguria.it | **non lue par moi** (le site refuse ; vue dans un résultat de recherche) | licence, non vérifiée à ce jour | Italie |
+| 5 | ARPA FVG | meteo@arpa.fvg.it (copie urp@arpa.fvg.it) | [arpa.fvg.it](https://www.arpa.fvg.it/contatti/) | accord pour afficher les données de moins de 24 h | leurs conditions l'exigent |
+| 6 | DRA Açores | info.dra@azores.gov.pt (copie info.sraac@azores.gov.pt) | [gov.pt](https://www.gov.pt/entidades/direcao-regional-do-ambiente), [fiche du réseau](https://sma.idea.azores.gov.pt/geonetwork/static/api/records/7db2640e-6e1a-4239-bf26-0711cd5273e3) | accès REDEHIDRO | 92 comptes rendus (Flores) |
+| 7 | Observatoire d'Athènes | lagouvar@noa.gr (copie kotroni@noa.gr) | [iersd.noa.gr](https://www.iersd.noa.gr/en/weather-forecast-and-observation-meteo-gr/) | autorisation meteo.gr | Grèce continentale, ~130 comptes rendus |
+| 8 | ARPAS Sardaigne | opendata@arpa.sardegna.it | ils ont déjà répondu | pluie 2024-2026 | test des comptes rendus récents |
+| 9 | ARSO Slovénie (facultatif) | gp.arso@gov.si | [gov.si](https://www.gov.si/drzavna-uprava/organi-v-sestavi/agencija-za-okolje/) | débits depuis 2025, licence | 52 comptes rendus |
+| 10 | Hydrographie autrichienne (facultatif) | wasserhaushalt@bmluk.gv.at | [bmluk.gv.at](https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/der-weg-zu-den-daten/Datenbestand_Bezug.html) | débits depuis 2024 | 139 comptes rendus |
+| 11 | LREC Madère (facultatif) | lrec@madeira.gov.pt | [lrec.pt](https://www.lrec.pt/) | coordonnées des stations (accord de réutilisation déjà reçu) | positions aujourd'hui déduites de leur carte |
 
 Aussi, sans courriel : clé [AEMET OpenData](https://opendata.aemet.es/centrodedescargas/altaUsuario) (facultatif, remplace un miroir).
 
@@ -36,28 +37,7 @@ Demander le paramètre « Portata », valeurs **journalières**, du 01/01/2026 a
 La même page donne la pluie (trou de mars-avril 2026 vu dans `build/debit-model/arpalom/`).
 Quand tu as les fichiers, donne-les-moi : je les ajoute aux séries.
 
-## 2. LREC (Madère)
-
-Objet : Pedido de autorização para reutilizar dados de precipitação
-
-> Exmos. Senhores,
->
-> Desenvolvo a Descente-Canyon (https://dc-app.fr), uma aplicação Android gratuita e sem publicidade para
-> praticantes de canyoning. A aplicação estima o caudal nas ribeiras, a partir da chuva observada, para
-> ajudar a decidir se é seguro descer. Muitas das ribeiras percorridas ficam na Madeira.
->
-> Os dados meteorológicos publicados em lrec.pt (Dados Meteorológicos) seriam muito úteis, mas não
-> encontrei uma licença de reutilização. Poderiam indicar-me:
->
-> 1. se autorizam a utilização da precipitação (histórico e valores recentes), com indicação da fonte
->    «LREC»;
-> 2. as coordenadas das estações;
-> 3. a forma de acesso que preferem (frequência dos pedidos, ficheiro, API).
->
-> Com os melhores cumprimentos,
-> [Nome]
-
-## 3. ARPA Lombardia (surfaces et licence)
+## 2. ARPA Lombardia (surfaces et licence)
 
 Objet : Superficie dei bacini delle stazioni di portata e condizioni di riutilizzo
 
@@ -79,7 +59,7 @@ Objet : Superficie dei bacini delle stazioni di portata e condizioni di riutiliz
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 4. ARPA Piemonte
+## 3. ARPA Piemonte
 
 Objet : Portate giornaliere 2026
 
@@ -100,7 +80,7 @@ Objet : Portate giornaliere 2026
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 5. ARPAL Liguria
+## 4. ARPAL Liguria
 
 Objet : Condizioni di riutilizzo dei dati OMIRL e delle serie pluviometriche
 
@@ -118,7 +98,7 @@ Objet : Condizioni di riutilizzo dei dati OMIRL e delle serie pluviometriche
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 6. ARPA FVG
+## 5. ARPA FVG
 
 Objet : Richiesta di accordo per l'uso dei dati in tempo reale
 
@@ -137,13 +117,7 @@ Objet : Richiesta di accordo per l'uso dei dati in tempo reale
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 7. Vallée d'Aoste : champ « motif » du formulaire
-
-> Stima gratuita della portata nelle forre per la sicurezza di chi pratica il torrentismo (applicazione
-> Descente-Canyon, https://dc-app.fr). Richiedo la precipitazione giornaliera dei pluviometri dal 2015,
-> con citazione della fonte.
-
-## 8. Direção Regional do Ambiente (Açores)
+## 6. Direção Regional do Ambiente (Açores)
 
 Objet : Acesso aos dados de precipitação da REDEHIDRO
 
@@ -159,7 +133,7 @@ Objet : Acesso aos dados de precipitação da REDEHIDRO
 > Com os melhores cumprimentos,
 > [Nome]
 
-## 9. National Observatory of Athens
+## 7. National Observatory of Athens
 
 Subject: Permission to use NOANN rainfall data in a free canyoning safety app
 
@@ -176,7 +150,7 @@ Subject: Permission to use NOANN rainfall data in a free canyoning safety app
 > Kind regards,
 > [Name]
 
-## 10. ARPAS Sardaigne
+## 8. ARPAS Sardaigne
 
 Objet : Dati di pioggia giornaliera 2024-2026
 
@@ -190,7 +164,7 @@ Objet : Dati di pioggia giornaliera 2024-2026
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 11. ARSO (Slovénie)
+## 9. ARSO (Slovénie)
 
 Subject: Daily discharge data since 2025 and reuse conditions
 
@@ -207,7 +181,7 @@ Subject: Daily discharge data since 2025 and reuse conditions
 > Kind regards,
 > [Name]
 
-## 12. Hydrographie autrichienne
+## 10. Hydrographie autrichienne
 
 Betreff: Tagesmittel des Durchflusses ab 2024
 
@@ -220,3 +194,18 @@ Betreff: Tagesmittel des Durchflusses ab 2024
 >
 > Mit freundlichen Grüßen
 > [Name]
+
+## 11. LREC (Madère) : coordonnées seulement
+
+Réponds de préférence au courriel par lequel ils ont donné leur accord.
+
+Objet : Coordenadas das estações meteorológicas
+
+> Exmos. Senhores,
+>
+> Agradeço novamente a autorização para usar a precipitação publicada em lrec.pt na Descente-Canyon.
+> A página não indica a posição das estações: seria possível enviar-me as coordenadas (latitude,
+> longitude e altitude)?
+>
+> Com os melhores cumprimentos,
+> [Nome]
