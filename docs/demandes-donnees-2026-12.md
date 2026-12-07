@@ -76,7 +76,7 @@ Objet : Superficie dei bacini delle stazioni di portata e condizioni di riutiliz
 données depuis le 01/01/2025, envoyées en CSV en 15 minutes au plus, 8 stations par envoi, somme
 anti-spam à saisir à la main. Paramètre « Altezza idrometrica », période 01/01/2026 à la veille,
 format csv. Le fichier ne contient que les hauteurs d'eau ; `fetch_pieq.py` les convertit.
-**Envoi 1 reçu et intégré le 07/12.** `build/debit-model/pieq/formulaire.js`, collé dans la console
+**Envois 1 et 2 reçus et intégrés le 07/12.** `build/debit-model/pieq/formulaire.js`, collé dans la console
 du navigateur, préremplit les autres (`remplir(2)`…). Poser les zips reçus à la racine.
 
 Envois (sans les stations dont la courbe de tarage n'est pas utilisable) :
