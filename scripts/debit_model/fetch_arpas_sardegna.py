@@ -4,7 +4,8 @@
   positions in some of them; published on the "Rete meteo ARPAS" hub under CC BY 4.0. Nothing was
   published for 2024 onwards in December 2026: the history has that hole;
 * ``Letture_centraline``: the last 7 days of every station (``day1``..``day7``, ``pcg1``..``pcg7``),
-  updated every day, what the server would read. No licence is stated on this layer.
+  updated every day, what the server would read. No licence is stated on this layer;
+  ARPAS authorised its use by e-mail (free app, safety purpose).
 
 Only the gauges with a rain value in the last 7 days are kept. Positions come from the yearly tables
 (the stations layer of the dashboard forbids redistribution and is not read).

@@ -69,11 +69,12 @@ Rien à décaler.
 - Couches ArcGIS publiques (`services6.arcgis.com/VdOe78ROZ6pyB2c8`) : une table par année
   (2016-2023, pluie `PCG`) et `Letture_centraline` (7 derniers jours, `pcg1`..`pcg7`, mise à jour
   chaque jour).
-- Licence : l'historique est publié sur le portail « Rete meteo ARPAS » en CC BY 4.0. **Le flux des
-  7 jours n'affiche aucune licence**, et la couche des stations du même tableau de bord porte
-  « vietata la divulgazione senza preventiva autorizzazione » (diffusion interdite sans
-  autorisation). Le script ne la lit pas : les positions viennent des tables annuelles. À éclaircir
-  avec ARPAS (`opendata@arpa.sardegna.it`) avant une mise en service.
+- Licence : l'historique est publié sur le portail « Rete meteo ARPAS » en CC BY 4.0. Le flux des
+  7 jours n'affiche pas de licence, mais **ARPAS a autorisé son utilisation par e-mail** (réponse
+  reçue par l'auteur de l'app, signalée le 07/12/2026) : l'app est gratuite et les données servent à
+  la sécurité. Citer ARPAS dans les crédits. La couche des stations du tableau de bord porte
+  « vietata la divulgazione senza preventiva autorizzazione » ; le script ne la lit pas, les
+  positions viennent des tables annuelles.
 - **Rien de publié pour 2024, 2025 et 2026.** Pour un test sur les comptes rendus depuis 2023, seule
   l'année 2023 est couverte. En service, le flux des 7 jours suffit.
 - 177 pluviomètres du flux, tous avec un historique. 2016 est presque vide pour eux (216
