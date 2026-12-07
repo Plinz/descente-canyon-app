@@ -11,10 +11,10 @@ débits journaliers depuis 2000.
 
 | Dossier | Source | Stations | Série commencée au plus tard en 2010 | Jours (médiane) | Surfaces : officielles / MNT / aucune |
 |---|---|---|---|---|---|
-| `lomq` | ARPA Lombardia | 35 | 16 | 5 286 | 0 / 29 / 6 |
+| `lomq` | ARPA Lombardia | 35 | 16 | 5 286 | 0 / 34 / 1 |
 | `pieq` | ARPA Piemonte | 135 | 125 | 7 076 | 133 / 2 / 0 |
 | `ehyd` | eHYD (Autriche) | 624 | 604 | 8 766 | 612 / 2 / 10 |
-| `arsoq` | ARSO (Slovénie) | 183 | 140 | 8 698 | 122 / 36 / 25 |
+| `arsoq` | ARSO (Slovénie) | 183 | 140 | 8 698 | 122 / 43 / 18 |
 
 Les stations qui commencent après 2010 n'ont pas d'historique plus ancien à la source (19 des 35
 capteurs lombards, par exemple).
@@ -40,8 +40,9 @@ Comptes rendus depuis 2023 (observations du 13/10/2026) : France 24 635, Espagne
 Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
 
 - **Lombardie** : vérifié aussi sur `i95f-5avh`, aucun de nos capteurs n'a de valeur du
-  02/01 au 07/05/2026. L'ARPA reçoit les demandes de débits à `dati.idrometeo@arpalombardia.it`
-  (adresse vue dans un résultat de recherche sur leur page de demande de données, non vérifiée).
+  02/01 au 07/05/2026. En revanche le [formulaire de
+  l'ARPA](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) envoie par
+  courriel les débits non validés (non testé). Démarche et courriels : `demandes-donnees-2026-12.md`.
 - **Autriche et Slovénie** : trous non comblés, volontairement. Pour 0,6 % des comptes rendus,
   gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
   Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).
@@ -49,7 +50,7 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
 ### Conséquences avant le test v14
 
 - `river_gauges.usable` demande au moins 3 ans et un dernier jour ≥ 01/10/2025
-  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 27, `pieq` 104, `arsoq` 147,
+  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 32, `pieq` 104, `arsoq` 152,
   **`ehyd` 0**. Toute l'Autriche serait écartée sans une règle propre.
 - `pieq` et `arsoq` passent cette règle grâce à quelques jours de temps réel, malgré un trou de
   11 à 23 mois.
@@ -84,17 +85,27 @@ GeoSphere Autriche n'a pas été utilisé pour les débits : l'eHYD les donne av
 
 **Slovénie** : surfaces officielles de la publication ARSO « Povratne dobe velikih in malih
 pretokov » (novembre 2013, tableau 1), recopiées dans `scripts/debit_model/arso_station_areas.csv`
-(`areaSource: "arso"`, 122 stations). Les 36 surfaces MNT restantes (stations absentes du tableau)
-sont fausses d'un facteur 2 ou plus environ une fois sur cinq d'après la comparaison ci-dessus.
-Restent sans surface : 13 stations karstiques pour lesquelles l'ARSO n'en donne pas, Sora à
-Medvode II (accrochée à la Save), 11 rejetées par le calcul.
+(`areaSource: "arso"`, 122 stations). 36 autres viennent du MNT simple (`areaSource: "dem"`), faux
+d'un facteur 2 ou plus environ une fois sur cinq d'après la comparaison ci-dessus.
+
+**Surfaces manquantes, reprises le 07/12** : `gauge_areas_burned.py` grave les rivières OSM dans le
+MNT et accroche chaque station au cours d'eau qui porte son nom. Sur 113 stations slovènes de surface
+connue : erreur médiane 3 %, 78 % à moins de 20 %, 94 % à moins d'un facteur 2 (contre 5 %, 66 % et
+80 % sans). Pas fiable partout (Bevera à Molteno : 0,6 km²) : utilisé seulement pour les manquantes,
+après contrôle des affluents et des stations voisines. Résultat dans `hand_station_areas.csv`,
+appliqué par `hand_areas.py` (`areaSource: "dem-hand"`) : 5 en Lombardie, 7 en Slovénie.
+
+Restent sans surface :
+- Lombardie : Lura à Lainate (165 km² au relief, douteux : 5 l/s/km² seulement) ;
+- Slovénie : 16 sources ou rivières karstiques (la table donne la surface du relief et une estimation
+  par le bilan, à titre indicatif, non utilisées), un tunnel et un siphon ;
+- Autriche : 10 canaux et dérivations, qui n'ont pas de bassin.
 
 **Lombardie** : toujours **aucune surface officielle**. Les fiches de station du portail SIDRO
 (deux ouvertes) n'en donnent pas, et le champ `AreaBacino` de son bilan hydrique est la surface
-propre du tronçon, pas le bassin amont. Trois surfaces manifestement fausses sont retirées (Lura à
-Lainate, Chiese à Asola, Mincio à Monzambano, ce dernier étant aussi régulé par le lac de Garde) ;
-sans surface aussi : Chiese à Gavardo, Ticino à Vigevano, Lambro à Milan. Les 29 autres ne sont pas
-vérifiées.
+propre du tronçon, pas le bassin amont. Les 29 surfaces du MNT simple ne sont pas vérifiées ; la
+méthode gravée s'en écarte de plus de 20 % pour Terdoppio à Gambolò (379 contre 108), la Certesa
+(97 contre 70) et la Bevera.
 
 `areaSource: "none"` demande à `gauge_areas.py --fill` de laisser la station sans surface.
 

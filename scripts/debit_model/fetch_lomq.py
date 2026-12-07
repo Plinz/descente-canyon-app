@@ -19,8 +19,8 @@ The registry names no river: the nearest named OpenStreetMap river (else stream)
 
 Outputs (``--output-dir``): ``sites.json`` (code, position, label, river, areaKm2) and
 ``series/<code>.json`` (same format as ``fetch_hubeau.py``: dates and litres per second).
-The ARPA gives no basin area: ``gauge_areas.py --fill`` computes them afterwards, except for
-[WRONG_DEM], left without one (``areaSource: "none"``). Resumable.
+The ARPA gives no basin area: ``hand_areas.py`` sets the reviewed ones, ``gauge_areas.py --fill``
+computes the others afterwards. Resumable.
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_lomq.py
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/gauge_areas.py \\
@@ -40,6 +40,7 @@ from pathlib import Path
 
 import numpy as np
 
+import hand_areas
 from http_json import get_json
 from osm_waterways import _wkb_line
 
@@ -52,9 +53,6 @@ REALTIME = "647i-nhxk"
 # or unreliable estimates, "to check", missing, anomalous, no rating curve.
 GOOD_STATES = ["1", "2", "3", "5", "6", "7", "26", "70", "76", "77", "78", "82", "149", "150", "179"]
 MIN_SHARE = 0.75
-# Plausibility check by hand of the DEM areas (Po plain, canals): Lura at Lainate (4.6 km²) and
-# Chiese at Asola (181 km²) far too small, Mincio at Monzambano (below Lake Garda) too large.
-WRONG_DEM = {"22525", "22511", "22030"}
 RIVER_RADIUS_M = 300.0
 
 
@@ -126,14 +124,14 @@ def main() -> None:
             target.write_text(json.dumps({"code_site": code, "dates": days, "q": [round(values[d] * 1000.0, 1) for d in days]}))
         if json.loads(target.read_text())["dates"]:
             sites.append({"code": code, "latitude": float(s["lat"]), "longitude": float(s["lng"]), "label": s["nomestazione"],
-                          "river": None, "station": s["idstazione"], "province": s.get("provincia"), "areaKm2": None,
-                          **({"areaSource": "none"} if code in WRONG_DEM else {})})
+                          "river": None, "station": s["idstazione"], "province": s.get("provincia"), "areaKm2": None})
         print(f"[{number}/{len(found)}] {code}", flush=True)
     rivers = river_names(Path(args.waterways), sites)
     for site in sites:
         site["river"] = rivers.get(site["code"])
         if site["river"]:
             site["label"] = f"{site['river']} - {site['label']}"
+    hand_areas.apply(sites, "lomq")
     (out / "sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
     print(f"{len(sites)} river gauges with a discharge series, {len(rivers)} with a river name", flush=True)
 

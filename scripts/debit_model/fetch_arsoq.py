@@ -14,9 +14,9 @@ Outputs (``--output-dir``): ``sites.json`` (code, position, label, river, areaKm
 keeps the real-time days of the earlier runs (``realtime-days.json``); the archive wins over them.
 Basin areas: ``arso_station_areas.csv``, table 1 of the ARSO publication "Povratne dobe velikih in
 malih pretokov" (November 2013), ``areaSource: "arso"``. Its stations with an empty area are karst
-ones for which ARSO gives none: they, and [WRONG_DEM], get ``areaSource: "none"``. The stations
-absent from the table get one from ``gauge_areas.py --fill`` (karst: the surface catchment can differ
-widely from the real one). Resumable.
+ones for which ARSO gives none. ``hand_areas.py`` sets the reviewed areas of other stations and
+keeps karst and artificial ones out; the rest get one from ``gauge_areas.py --fill`` (karst: the
+surface catchment can differ widely from the real one). Resumable.
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_arsoq.py
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/gauge_areas.py \\
@@ -38,6 +38,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+import hand_areas
 from http_json import USER_AGENT
 
 LIVE = "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml"
@@ -45,8 +46,6 @@ ARCHIVE = "https://vode.arso.gov.si/hidarhiv/pov_arhiv_tab.php"
 RECENT = "https://www.arso.gov.si/vode/podatki/amp/H{code}_t_30.html"
 MIN_HOURS = 18
 AREAS = Path(__file__).with_name("arso_station_areas.csv")
-# Sora at Medvode II: the DEM snaps it to the Sava next to it.
-WRONG_DEM = {"4209"}
 
 
 def get_text(url: str, retries: int = 4) -> str | None:
@@ -109,7 +108,7 @@ def recent_days(code: str) -> dict[str, float]:
 def area_of(code: str, official: dict[str, str]) -> dict:
     if official.get(code):
         return {"areaKm2": float(official[code]), "areaSource": "arso"}
-    if code in official or code in WRONG_DEM:
+    if code in official:
         return {"areaKm2": None, "areaSource": "none"}
     return {"areaKm2": None}
 
@@ -156,6 +155,7 @@ def main() -> None:
         if number % 25 == 0:
             print(f"[{number}/{len(stations)}] stations", flush=True)
     previous.write_text(json.dumps(live))
+    hand_areas.apply(sites, "arsoq")
     (out / "sites.json").write_text(json.dumps(sites, ensure_ascii=False, indent=0))
     print(f"{len(sites)} river gauges with a discharge series, {sum(1 for s in sites if s['realtime'])} with real-time days, "
           f"no archive for {len(no_archive)}: {','.join(no_archive)}", flush=True)

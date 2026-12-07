@@ -1,0 +1,32 @@
+network,code,label,areaKm2,topoKm2,balanceKm2,note
+lomq,10798,Fiume Chiese - Gavardo SP 116,943.4,,,burned DEM; the plain DEM method gave 31
+lomq,22027,Fiume Ticino - Vigevano SS494,6950,,,burned DEM at Turbigo (6605 at the lake outlet); the plain drainage inflates the value at Vigevano (7487)
+lomq,22030,Fiume Mincio - Ponti sul Mincio Monzambano,2339.2,,,"burned DEM; outlet of Lake Garda, regulated flow"
+lomq,10804,Lambro - Milano v.Feltre,345.8,,,burned DEM
+lomq,22511,Fiume Chiese - Asola v. Carducci,1102.4,,,"burned DEM, lowland: less certain"
+lomq,22525,Lura - Lainate SP 109,,165.2,,doubtful: 5 l/s/km2 only with that area
+arsoq,2005,Drava - Črneče,12044.1,,,Austrian DEM (basin starts in Italy)
+arsoq,2160,Drava - Zavrč,14624.6,,,Austrian DEM; most of the flow bypasses the gauge in a hydropower canal
+arsoq,2667,Oplotnica - Perovec,78.1,,,burned DEM
+arsoq,1312,Kobiljski potok - Kobilje I,47.6,,,burned DEM; dry region
+arsoq,3400,Jezernica - Mlino I,9.8,,,"burned DEM; outlet of Lake Bled, artificially fed"
+arsoq,4209,Sora - Medvode II,647.4,,,burned DEM
+arsoq,4445,Kamniška Bistrica - Bišče,383.0,,,burned DEM
+arsoq,3320,Bistrica - Bohinjska Bistrica,,11.3,68,karst: the topographic basin is not the real one
+arsoq,4575,Pšata - Loka,,138.0,27,karst: the topographic basin is not the real one
+arsoq,5030,Ljubljanica - Vrhnika,,881.0,749,karst: the topographic basin is not the real one
+arsoq,5240,Ljubija - Verd I,,0.7,225,karst: the topographic basin is not the real one
+arsoq,5270,Bistra - Bistra I,,1.3,246,karst: the topographic basin is not the real one
+arsoq,5440,Ižica - Ig,,,61,karst: the topographic basin is not the real one
+arsoq,5580,Veliki Obrh - Vrhnika pri Ložu,,3.7,80,karst: the topographic basin is not the real one
+arsoq,5800,Pivka - Prestranek,,211.9,102,karst: the topographic basin is not the real one
+arsoq,5880,Unica - Hasberg,,10.2,804,karst: the topographic basin is not the real one
+arsoq,5910,Malenščica - Malni,,1.7,222,karst: the topographic basin is not the real one
+arsoq,5940,Logaščica - Logatec,,742.5,19,karst: the topographic basin is not the real one
+arsoq,7230,Poltarica - Gradiček,,1.8,50,karst: the topographic basin is not the real one
+arsoq,7488,Ribnica - Prigorica I,,22.5,90,karst: the topographic basin is not the real one
+arsoq,7498,Rakitnica - Blate,,0.2,75,karst: the topographic basin is not the real one
+arsoq,8561,Vipava - Vipava II,,5.2,194,karst: the topographic basin is not the real one
+arsoq,9100,Bistrica - Ilirska Bistrica,,1.8,67,karst: the topographic basin is not the real one
+arsoq,3105,Karavanke iztok - Hrušica,,,,tunnel drainage: no basin
+arsoq,3370,Natega - Mlino,,,,siphon from Lake Bled: no basin
