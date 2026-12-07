@@ -4,7 +4,8 @@ Remplace `[Nom]` (ou équivalent) par ta signature. Rien n'a été envoyé.
 
 ## Ordre conseillé
 
-Déjà réglés, rien à envoyer : accord du LREC (Madère) et historique de la Vallée d'Aoste.
+Déjà réglés, rien à envoyer : accord du LREC (Madère), accord d'ARPA FVG et historique de la Vallée
+d'Aoste.
 
 | # | Destinataire | Adresse | Adresse vérifiée sur | Pourquoi | Enjeu |
 |---|---|---|---|---|---|
@@ -12,7 +13,7 @@ Déjà réglés, rien à envoyer : accord du LREC (Madère) et historique de la 
 | 2 | ARPA Lombardia | dati.idrometeo@arpalombardia.it | [Guida richiesta dati](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/guida-richiesta-dati/) | surfaces des bassins, licence | Italie |
 | 3 | ARPA Piemonte | info.meteo@arpa.piemonte.it | [formulaire horaire](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_hh_idro_2024.php) | débits depuis le 01/01/2026 | Italie |
 | 4 | ARPAL Liguria | info@arpal.liguria.it | **non lue par moi** (le site refuse ; vue dans un résultat de recherche) | licence, non vérifiée à ce jour | Italie |
-| 5 | ARPA FVG | meteo@arpa.fvg.it (copie urp@arpa.fvg.it) | [arpa.fvg.it](https://www.arpa.fvg.it/contatti/) | accord pour afficher les données de moins de 24 h | leurs conditions l'exigent |
+| 5 | Région Frioul, Unité hydrographique | idrografico@regione.fvg.it | [Reti di monitoraggio](https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/tutela-ambiente-gestione-risorse-naturali/FOGLIA205/) | historique de 136 pluviomètres du temps réel (70 au-dessus de 400 m) | Italie |
 | 6 | DRA Açores | info.dra@azores.gov.pt (copie info.sraac@azores.gov.pt) | [gov.pt](https://www.gov.pt/entidades/direcao-regional-do-ambiente), [fiche du réseau](https://sma.idea.azores.gov.pt/geonetwork/static/api/records/7db2640e-6e1a-4239-bf26-0711cd5273e3) | accès REDEHIDRO | 92 comptes rendus (Flores) |
 | 7 | Observatoire d'Athènes | lagouvar@noa.gr (copie kotroni@noa.gr) | [iersd.noa.gr](https://www.iersd.noa.gr/en/weather-forecast-and-observation-meteo-gr/) | autorisation meteo.gr | Grèce continentale, ~130 comptes rendus |
 | 8 | ARPAS Sardaigne | opendata@arpa.sardegna.it | ils ont déjà répondu | pluie 2024-2026 | test des comptes rendus récents |
@@ -105,9 +106,15 @@ Objet : Condizioni di riutilizzo dei dati OMIRL e delle serie pluviometriche
 > Cordiali saluti,
 > [Nome Cognome]
 
-## 5. ARPA FVG
+## 5. Région Frioul-Vénétie julienne, Unité hydrographique
 
-Objet : Richiesta di accordo per l'uso dei dati in tempo reale
+Avant d'écrire : la [banque de données de la Région](https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/link/Rete_di_monitoraggio)
+est gratuite après inscription, mais répondait « erreur 500 » le 07/12. Si elle revient, elle évite
+ce courriel. La Région publie aussi un
+[modèle de demande](https://www.regione.fvg.it/rafvg/export/sites/default/RAFVG/ambiente-territorio/tutela-ambiente-gestione-risorse-naturali/FOGLIA205/modulistica/modello_richiesta_dati.pdf)
+(PDF, à joindre si on te le demande ; il exige nom, adresse, commune et téléphone).
+
+Objet : Richiesta dati pluviometrici giornalieri (rete regionale e Protezione Civile)
 
 > Buongiorno,
 >
@@ -115,10 +122,15 @@ Objet : Richiesta di accordo per l'uso dei dati in tempo reale
 > pratica il torrentismo. L'applicazione stima la portata nelle forre per aiutare a decidere se è sicuro
 > scendere; la stima è calcolata a partire dalla pioggia e dalle stazioni idrometriche.
 >
-> Uso i dati di precipitazione di meteo.fvg.it citando «ARPA FVG - OSMER e GRN». Le vostre condizioni non
-> consentono di ripubblicare i dati in tempo reale prima di 24 ore. Vi chiedo l'accordo per usarli nel
-> calcolo della stima e, se necessario per la sicurezza, mostrarne il totale recente con la fonte.
-> Se l'accordo non è possibile, vi prego di dirmelo e mi adeguerò.
+> La banca dati idrometeorologica online non risponde (errore 500). Vi chiedo, per tutti i pluviometri
+> della rete regionale e della Protezione Civile del Friuli Venezia Giulia:
+>
+> 1. le precipitazioni giornaliere dal 01/01/2015 a oggi, anche non validate, preferibilmente in CSV;
+> 2. codici, nomi, coordinate e quota delle stazioni;
+> 3. la convenzione del giorno (orario di inizio e fine, ora solare o UTC);
+> 4. le condizioni di riutilizzo e la dicitura da usare per la fonte.
+>
+> In alternativa, se la banca dati torna disponibile, vi prego di indicarmi l'indirizzo per registrarmi.
 >
 > Grazie per il vostro lavoro e per la risposta.
 > Cordiali saluti,

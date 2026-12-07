@@ -21,7 +21,7 @@ Seuls les pluviomètres du flux temps réel sont gardés.
   temps réel `dev.meteo.fvg.it/xml/stazioni/<id>_week.xml` (7 jours). Conditions : citer « ARPA FVG -
   OSMER e GRN », même licence à la redistribution, **pas de republication des données temps réel avant
   24 h**. L'archive exige les cookies de session et de bandeau ; sa case « j'accepte » renvoie à ces
-  conditions. Le flux temps réel a bien plus de stations (protection civile) sans historique ici.
+  conditions. Le flux temps réel a bien plus de stations sans historique ici (136 le 07/12, dont 51 sur la liste de la protection civile) : demande n° 5 de `demandes-donnees-2026-12.md`.
   Muggia Pluvio et Pontebba ne sont pas raccordés.
   **Accord d'ARPA FVG obtenu par e-mail par l'utilisateur** (indiqué le 07/12) ; son usage : les
   données de moins de 24 h ne sont pas republiées, elles servent au calcul et sont affichées pour la
@@ -82,3 +82,18 @@ Corrélation avec les 3 voisins à ≤ 30 km (méthode du lot 4) : le même jour
 
 Temps réel contre archive sur les jours communs : Vénétie 767/767 identiques ; Trentin 629/629 à
 0,2 mm près ; Frioul 252/252 (semaine sèche).
+
+## Pluies de plus de 400 mm (07/12)
+
+`load_saih_series` retire tout jour au-dessus de 400 mm. Sur les 19 réseaux : 28 de ces jours sont
+réels (Ligurie 18, Piémont 6, Frioul 2, Vénétie 1, Sardaigne 1), un pluviomètre du même réseau à
+moins de 30 km ayant mesuré au moins 257 mm ; les 616 autres sont des pannes (615 au SAIH Èbre,
+jusqu'à 4 288 mm, 1 en Crète), voisins à 89 mm au plus. Règle proposée : garder un jour au-dessus de
+400 mm si un voisin a au moins 200 mm, plafond 1 000 mm. Essayée sur une copie du chargeur : les 28
+jours reviennent, rien d'autre ne change.
+
+**Pas encore appliquée** (`meteoswiss.py` hors du périmètre de ce lot) : patch dans
+`build/debit-model/rain-a/extremes.patch`. Après application, reconstruire avec un nouveau cache de
+pluviomètres (`rain_stations_*.pkl` existant relu tel quel). Le serveur coupe aussi à 400 mm
+(`arpap_rain.py`, `saih_rain.py`).
+
