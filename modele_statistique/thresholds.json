@@ -14,11 +14,11 @@
     }
   },
   "cumulativeThresholds": [
-    0.53,
     0.54,
-    0.28,
-    0.26,
-    0.22
+    0.54,
+    0.29,
+    0.27,
+    0.3
   ],
   "ordinalCutpoints": {
     "secFilet": 0.5,
@@ -39,7 +39,7 @@
     },
     "policies": {
       "balanced": {
-        "highThreshold": 0.33
+        "highThreshold": 0.29
       },
       "prudent": {
         "highThreshold": 0.64
@@ -49,11 +49,11 @@
       }
     },
     "cumulativeThresholds": [
-      0.52,
-      0.53,
+      0.57,
+      0.56,
+      0.29,
       0.28,
-      0.25,
-      0.27
+      0.19
     ]
   }
 }

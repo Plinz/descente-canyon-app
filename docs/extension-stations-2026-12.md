@@ -28,7 +28,7 @@ le gain est net, puis lecteur serveur, export, crédit de la source dans l'app, 
 | 1 | France : rapport de surface station/canyon élargi (≤ 20 → ≤ 2000, règle espagnole) + La Réunion (Hub'Eau, extrait OSM manquant) | **gain net, adopté** (06/12) : −1,26 % RPS sur les canyons changés, −6,6 % à La Réunion |
 | 2 | Suisse : stations fédérales BAFU (open data, GraphQL) | **gain net, adopté** (06/12) : −1,45 % RPS sur les 208 canyons suisses (estimation du jour) |
 | 3 | Catalogne (bassins internes) : débits ACA (+ pluie Meteocat XEMA plus tard) | **neutre, non adopté pour le modèle** (06/12) : −0,2 % du jour, +1,6 % à J+1/J+2 sur 296 lignes, intervalles larges ; à retester quand il y aura plus de comptes rendus catalans |
-| 4 | Italie : pluviomètres régionaux (Piémont d'abord, puis Lombardie, Ligurie…) puis stations | **Piémont : gain net sur les canyons italiens (−3,3 %), adopté pour eux seuls** (07/12) ; lecteur serveur écrit ; confirmation `walkforward-v13e` en cours. Lombardie et Ligurie à faire |
+| 4 | Italie : pluviomètres régionaux (Piémont d'abord, puis Lombardie, Ligurie…) puis stations | **Piémont adopté pour les canyons italiens (v13, 07/12)** ; Lombardie en cours ; Ligurie à faire |
 | — | Faible priorité, non lancés : Autriche (GeoSphere), Slovénie (ARSO), Madère/Açores (IPMA, pas d'historique), Baléares/Canaries/Andalousie (AEMET : 4 jours de retard), Grèce (rien), EFAS/GloFAS (modélisé, redondant) | — |
 
 ## Sources repérées
@@ -174,7 +174,7 @@ n'est pas présent localement.
   (`datastart` jusqu'à 2006, `storico = S` = fermé) et 35 « Portata fiume ». L'historique avant
   mi-2023 est à chercher dans les jeux annuels du portail (non encore repérés). Prochaine étape :
   `fetch_arpa_lombardia.py` (pluie journalière, jour local, depuis 2023 au moins), puis test comme
-  le Piémont. Ligurie (ARPAL/OMIRL) : source pas encore identifiée.
+  le Piémont. Ligurie (ARPAL/OMIRL) : voir la section « Ligurie ».
 
 ### Résultat des lots 2 + 3 (06/12)
 
@@ -263,6 +263,91 @@ Serveur : `dcserver/predictions/arpap_rain.py` (`ArpapRain` : flux temps réel p
 Candidat final `v13e` (`build/debit-model/chain-v13e.sh`) : liens v13c sans ACA (`links-v13e.json`)
 + pluie ARPAP (229 pluviomètres, canyons italiens), jeu `dataset-v13e`, test `walkforward-v13e` à
 comparer à `walkforward-v12a` (gain global) et par groupes (Réunion, Suisse, Italie).
+
+### Ligurie (ARPAL / OMIRL), source trouvée le 07/12
+
+Récupération seule : aucun entraînement, rien de branché dans `meteoswiss.py`, `build_dataset.py`
+ou le serveur.
+
+**Sources** (publiques, sans clé ; **licence et conditions de réutilisation non vérifiées**) :
+
+- Temps réel, OMIRL : `https://omirl.regione.liguria.it/Omirl/rest/stations/Pluvio` (JSON : code,
+  position, dernière valeur ; 199 pluviomètres) et `charts/<code>/Pluvio` (horaire, 3 jours),
+  `Pluvio7` (horaire, 7 jours), `Pluvio30` (journalier, 30 jours), en XML, horodatages epoch UTC.
+- Historique, banque de données ARPAL : `https://ambientepub.regione.liguria.it/SiraQualMeteo/script/`
+  (vieux formulaires ASP). Une extraction = identifiant de demande (`PubAccessoDatiMeteo12.asp`),
+  station rattachée (POST), `PubAccessoDatiMeteoPost.asp`, puis le fichier texte lié. Pluie
+  journalière (`PRECPBIWC1`, `Frequenza=GG`) jusqu'à la veille. Le formulaire limite une demande à
+  une année civile, le serveur non : une extraction par station suffit. `ListaStazioni.asp` donne
+  les codes, qui sont ceux d'OMIRL. Les noms ne sont pas uniques (stations remplacées) : raccorder
+  par code.
+
+**Script** : `scripts/debit_model/fetch_arpal_liguria.py`, sortie `build/debit-model/arpal/`
+(log `build/debit-model/arpal-fetch.log`). Téléchargement du 07/12 terminé, ~10 min.
+
+- 173 pluviomètres gardés : ceux du flux temps réel connus de l'archive sous le même code. Les 26
+  autres du flux sont surtout en Lunigiana (Toscane), sans historique ici.
+- 1,09 million de jours. 98 séries commencent en 2005, 151 au plus tard au 01/01/2015 ; 171 ont au
+  moins un an depuis 2015 ; complétude médiane depuis 2015 : 99,5 % (10e centile 97,8 %).
+- Dernier jour : le 06/12 pour 162, le 05/12 pour 8, plus ancien pour 3 (05/11, 04/11 et 05/04),
+  bien que le flux temps réel les donne à jour.
+- Les stations remplacées (anciens codes en `…0`) ne sont pas raccordées aux nouvelles.
+
+**Convention de date : jour UTC (00-24 UTC)**, soit de 01:00 à 01:00 heure locale en hiver et de
+02:00 à 02:00 en été. Ni le jour local exact, ni 06-06.
+
+- Les heures de l'archive sont en UTC : égalité de toutes les heures pluvieuses avec les
+  horodatages OMIRL (3 stations), et pas de trou au passage à l'heure d'été.
+- La valeur journalière de l'archive correspond à la somme des heures 00-24 de la même date
+  (Dolcedo 2025 : 112 jours pluvieux sur 120 ; aucun autre décalage ne dépasse 87).
+- `Pluvio30` : la valeur horodatée J+1 00:00 UTC est le jour J UTC (100 jours sur 100, 5 stations,
+  contre la somme des heures de l'archive).
+- Corrélation avec les voisins (méthode du Piémont, ≤ 30 km, 3 voisins, depuis 2015) :
+
+| Voisins | Paires | r veille | r même jour | r lendemain |
+|---|---|---|---|---|
+| ARPA Piemonte (jour local) | 337 (123 pluviomètres) | 0,20 | **0,74** | 0,23 |
+| Météo-France 06 (06-06 UTC) | 63 (22 pluviomètres) | 0,34 | **0,74** | 0,12 |
+
+  Le même jour est le meilleur pour les 400 paires. L'asymétrie face à Météo-France est celle
+  attendue d'une série 00-24 contre une série 06-06. Rien à décaler.
+
+**Limites à connaître avant de brancher**
+
+- La valeur journalière de l'archive est parfois un peu inférieure au cumul OMIRL (35 stations,
+  30 jours : 434 jours pluvieux égaux sur 539, 508 à 1 mm près, écart maximal 10 mm ; l'archive
+  n'est jamais au-dessus). L'archive horaire, elle, colle à OMIRL ; la cause n'est pas établie
+  (agrégat journalier peut-être calculé avant des données tardives).
+- Pour un jour local exact, il faudrait sommer l'extraction horaire (une demande par station et par
+  an). Sur 5 stations en 2025, jour UTC et jour local diffèrent de 0,7 à 2,7 mm en moyenne par jour
+  pluvieux, de plus de 5 mm pour 4 à 22 % de ces jours. Le serveur pouvant lire `Pluvio30` au même
+  découpage que l'historique, le jour UTC a été gardé.
+- Aucun seuil de complétude : la banque ne dit pas combien d'heures portent un jour (jamais moins
+  de 21 sur les 5 stations-années contrôlées).
+- Pluies extrêmes réelles : 18 jours au-dessus de 400 mm (maximum 882,8). Le script garde jusqu'à
+  1 000 mm, mais `meteoswiss.load_saih_series` coupe à `SAIH_MAX_DAY_MM = 400` : à relever pour ce
+  réseau.
+- Pour brancher : préfixe `ARPAL_` dans `meteoswiss.EXTRA_RAIN` et `EXTRA_RAIN_COUNTRY` (Italie),
+  puis test apparié comme le Piémont, et un lecteur serveur OMIRL.
+
+### Version 13 (07/12)
+
+Test final `walkforward-v13e` contre `walkforward-v12a` : −0,58 % [−0,9 ; −0,2] sur tous les
+canyons (J0), −1,32 % sur les canyons dont la station change, −6,4 % à La Réunion, −2,3 % sur les
+canyons italiens proches du Piémont ; détail dans la section v13 de `docs/debit-prediction-model.md`.
+Adoptée : `links.json` = `links-v13e.json` (l'ancien gardé en `links-v12.json`), modèles finals
+`build/debit-model/final-v13`, assets exportés (`export_app_assets.py --dataset-dir dataset-v13e
+--final-dir final-v13 --walkforward-dir walkforward-v13e`, `export_river_gauges.py --dataset-dir
+dataset-v13e`, `export_saih_rain.py` → `arpap_rain.json`, 107 pluviomètres). Checks app et serveur
+passés. Mise en service : `update.sh` sur le VPS (le serveur lit les nouveaux assets ; aucune clé
+à ajouter, BAFU et ARPA Piemonte sont ouverts).
+
+Lombardie (07/12, en cours) : `fetch_arpa_lombardia.py` (254 pluviomètres en service, 10 min depuis
+2011 en trois jeux Socrata `2kar-pnuk`, `pstb-pga6`, `647i-nhxk`, cumuls journaliers calculés par
+l'API), préfixe `ARPALOM_` enregistré (`meteoswiss.EXTRA_RAIN`, `features.AUTOMATIC_RAIN_PREFIXES`
+partagé par `meteofrance`/`runtime_inputs`), `build_dataset.py --extra-rain ARPAP,ARPALOM` (ou
+`none`). Prochaine étape : convention horaire (heure solaire UTC+1 ?) par corrélation, puis test
+v13e contre v13f (même chose + Lombardie, nouveau `--rain-cache`), puis lecteur serveur.
 
 ### Incidents
 

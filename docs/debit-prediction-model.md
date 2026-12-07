@@ -252,6 +252,48 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### v13 (07/12/2026) : plus de stations (France élargie, La Réunion, Suisse) et la pluie du Piémont
+
+Journal complet du chantier : `docs/extension-stations-2026-12.md`.
+
+* **France** : un canyon est relié à une station Hub'Eau en aval jusqu'à 2 000 fois sa surface (20
+  avant), comme pour le SAIH ; les canyons frontaliers aussi. 1 226 canyons français reliés (317).
+* **La Réunion** : extrait OpenStreetMap de l'île ajouté, 40 canyons reliés aux stations Hub'Eau.
+* **Suisse** : stations fédérales de l'OFEV (BAFU, GraphQL ouvert, `fetch_bafu.py`) ; surfaces des
+  bassins de CAMELS-CH, ou calculées sur le relief Copernicus GLO-90 (`gauge_areas.py`, erreur
+  médiane 3 % sur 198 stations dont la surface est connue). 208 canyons reliés, 77 % des reports
+  suisses.
+* **Piémont** : 229 pluviomètres de l'ARPA Piemonte (pluie du jour local, `fetch_arpa_piemonte.py`),
+  pour les canyons italiens seulement (`meteoswiss.EXTRA_RAIN_COUNTRY`) : chez les canyons français
+  et suisses voisins, qui ont déjà leurs pluviomètres, ils n'apportaient rien (+0,5 %).
+* Catalogne (stations de l'ACA, 36 canyons) testée mais pas retenue : −0,2 % à J0, +1,6 % à J+1 sur
+  296 reports, sans conclusion possible.
+
+Un report sur quatre avait une station sur sa rivière avant (25 %), deux sur trois maintenant (66 %).
+Comparaison appariée sur les 36 265 mêmes reports de test (v12 contre v13, mêmes lignes et labels),
+modèle servi, intervalles par bootstrap des canyons :
+
+| RPS, écart v13 / v12 | J0 | J+1/J+2 |
+| --- | --- | --- |
+| tous | −0,58 % [−0,9 ; −0,2] | −0,50 % [−0,8 ; −0,2] |
+| canyons dont la station change (14 674) | −1,32 % [−1,9 ; −0,7] | −1,09 % [−1,6 ; −0,6] |
+| La Réunion (246) | −6,4 % [−11,3 ; −2,3] | −6,0 % [−12,1 ; −1,8] |
+| Suisse (2 147) | −0,5 % [−2,2 ; +1,3] | −1,1 % [−2,2 ; +0,3] |
+| canyons italiens à ≤ 25 km d'un pluviomètre ARPAP (1 631) | −2,3 % [−5,2 ; −0,2] | −2,5 % [−4,8 ; −0,3] |
+| autres canyons (21 591) | −0,13 % [−0,5 ; +0,2] | −0,13 % [−0,5 ; +0,3] |
+
+Testés lot par lot, la Suisse gagnait −1,45 % [−2,8 ; −0,1] et les canyons italiens −3,3 %
+[−6,0 ; −1,3] ; l'écart avec la ligne ci-dessus est dans le bruit d'un entraînement à l'autre.
+AUC des débits GROS et plus 0,9185 → 0,9200 (J0). Avec les seuils réglés : exactitude inchangée (76,0 %),
+F1 GROS+ 0,616 → 0,620, rappel GROS+ 66,5 → 65,7 % à J0 mais 60,2 → 62,8 % à J+1, fortes
+sous-estimations 7,8 → 7,4 % (J0) et 9,6 → 9,3 % (J+1), coût 0,3638 → 0,3621.
+
+Serveur : un module par réseau de stations (`hubeau.py`, `saih.py`, `bafu.py`, `aca.py`) appelé par
+`river_gauges.py` ; les stations ajoutées sont publiées sous `flowGauge` (les applis 3.5.x ne
+connaissent que Hub'Eau et le SAIH). `arpap_rain.py` lit le flux temps réel du Piémont (3 derniers
+jours, heure par heure) puis la pluie validée (environ 4 jours de retard) ; `arpap_rain.json` vient
+de `export_saih_rain.py`.
+
 ### v12 (04/12/2026) : les pluviomètres du SAIH Ebro
 
 Le SAIH Ebro mesure aussi la pluie, au quart d'heure, sur 333 pluviomètres du bassin de l'Èbre. Le
