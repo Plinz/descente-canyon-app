@@ -13,29 +13,16 @@ import argparse
 import json
 import math
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
+
+from http_json import get_json
 
 API = "https://hubeau.eaufrance.fr/api/v2/hydrometrie"
 POINT_PREFERENCE = ["ENTREE", "PARKING_AMONT", "SORTIE", "PARKING_AVAL", "POINT_REMARQUABLE"]
 
 
-def get(url: str, params: dict | None = None, retries: int = 5) -> dict:
-    full = url if params is None else f"{url}?{urllib.parse.urlencode(params)}"
-    for attempt in range(retries):
-        try:
-            request = urllib.request.Request(full, headers={"User-Agent": "DescenteCanyonDebitModel/3"})
-            with urllib.request.urlopen(request, timeout=120) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as error:
-            print(f"HTTP {error.code} {full[:140]}", flush=True)
-            time.sleep(5 * (attempt + 1))
-        except Exception as error:  # noqa: BLE001
-            print(f"error {error!r} {full[:140]}", flush=True)
-            time.sleep(5 * (attempt + 1))
-    raise RuntimeError(full)
+def get(url: str, params: dict | None = None) -> dict:
+    return get_json(url, params, timeout=120, pause_s=5.0)
 
 
 def paginate(url: str, params: dict) -> list[dict]:

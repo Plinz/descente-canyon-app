@@ -242,7 +242,10 @@ def main() -> None:
     parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/stations.pkl")
     parser.add_argument("--meteoswiss-dir", default="build/debit-model/meteoswiss")
     parser.add_argument("--saih-rain-dir", default="build/debit-model/saih", help="SAIH Ebro rain gauges (fetch_saih.py --rain)")
-    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es.pkl")
+    parser.add_argument("--arpap-rain-dir", default=W.EXTRA_RAIN[W.ARPAP_PREFIX],
+                        help="ARPA Piemonte rain gauges (fetch_arpa_piemonte.py); 'none' leaves them out")
+    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es_it.pkl",
+                        help="Merged rain network with each canyon's gauges, built once: change the path when the networks change")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
     parser.add_argument("--canyons", default=DEFAULT_CANYONS)
     parser.add_argument("--static", default=DEFAULT_STATIC)
@@ -251,6 +254,8 @@ def main() -> None:
     parser.add_argument("--river-gauge-links", default=DEFAULT_RIVER_GAUGE_LINKS)
     parser.add_argument("--hubeau-series", default=DEFAULT_HUBEAU_SERIES)
     parser.add_argument("--saih-series", default=DEFAULT_SAIH_SERIES)
+    parser.add_argument("--bafu-series", default="build/debit-model/bafu/series")
+    parser.add_argument("--aca-series", default="build/debit-model/aca/series")
     parser.add_argument("--output-dir", default="build/debit-model/dataset")
     args = parser.parse_args()
 
@@ -280,7 +285,8 @@ def main() -> None:
         M0.load_stations(Path(args.meteofrance_dir), points, Path(args.meteofrance_cache))
     hourly_codes = {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes}
     gauge_links, gauge_stations, gauge_series = RG.load(
-        Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series)})
+        Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series),
+                                       "bafu": Path(args.bafu_series), "aca": Path(args.aca_series)})
     print(f"river gauges: {len(gauge_links)} canyons linked to {len(gauge_stations)} gauges", flush=True)
 
     def realtime(lag: int) -> pd.DataFrame:
@@ -291,8 +297,10 @@ def main() -> None:
         shifted["day"] = shifted["day"] - lag - 1
         # Météo-France + MeteoSwiss + SAIH Ebro gauges as one network (closest gauges whatever the country).
         saih_rain = Path(args.saih_rain_dir)
-        rain_values = W.build_frame(shifted, Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain)
-        series, nearby = W.combined_network(Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain)
+        extra = {} if args.arpap_rain_dir == "none" else {W.ARPAP_PREFIX: Path(args.arpap_rain_dir)}
+        countries = {canyon_id: row.get("pays") or "" for canyon_id, row in canyons.items()}
+        rain_values = W.build_frame(shifted, Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain, extra, countries)
+        series, nearby = W.combined_network(Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain, extra, countries)
         auto_rows = [M.auto_features(int(c), int(d) - lag, series, nearby, hourly_codes) for c, d in zip(data["canyonId"], data["day"])]
         auto_values = pd.DataFrame(auto_rows)
         for name in F.NEIGHBOR_FEATURES:

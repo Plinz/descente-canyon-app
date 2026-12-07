@@ -3,7 +3,9 @@ gauges (``PACUM``, rain of the local day in Madrid time, ``fetch_saih.py --rain`
 
 Swiss and Spanish stations join the Météo-France gauges in a single network: the rain gauge features
 (``meteofrance.features_for``) use the closest gauges whatever their country. SAIH codes are
-``SAIH_<station>``.
+``SAIH_<station>``. Other networks in the same files as SAIH Ebro (``rain_sites.json`` +
+``rain/<code>.json``: dates, mm of the local day) join with their own prefix (``EXTRA_RAIN``:
+ARPA Piemonte ``ARPAP_<point>``, ``fetch_arpa_piemonte.py``), with the same quality filter.
 """
 from __future__ import annotations
 
@@ -28,6 +30,13 @@ SAIH_MIN_YEAR_RATIO = 0.35
 SAIH_MAX_YEAR_RATIO = 3.5
 SAIH_SPIKE_MM = 80.0
 SAIH_SPIKE_NEIGHBOR_MM = 10.0
+ARPAP_PREFIX = "ARPAP_"
+# Prefix and default directory of the other rain networks.
+EXTRA_RAIN = {ARPAP_PREFIX: "build/debit-model/arpap"}
+# An extra network serves only the canyons of its country (``pays`` of the catalog): the ARPA
+# Piemonte gauges helped the Italian canyons (-3.3 % RPS) but not the French and Swiss ones nearby,
+# which already had their own gauges (+0.5 %, v13d against v13d0, 2026-12-07).
+EXTRA_RAIN_COUNTRY = {ARPAP_PREFIX: "Italie"}
 
 
 def parse_daily(raw: bytes) -> dict[int, float]:
@@ -67,8 +76,9 @@ def load_series(directory: Path) -> tuple[dict, dict]:
     return series, meta
 
 
-def load_saih_series(directory: Path | None) -> tuple[dict, dict]:
-    """SAIH Ebro rain gauges (``rain_sites.json`` and ``rain/<code>.json`` of ``fetch_saih.py --rain``)."""
+def load_saih_series(directory: Path | None, prefix: str = SAIH_PREFIX) -> tuple[dict, dict]:
+    """SAIH Ebro rain gauges (``rain_sites.json`` and ``rain/<code>.json`` of ``fetch_saih.py --rain``),
+    or those of another network in the same files under [prefix]."""
     series, meta = {}, {}
     if directory is None or not (directory / "rain_sites.json").exists():
         return series, meta
@@ -88,7 +98,7 @@ def load_saih_series(directory: Path | None) -> tuple[dict, dict]:
         array = np.full(max(values) - start + 1, np.nan)
         for d, v in values.items():
             array[d - start] = v
-        code = SAIH_PREFIX + site["code"]
+        code = prefix + site["code"]
         series[code] = (start, array)
         meta[code] = (site["latitude"], site["longitude"], None)
     _saih_quality(series, meta)
@@ -136,8 +146,11 @@ def _saih_quality(series: dict, meta: dict) -> None:
 
 
 def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tuple[float, float]], output_cache: Path,
-                     saih_dir: Path | None = None):
-    """Merge Météo-France, MeteoSwiss and SAIH Ebro gauges and recompute the nearby lists of every canyon."""
+                     saih_dir: Path | None = None, extra_dirs: dict[str, Path] | None = None,
+                     countries: dict[int, str] | None = None):
+    """Merge Météo-France, MeteoSwiss, SAIH Ebro and the [extra_dirs] gauges (prefix -> directory) and
+    recompute the nearby lists of every canyon; with [countries] (canyon -> catalog ``pays``), an
+    extra network's gauges are listed only for the canyons of its [EXTRA_RAIN_COUNTRY]."""
     if output_cache.exists():
         payload = pd.read_pickle(output_cache)
         return payload["series"], payload["nearby"]
@@ -150,24 +163,36 @@ def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tupl
     saih_series, saih_meta = load_saih_series(saih_dir)
     series.update(saih_series)
     meta.update(saih_meta)
+    extra_counts = {}
+    for prefix, directory in (extra_dirs or {}).items():
+        extra_series, extra_meta = load_saih_series(directory, prefix)
+        series.update(extra_series)
+        meta.update(extra_meta)
+        extra_counts[prefix] = len(extra_series)
     codes = list(meta)
     lat_s = np.radians(np.array([meta[c][0] for c in codes]))
     lon_s = np.radians(np.array([meta[c][1] for c in codes]))
+    restricted = {prefix: np.array([c.startswith(prefix) for c in codes]) for prefix in (extra_dirs or {})
+                  if countries is not None and prefix in EXTRA_RAIN_COUNTRY}
     nearby = {}
     for canyon_id, (lat, lon) in points.items():
         la, lo = math.radians(lat), math.radians(lon)
         a = np.sin((lat_s - la) / 2) ** 2 + math.cos(la) * np.cos(lat_s) * np.sin((lon_s - lo) / 2) ** 2
         distance = 6371.0 * 2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+        for prefix, mask in restricted.items():
+            if EXTRA_RAIN_COUNTRY[prefix] not in (countries.get(canyon_id) or ""):
+                distance = np.where(mask, np.inf, distance)
         order = np.argsort(distance)
         nearby[canyon_id] = [(codes[i], round(float(distance[i]), 3)) for i in order[: M.MAX_STATIONS] if distance[i] <= M.RADIUS_KM]
     output_cache.parent.mkdir(parents=True, exist_ok=True)
     pd.to_pickle({"series": series, "nearby": nearby, "meta": meta}, output_cache)
-    print(f"combined gauges: {len(series)} ({len(swiss_series)} Swiss, {len(saih_series)} SAIH Ebro)", flush=True)
+    print(f"combined gauges: {len(series)} ({len(swiss_series)} Swiss, {len(saih_series)} SAIH Ebro, others {extra_counts})", flush=True)
     return series, nearby
 
 
 def build_frame(base: pd.DataFrame, france_cache: Path, swiss_dir: Path, points, output_cache: Path,
-                saih_dir: Path | None = None) -> pd.DataFrame:
-    series, nearby = combined_network(france_cache, swiss_dir, points, output_cache, saih_dir)
+                saih_dir: Path | None = None, extra_dirs: dict[str, Path] | None = None,
+                countries: dict[int, str] | None = None) -> pd.DataFrame:
+    series, nearby = combined_network(france_cache, swiss_dir, points, output_cache, saih_dir, extra_dirs, countries)
     rows = [M.features_for(int(c), int(d), series, nearby) for c, d in zip(base["canyonId"], base["day"])]
     return pd.DataFrame(rows, index=base.index).astype(float)

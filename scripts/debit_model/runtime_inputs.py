@@ -28,9 +28,9 @@ def rain_inputs(payload: dict, canyon_id: int) -> list[tuple[str, float]]:
 
 def is_rain_station_key(key: str) -> bool:
     """Lookup keys ``mf<code>``: Météo-France codes are digits, MeteoSwiss ones ``CHS_``/``CHP_``,
-    SAIH Ebro ones ``SAIH_``."""
+    SAIH Ebro ones ``SAIH_``, ARPA Piemonte ones ``ARPAP_``."""
     code = key[2:]
-    return key.startswith("mf") and (code.isdigit() or code.startswith(("CHS_", "CHP_", "SAIH_")))
+    return key.startswith("mf") and (code.isdigit() or code.startswith(("CHS_", "CHP_", "SAIH_", "ARPAP_")))
 
 
 def neighbor_inputs(payload: dict, canyon_id: int) -> tuple[list[tuple[int, float]], dict[int, tuple[list[float], list[float]]]]:

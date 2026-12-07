@@ -11,7 +11,7 @@ import argparse
 import json
 import math
 import shutil
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -326,11 +326,13 @@ def main() -> None:
     parser.add_argument("--golden-path", default="modele_statistique/golden_vectors.json")
     parser.add_argument("--golden-count", type=int, default=24)
     parser.add_argument("--history-observations", default="build/debit-pipeline/descente-refresh-2026-10-13/all_debit_observations.jsonl")
-    parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es.pkl")
+    parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es_it.pkl")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
     parser.add_argument("--river-gauge-links", default="build/debit-model/river-gauges/links.json")
     parser.add_argument("--hubeau-series", default="build/debit-model/hubeau/series")
     parser.add_argument("--saih-series", default="build/debit-model/saih/series")
+    parser.add_argument("--bafu-series", default="build/debit-model/bafu/series")
+    parser.add_argument("--aca-series", default="build/debit-model/aca/series")
     args = parser.parse_args()
 
     dataset_dir, final_dir, output_dir = Path(args.dataset_dir), Path(args.final_dir), Path(args.output_dir)
@@ -451,7 +453,8 @@ def main() -> None:
         Path(args.golden_path), args.golden_count, models, networks,
         {0: summary["today"]["thresholds"], 1: summary["horizon"]["thresholds"]}, cells, rain_cache["series"],
         {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes},
-        RG.load(Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series)}) if Path(args.river_gauge_links).exists() else None,
+        RG.load(Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series),
+                                                "bafu": Path(args.bafu_series), "aca": Path(args.aca_series)}) if Path(args.river_gauge_links).exists() else None,
     )
     quality = report_quality_cases(Path(args.history_observations), Path(args.golden_path))
     print(json.dumps({"treeModel": max(model_info["treeMaxAbsDiff"], horizon_info["treeMaxAbsDiff"]), "network": [network_info, horizon_network_info], "reliability": reliability_info, "goldenVectors": golden, "reportQualityCases": quality}, indent=1))

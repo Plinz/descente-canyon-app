@@ -9,7 +9,6 @@ Features for target day J use RR(J-1), RR(J-3..J-1) and RR(J-7..J-1) at the gaug
 from __future__ import annotations
 
 import gzip
-import json
 import math
 from pathlib import Path
 
@@ -152,8 +151,9 @@ AUTO_FEATURES = F.AUTO_RAIN_FEATURES
 def is_automatic(code: str, hourly_codes: set[str]) -> bool:
     """Stations whose rain of J-1 is known on the morning of J: Météo-France hourly network
     (hourly file), every MeteoSwiss station (daily file published with J-1), every SAIH Ebro rain
-    gauge (quarter hours, J-1 being the local day)."""
-    return code.startswith(("CHS_", "CHP_", "SAIH_")) or code in hourly_codes
+    gauge (quarter hours, J-1 being the local day), every ARPA Piemonte gauge (hourly values of the
+    last 3 days)."""
+    return code.startswith(("CHS_", "CHP_", "SAIH_", "ARPAP_")) or code in hourly_codes
 
 
 def auto_features(canyon_id: int, target_day: int, series: dict, nearby: dict, hourly_codes: set[str]) -> dict[str, float | None]:

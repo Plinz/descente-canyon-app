@@ -1,10 +1,13 @@
-"""Link canyons to river gauges on their own stream (see river_gauges.py): French canyons to the
-Hub'Eau gauges (``fetch_hubeau.py``), Spanish canyons to the SAIH Ebro gauges (``fetch_saih.py``).
+"""Link canyons to river gauges on their own stream (see river_gauges.py): French canyons
+(metropolitan France and La Réunion, each on its own OpenStreetMap extract) to the Hub'Eau gauges
+(``fetch_hubeau.py``), Spanish canyons to the SAIH Ebro gauges (``fetch_saih.py``) and to the gauges of
+the Catalan internal basins (ACA, ``fetch_aca.py``), Swiss canyons to the federal BAFU gauges
+(``fetch_bafu.py``).
 
 * downstream: gauge reached by walking down the OpenStreetMap waterways from the canyon's exit
   (``osm_waterways.py``), gauge basin 0.7 to ``--max-ratio`` times the canyon's (Hub'Eau;
-  ``--saih-max-ratio`` for SAIH Ebro, whose gauges are on the larger rivers), at most ``--max-km``
-  along the rivers;
+  ``--saih-max-ratio`` for SAIH Ebro, whose gauges are on the larger rivers, ``--bafu-max-ratio``
+  for BAFU), at most ``--max-km`` along the rivers;
 * upstream: gauge inside the canyon's catchment polygon, 0.25 to 1.05 times its area.
 
 Candidates are sorted with a usable series first (3 years of daily means, gauge still in service),
@@ -33,17 +36,37 @@ import river_gauges as RG
 
 EXIT_POINTS = ("SORTIE", "PARKING_AVAL", "ENTREE")
 OVERSEAS_REGIONS = ("01", "02", "03", "04", "06")
-# Country of the canyons each provider's gauges are linked to.
-COUNTRIES = {"hubeau": "France", "saih": "Espagne"}
+REUNION_REGION = "04"
+REUNION = "La Réunion"
 
 
-def hubeau_sites(path: Path) -> list[dict]:
-    """Hub'Eau sites of metropolitan France with a position and a basin area."""
+def country_of(c: dict) -> set[str]:
+    """Countries of a catalog canyon ("France , Suisse" on a border)."""
+    return {p.strip() for p in (c.get("pays") or "").split(",") if p.strip()}
+
+
+def hubeau_sites(path: Path, regions: tuple[str, ...] | None = None) -> list[dict]:
+    """Hub'Eau sites with a position and a basin area: metropolitan France, or the given regions."""
+    def wanted(s):
+        region = (s.get("code_region") or [None])[0]
+        if region is None:
+            return False
+        return region in regions if regions else region not in OVERSEAS_REGIONS
     return [{"code": s["code_site"], "label": s.get("libelle_site"), "river": s.get("libelle_cours_eau"),
              "latitude": s["latitude_site"], "longitude": s["longitude_site"], "area": float(s["surface_bv"]),
              "influence": s.get("influence_generale_site")}
             for s in json.loads(path.read_text())
-            if s.get("latitude_site") is not None and s.get("surface_bv") and s.get("code_region") and s["code_region"][0] not in OVERSEAS_REGIONS]
+            if s.get("latitude_site") is not None and s.get("surface_bv") and wanted(s)]
+
+
+def area_sites(path: Path) -> list[dict]:
+    """Gauges with a position and a basin area (``fetch_bafu.py``: CAMELS-CH or computed areas,
+    ``fetch_aca.py``: computed areas, ``gauge_areas.py --fill``)."""
+    if not path.exists():
+        return []
+    return [{"code": s["code"], "label": s.get("label"), "river": s.get("river"), "latitude": s["latitude"],
+             "longitude": s["longitude"], "area": float(s["areaKm2"]), "influence": None}
+            for s in json.loads(path.read_text()) if s.get("latitude") is not None and s.get("areaKm2")]
 
 
 def saih_sites(path: Path) -> list[dict]:
@@ -91,6 +114,14 @@ def main() -> None:
     parser.add_argument("--saih-series-dir", default="build/debit-model/saih/series")
     parser.add_argument("--saih-waterways", default="build/debit-model/osm-rivers/espagne-waterways.gpkg")
     parser.add_argument("--saih-max-ratio", type=float, default=RG.MAX_SAIH_AREA_RATIO)
+    parser.add_argument("--reunion-waterways", default="build/debit-model/osm-rivers/reunion-waterways.gpkg")
+    parser.add_argument("--bafu-sites", default="build/debit-model/bafu/sites.json")
+    parser.add_argument("--bafu-series-dir", default="build/debit-model/bafu/series")
+    parser.add_argument("--bafu-waterways", default="build/debit-model/osm-rivers/suisse-waterways.gpkg")
+    parser.add_argument("--bafu-max-ratio", type=float, default=RG.MAX_BAFU_AREA_RATIO)
+    parser.add_argument("--aca-sites", default="build/debit-model/aca/sites.json")
+    parser.add_argument("--aca-series-dir", default="build/debit-model/aca/series")
+    parser.add_argument("--aca-max-ratio", type=float, default=RG.MAX_SAIH_AREA_RATIO)
     parser.add_argument("--observations", default="build/debit-pipeline/descente-refresh-2026-10-13/valid_debit_observations.jsonl")
     parser.add_argument("--max-ratio", type=float, default=RG.MAX_AREA_RATIO)
     parser.add_argument("--max-km", type=float, default=RG.MAX_PATH_KM)
@@ -103,10 +134,22 @@ def main() -> None:
     for p in json.loads(Path(args.geo_points).read_text()):
         if p.get("latitude") is not None:
             points.setdefault(p["canyonId"], {})[p["type"]] = (p["latitude"], p["longitude"])
-    providers = {"hubeau": (hubeau_sites(Path(args.sites)), Path(args.series_dir), args.waterways),
-                 "saih": (saih_sites(Path(args.saih_sites)), Path(args.saih_series_dir), args.saih_waterways)}
+    def in_reunion(c):
+        return REUNION in (c.get("departement") or "")
+    # (provider, sites, series directory, waterways, canyons linked on this network)
+    networks = [
+        ("hubeau", hubeau_sites(Path(args.sites)), Path(args.series_dir), args.waterways,
+         lambda c: "France" in country_of(c) and not in_reunion(c)),
+        ("hubeau", hubeau_sites(Path(args.sites), (REUNION_REGION,)), Path(args.series_dir), args.reunion_waterways, in_reunion),
+        ("saih", saih_sites(Path(args.saih_sites)), Path(args.saih_series_dir), args.saih_waterways,
+         lambda c: "Espagne" in country_of(c)),
+        ("bafu", area_sites(Path(args.bafu_sites)), Path(args.bafu_series_dir), args.bafu_waterways,
+         lambda c: "Suisse" in country_of(c)),
+        ("aca", area_sites(Path(args.aca_sites)), Path(args.aca_series_dir), args.saih_waterways,
+         lambda c: "Espagne" in country_of(c)),
+    ]
     usable: dict[str, RG.Series] = {}
-    for sites, series_dir, _ in providers.values():
+    for _, sites, series_dir, _, _ in networks:
         for s in sites:
             path = series_dir / f"{s['code']}.json"
             if path.exists():
@@ -131,9 +174,9 @@ def main() -> None:
 
     links: dict[str, list[dict]] = {}
     stats = Counter()
-    max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio}
-    for provider, (sites, _, waterways) in providers.items():
-        if not sites:
+    max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio, "bafu": args.bafu_max_ratio, "aca": args.aca_max_ratio}
+    for provider, sites, _, waterways, linked_here in networks:
+        if not sites or not Path(waterways).exists():
             continue
         net = W.Network(waterways)
         on_way: dict[int, list] = {}
@@ -144,7 +187,7 @@ def main() -> None:
                 s["_snap"] = snap
                 on_way.setdefault(snap.way, []).append((snap.index, s))
         for cid, c in canyons.items():
-            if c.get("pays") != COUNTRIES[provider]:
+            if not linked_here(c) or str(cid) in links:
                 continue
             w, pts = sheds.get(cid), points.get(cid, {})
             ref = next((pts[t] for t in EXIT_POINTS if t in pts), next(iter(pts.values()), None))

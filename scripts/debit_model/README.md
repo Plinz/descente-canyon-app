@@ -52,7 +52,16 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/build_static
 #    ~20 min more), then the links
 .venv/bin/python scripts/debit_model/fetch_hubeau.py                           # sites + daily series
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_saih.py --env-file .env-dc --rain
-PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py
+#    Swiss federal gauges (BAFU, open GraphQL; areas from CAMELS-CH, else computed from the DEM)
+#    and the Catalan internal basins (ACA, no area given: computed from the DEM)
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_bafu.py --camels <CAMELS-CH dir>
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_aca.py
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/gauge_areas.py --sites build/debit-model/aca/sites.json \
+    --work-dir build/debit-model/gauge-areas/catalonia --output build/debit-model/aca/dem-areas.json --fill \
+    --series-dir build/debit-model/aca/series
+#    Piedmont rain gauges (ARPA Piemonte, open data; read with the other rain gauges as ARPAP_<point>)
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_arpa_piemonte.py --no-flow
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py --max-ratio 2000
 
 # 4. Dataset (time, static, weather/hydro, neighbour reports, rain gauges + copies lagged by 1 and
 #    2 days for the J+1/J+2 model, including what is measured since the canyon's last report; ~4 min)
@@ -86,15 +95,20 @@ bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTes
 | `update_weather_targets.py` | Moves weather targets to the current watershed bbox centres, ERA5 series from the same cell. |
 | `build_static_source.py` | Static per-canyon source: catalog, watersheds, descriptors of the world and overlay packages. |
 | `neighbors.py` | Recent reports of canyons within 30 km (site "derniers débits" day grid). |
-| `meteofrance.py`, `meteoswiss.py` | Rain gauges within 25 km (Météo-France + MeteoSwiss + SAIH Ebro networks; SAIH quality filter against the closest SAIH gauges). |
+| `meteofrance.py`, `meteoswiss.py` | Rain gauges within 25 km (Météo-France + MeteoSwiss + SAIH Ebro + ARPA Piemonte networks; SAIH quality filter against the closest SAIH gauges). |
 | `experiment.py`, `providers.py` | A/B harness for candidate sources and parameters (2 folds). |
 | `river_gauges.py` | Discharge of a gauge on the canyon's own stream (Hub'Eau, SAIH Ebro) as features (`rg*`), shared by the dataset and the runtime path. |
 | `fetch_saih.py` | SAIH Ebro river gauges (Ebro basin): daily means since 2000 from the account's "Datos a la carta", positions, live signal codes, basin areas from the CEDEX Anuario de Aforos; with `--rain`, its rain gauges (rain of the local day since 2004). |
-| `export_saih_rain.py` | Writes `modele_statistique/saih_rain.json` (SAIH rain gauges of the lookups: signal, last 60 days), read by the server. |
+| `export_saih_rain.py` | Writes `modele_statistique/saih_rain.json` and `arpap_rain.json` (SAIH Ebro and ARPA Piemonte rain gauges of the lookups: real-time key, last 60 days), read by the server. |
 | `osm_waterways.py`, `osm_waterways.ini` | OpenStreetMap waterway network (GDAL extract): snapping and walking downstream. |
-| `link_river_gauges.py` | Links French canyons (Hub'Eau) and Spanish ones (SAIH Ebro, larger area ratios allowed) to a gauge downstream on the network or inside their catchment, with the agreement of the reports. |
+| `link_river_gauges.py` | Links canyons to a gauge downstream on the network or inside their catchment, network by network (Hub'Eau France and Réunion, SAIH Ebro, BAFU, ACA; a canyon keeps the first network that links it), with the agreement of the reports. |
 | `export_river_gauges.py` | Writes `modele_statistique/river_gauges.json` (links, climatology, flows of the report days, what the app shows), read by the server. |
 | `fetch_hubeau.py` | Hub'Eau sites and daily series (`QmnJ`). |
+| `fetch_bafu.py` | Swiss federal gauges (BAFU GraphQL, anonymous): stations in service, daily means since 2000 by Swiss local day, CAMELS-CH basin areas. |
+| `fetch_aca.py` | Catalan internal basin gauges (ACA, Socrata `hprm-xuw7`): daily discharge since 2000, the station's longest variable. |
+| `fetch_arpa_piemonte.py` | Piedmont rain gauges (daily `ptot`, local day) and river gauges (validated history only, up to the end of last year). |
+| `gauge_areas.py` | Basin area of gauges that have none, from the Copernicus GLO-90 DEM (WhiteboxTools D8; 3 % median error on 198 BAFU gauges); `--fill` writes them into a `sites.json`. |
+| `http_json.py` | JSON over HTTP with retries for the `fetch_*.py` scripts. |
 | `gauges.py`, `snow.py` | Tested and rejected sources (Hub'Eau discharge by nearest gauge, snow depth). |
 | `label_quality.py` | Message-only high-flow reports (fire closures, works...) excluded from labels/history. |
 | `validate_recent.py` | Replays the exported app assets on reports published after training. |

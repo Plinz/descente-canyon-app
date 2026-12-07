@@ -43,6 +43,8 @@ MAX_AREA_RATIO = 20.0
 # SAIH Ebro gauges are on the larger rivers: the reports of Spanish canyons agree with gauges up to
 # about a thousand times their basin as well as with closer ones (December 2026 check).
 MAX_SAIH_AREA_RATIO = 2000.0
+# BAFU (Switzerland): same rule as SAIH Ebro, the federal gauges are on the larger rivers too.
+MAX_BAFU_AREA_RATIO = 2000.0
 MAX_PATH_KM = 80.0
 MIN_SERIES_DAYS = 3 * 365
 ACTIVE_SINCE = "2025-10-01"  # last published day of a gauge still in service (series end in October 2026)
