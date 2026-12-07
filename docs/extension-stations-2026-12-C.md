@@ -59,7 +59,7 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
 - `pieq` et `arsoq` passent cette règle grâce à quelques jours de temps réel, malgré un trou de
   11 à 23 mois.
 - Comptes rendus avec un débit connu à l'entraînement : jusqu'à fin 2023 en Autriche, fin 2024 en
-  Slovénie, fin 2025 au Piémont, fin 2025 puis depuis mai 2026 en Lombardie. Un pli de test en
+  Slovénie, fin 2025 au Piémont, jusqu'à aujourd'hui en Lombardie (exports compris). Un pli de test en
   2025 ou 2026 voit donc peu ou pas ces stations, alors que le serveur les aurait.
 - La liaison demande aussi des extraits OSM : Italie (PBF déjà présent), Autriche et Slovénie
   (à télécharger chez Geofabrik).
