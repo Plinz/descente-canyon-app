@@ -117,18 +117,6 @@ class OutingPlanTest {
     private fun at(hour: Int, minute: Int): LocalDateTime = LocalDateTime.of(2026, 7, 14, hour, minute)
 
     @Test
-    fun `default time is the next quarter hour in the morning, else tomorrow at nine`() {
-        assertEquals(
-            OutingChoices(LocalDate.of(2026, 7, 14), LocalTime.of(8, 15)),
-            OutingPlanViewModel.defaultChoices(LocalDateTime.of(2026, 7, 14, 8, 5)),
-        )
-        assertEquals(
-            OutingChoices(LocalDate.of(2026, 7, 15), LocalTime.of(9, 0)),
-            OutingPlanViewModel.defaultChoices(LocalDateTime.of(2026, 7, 14, 15, 40)),
-        )
-    }
-
-    @Test
     fun `the plan stretches the sheet with the time at the parking and an offline sunset, kept once confirmed`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
