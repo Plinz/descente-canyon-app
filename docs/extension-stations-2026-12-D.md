@@ -17,11 +17,12 @@ réutilisation permise dans une app gratuite. « Comptes rendus » = depuis 2023
 | Grèce continentale | 130 | rien d'utilisable | 0 |
 | Crète | 125 | **Direction des eaux de Crète retenue** | 32/39 · 115/125 |
 | Açores | 103 | rien d'utilisable (temps réel sans historique) | 0 |
-| Andalousie | 56 | **RIA et AEMET retenues** | 34/35 · 56/56 |
+| Andalousie | 56 | **RIA, AEMET et SAIH Guadalquivir retenues** (pluie **et débits**) | 34/35 · 56/56 |
 | Canaries | 42 | **AEMET et Cabildo de Tenerife retenues** | 48/48 · 42/42 |
 | Oman, Turquie | 28, 26 | rien de simple | 0 |
 
-**Débits** : aucune station de rivière exploitable trouvée dans ces zones.
+**Débits** : SAIH Guadalquivir (59 stations depuis 2000, 53 avec leur surface de bassin). Rien d'exploitable
+dans les autres zones de ce lot.
 
 ## Madère
 
@@ -93,7 +94,7 @@ de barrage (sources, nappes, retenues), pas de débit de torrent.
 |---|---|---|---|---|---|---|
 | **RIA** (IFAPA), `juntadeandalucia.es/agriculturaypesca/ifapa/riaws/` | REST sans clé | CC BY 4.0 (fiche du portail ; d'anciens exports sont en CC BY-NC) | 2005 → demandé | J-1 vers 9 h 30 | 21 stations ; 31/35 · 50/56 | **retenue** |
 | **AEMET** (ci-dessus) | sans clé | © AEMET | 2015 → | J-1 | 33 stations, 27 vivantes ; 34/35 · 56/56 | **retenue** |
-| SAIH Guadalquivir, `chguadalquivir.es/saih/DatosHistoricos.aspx` | formulaire web (ASP.NET), pas d'API trouvée | reproduction autorisée en citant l'origine | historique horaire à mensuel, « non contrôlé » ; début non vérifié | temps réel | non comptée | non scriptée : formulaire lourd pour au mieux les 56 comptes rendus andalous. Seule piste de débits à reprendre |
+| **SAIH Guadalquivir**, `chguadalquivir.es/saih/DatosHistoricos.aspx` | formulaire web (ASP.NET) piloté par le script, sans compte | reproduction autorisée en citant l'origine ; données « non contrôlées » | 2000 → | J-1 | 225 pluviomètres (30/35 canyons, 50/56 comptes rendus) ; 59 stations de débit (13/35 canyons, 10 comptes rendus à ≤ 20 km) | **retenue** |
 | Hidrosur, `redhidrosurmedioambiente.es/saih/` (« datos a la carta ») | formulaire web | aucune permission de réutilisation dans l'avis légal | non vérifiée | temps réel | non comptée | écartée |
 | SAIH Segura ; historique REDIAM | pages web | non lue (la page légale du Segura ne répond pas) | — | — | — | non instruites au-delà |
 
@@ -160,6 +161,8 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 | `fetch_aemet.py` | `AEMET_` | `aemet/` | **07 h-07 h UTC** (récents : 06 h-06 h locales) | 281 stations, 95,6 % |
 | `fetch_tenerife.py` | `TFE_` | `tenerife/` | civil | 68 stations (54 avec des données dès 2015), complétude médiane 100 % |
 | `fetch_lrec.py` | `LREC_` | `lrec/` | civil | 67 stations, dont 66 avec au moins un an |
+| `fetch_saih_guadalquivir.py` | `SAIHG_` | `saih-guadalquivir/` | civil | 225 pluviomètres, 59 stations de débit (`sites.json` + `series/`) |
+| `fetch_aemet.py` (toutes provinces) | `AEMET_` | `aemet-es/` | idem `aemet/` | 920 pluviomètres, 811 actifs (remplace `aemet/`) |
 
 À savoir avant de brancher :
 
@@ -178,9 +181,28 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
   manque (zéros possibles de station muette, 0,17 %). L'API laisse parfois une connexion pendante
   (délais courts et reprises dans le script). Date contrôlée contre AEMET : r = 0,74 au même jour,
   0,46 et 0,20 aux jours voisins.
-- Les réseaux espagnols se recouvrent (RIA et AEMET en Andalousie, Tenerife et AEMET) : à compter
+- Les réseaux espagnols se recouvrent (RIA, AEMET et SAIH Guadalquivir en Andalousie, Tenerife et
+  AEMET, AEMET avec SAIH Ebre et Meteocat) : à compter
   comme deux réseaux dans la passe.
 - Limiter ces réseaux aux canyons de leur pays (`EXTRA_RAIN_COUNTRY`) : « Grèce », « Espagne », « Portugal ».
+
+### SAIH Guadalquivir en détail
+
+- Une liste journalière couvre au plus 170 jours, 24 signaux à la fois ; environ 700 listes pour tout
+  l'historique. Pluie du jour = somme des heures 00 à 23 (contrôlé), débit = moyenne du jour.
+- Positions : la liste PDF des points (UTM 30). 6 pluviomètres récents n'y sont pas (P84 à P90).
+- Surfaces de bassin : station CEDEX de la même rivière à moins de 2 km (6 stations sans surface).
+- Qualité : débits écartés au-delà de 3 m³/s/km² ou de cinq fois le 99,9e centile (pannes de capteur) ;
+  138 mois-stations de pluie muets et la station B02 retirés. A44 reste douteuse de 2010 à 2013.
+- Pluie contrôlée : r médian 0,89 entre voisines au même jour ; cumuls à 98 % de ceux d'AEMET à moins
+  de 5 km (19 paires).
+- Lecture quotidienne par le serveur : même formulaire, un bloc récent par lot de 24 signaux.
+
+### AEMET sur toute l'Espagne
+
+Relancé avec toutes les provinces (`--provinces`, dossier `aemet-es/`) : 920 pluviomètres, 811 actifs.
+4 411 des 4 775 comptes rendus espagnols en ont un à moins de 25 km (2 086 à moins de 10 km). Même
+trou de 115 jours dans le miroir.
 
 ## À faire par toi
 
