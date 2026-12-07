@@ -11,7 +11,7 @@ d'Aoste.
 |---|---|---|---|---|---|
 | 1 | ARPA Lombardia (formulaire, pas de courriel) | [formulaire](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/form-richiesta-dati/) | — | débits du 01/01 au 07/05/2026 (**fait**) | Italie |
 | 2 | ARPA Lombardia | dati.idrometeo@arpalombardia.it | [Guida richiesta dati](https://www.arpalombardia.it/temi-ambientali/meteo-e-clima/guida-richiesta-dati/) | surfaces des bassins, licence | Italie |
-| 3 | ARPA Piemonte | info.meteo@arpa.piemonte.it | [formulaire horaire](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_hh_idro_2024.php) | débits depuis le 01/01/2026 | Italie |
+| 3 | ARPA Piemonte (d'abord le formulaire journalier, voir §3) | info.meteo@arpa.piemonte.it | [formulaire journalier](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg_2024.php) | débits depuis le 01/01/2026 | Italie |
 | 4 | ARPAL Liguria | info@arpal.liguria.it | **non lue par moi** (le site refuse ; vue dans un résultat de recherche) | licence, non vérifiée à ce jour | Italie |
 | 5 | Région Frioul, Unité hydrographique | idrografico@regione.fvg.it | [Reti di monitoraggio](https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/tutela-ambiente-gestione-risorse-naturali/FOGLIA205/) | historique de 136 pluviomètres du temps réel (70 au-dessus de 400 m) | Italie |
 | 6 | DRA Açores | info.dra@azores.gov.pt (copie info.sraac@azores.gov.pt) | [gov.pt](https://www.gov.pt/entidades/direcao-regional-do-ambiente), [fiche du réseau](https://sma.idea.azores.gov.pt/geonetwork/static/api/records/7db2640e-6e1a-4239-bf26-0711cd5273e3) | accès REDEHIDRO | 92 comptes rendus (Flores) |
@@ -69,6 +69,33 @@ Objet : Superficie dei bacini delle stazioni di portata e condizioni di riutiliz
 > [Nome Cognome]
 
 ## 3. ARPA Piemonte
+
+### D'abord le formulaire journalier (sans courriel)
+
+[Richiesta dati giornalieri](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg_2024.php) :
+données depuis le 01/01/2025, envoyées en CSV en 15 minutes au plus, 8 stations par envoi, somme
+anti-spam à saisir à la main. Paramètre « Altezza idrometrica », période 01/01/2026 à la veille,
+format csv. La page ne dit pas si le fichier contient aussi les débits (l'[ancienne
+version](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg.php), 5 stations,
+annonce « livelli e portate dal 2023-01-01 ») : faire l'envoi 1 seul et le vérifier. Des hauteurs
+seules restent utilisables avec les courbes de tarage de `fetch_pieq.py`.
+
+Les 5 envois couvrent 37 des 45 stations utilisées par v14 :
+
+1. Candoglia Toce, Domodossola Toce, Tavagnasco Dora Baltea, Spineto Orco, San Benigno Orco, Susa
+   Dora Riparia via Mazzini, Borgone Susa Dora Riparia, Pontemaglio Toce
+2. Torino Dora Riparia, San Sebastiano Po, San Carlo Anza, Susa Cenischia, Verolengo Dora Baltea,
+   Gaiola Stura di Demonte, Fossano Stura di Demonte, Crescentino Po
+3. Vinadio Stura di Demonte, Ponte Caddo Bogna, Borgosesia Sesia, Santino San Bernardino,
+   Castiglione Torinese Po, Garessio Tanaro, Piantorre Tanaro, Torrette Varaita
+4. Rossana Varaita, Pont Soana, Gravellona Strona, Serravalle Scrivia, Guazzora Scrivia,
+   Campertogno Sesia, Ponte di Nava Tanaro, Oulx Dora Riparia
+5. Casal Cermelli Orba, Montecastello Tanaro, Basaluzzo Orba
+
+Absentes de la liste du formulaire : Cuorgnè Orco, Pontetto Isorno, Borgosesia « fino 2009 », Masera
+Melezzo, Baceno Devero, Arquata Scrivia, Pornassino Negrone, Alessandria Bormida.
+
+### Courriel (si le formulaire ne suffit pas)
 
 Objet : Portate giornaliere 2026
 
@@ -188,6 +215,9 @@ Objet : Dati di pioggia giornaliera 2024-2026
 > [Nome Cognome]
 
 ## 9. ARSO (Slovénie)
+
+Ne pas utiliser le [formulaire de commande](https://www.gov.si/assets/organi-v-sestavi/ARSO/O-Agenciji/Narocilo-storitve-pravna-oseba.pdf)
+d'ARSO : il est prévu pour les entreprises et engage à payer la prestation selon leur tarif.
 
 Subject: Daily discharge data since 2025 and reuse conditions
 

@@ -51,6 +51,24 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
   gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
   Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).
 
+### Formulaires et clés d'API (second passage, 07/12)
+
+- **Piémont : le trou 2026 peut se combler.** Le [formulaire
+  journalier](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg_2024.php) donne
+  les données depuis le 01/01/2025 (somme anti-spam, à remplir à la main). Stations par envoi :
+  `demandes-donnees-2026-12.md`, §3. Débits dans le fichier : à vérifier sur le premier envoi.
+- **Italie entière : [HIS-Central](https://www.hiscentral.isprambiente.gov.it/)** (ISPRA), portail
+  national des observations journalières régionales, avec inscription et connexion par clé d'API ;
+  présentation officielle annoncée le 15/12/2026. Contenu non vérifié : l'interrogation avec le
+  jeton intégré au portail a été bloquée par le contrôle de l'assistant, et n'a pas été retentée.
+- **Autriche** : [data.hydrographie.gv.at](https://data.hydrographie.gv.at/) ne contient que des
+  PDF (annuaires, bulletins), pas de séries. Le paquet eHYD, daté du 07/12, s'arrête à 2023. Les
+  portails des Länder lus servent quelques jours (Haute-Autriche 7, Basse-Autriche 3). Aucune clé
+  ni formulaire trouvé : reste le courriel.
+- **Slovénie** : pas d'API ni de clé trouvée ; l'archive publique s'arrête au 31/12/2024. Le
+  formulaire de commande ARSO est payant.
+- **Surfaces lombardes** : aucun tableau officiel par station trouvé.
+
 ### Conséquences avant le test v14
 
 - `river_gauges.usable` demande au moins 3 ans et un dernier jour ≥ 01/10/2025
@@ -159,6 +177,8 @@ Journaux :
   creuser le trou.
 - `fetch_lomq.py` ne retélécharge pas une série présente (supprimer `series/`), `fetch_ehyd.py`
   garde le paquet dans `raw/`.
+- `fetch_pieq.py` et `fetch_arsoq.py` gardent l'historique dans `history/` : le supprimer pour
+  prendre une nouvelle année validée.
 - Les scripts réécrivent `sites.json` : relancer ensuite `gauge_areas.py --fill`.
 
 ## Vu en passant, hors de ce lot
