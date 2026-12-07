@@ -82,8 +82,8 @@ de barrage (sources, nappes, retenues), pas de débit de torrent.
 
 | Source | Accès | Licence | Période | Retard | Couverture | Verdict |
 |---|---|---|---|---|---|---|
-| **AEMET** : miroir `huggingface.co/datasets/datania/aemet` (historique) + archive publique de la page d'observation (jours récents) | sans clé | « © AEMET. Autorizado el uso de la información y su reproducción citando a AEMET » | 2015 → (trou de 115 jours, 09/2025-05/2026) | J-1 | 19 stations, 18 vivantes ; 24/24 · 182/182 | **retenue** |
-| AEMET OpenData (officiel) | clé gratuite par courriel | idem | tout l'historique | climat J-4, observations horaires 12-24 h | idem | à préférer au miroir si tu demandes une clé |
+| **AEMET** : miroir `huggingface.co/datasets/datania/aemet` (historique) + archive publique de la page d'observation (jours récents) | sans clé | « © AEMET. Autorizado el uso de la información y su reproducción citando a AEMET » | 2015 → (115 jours absents du miroir, comblés par OpenData) | J-1 | 19 stations, 18 vivantes ; 24/24 · 182/182 | **retenue** |
+| AEMET OpenData (officiel) | clé gratuite par courriel (obtenue le 07/12) | idem | tout l'historique | climat J-4, observations horaires 12-24 h | idem | **utilisée pour combler le miroir** |
 | Govern de les Illes Balears (DGRH) | — | — | — | — | — | rien trouvé : ni pluie ni débit des torrents publiés (recherche seulement) |
 | GHCN-Daily | sans clé | — | oui | quelques jours | 1 station (Palma) ; 9/24 | écartée : redondante |
 | Meteoclimatic, `meteoclimatic.net/feed/rss/ESIBA` | RSS | **CC BY-NC-ND 3.0** | instantané seulement | temps réel | 58 stations dans le flux | écartée : pas d'historique, pas de dérivés |
@@ -172,8 +172,9 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
   vérifié sur les demi-heures). Le script somme les demi-heures ; le serveur peut lire la fin du fichier
   (~12 Mo, requêtes `Range` acceptées). Les valeurs sont brutes.
 - RIA : les stations sous serre (0 mm) sont écartées.
-- AEMET : l'historique dépend d'un miroir tiers ; une clé OpenData le remplacerait et comblerait le
-  trou. En lecture quotidienne, la veille n'est complète qu'avec les valeurs horaires de la nuit, que
+- AEMET : l'historique vient d'un miroir tiers, complété par la clé OpenData (`--env-file`, ligne
+  `AEMETKEY=`) : plus aucun jour manquant depuis 2015. Jours comblés contrôlés contre SAIH
+  Guadalquivir (21 paires à ≤ 5 km) : r 0,86 au même jour, cumuls à 104 %. En lecture quotidienne, la veille n'est complète qu'avec les valeurs horaires de la nuit, que
   l'archive ne garde qu'environ 24 h : lire en fin de matinée.
 - Convention de date AEMET / RIA (3 voisins à ≤ 30 km, 269 paires) : r = 0,70 au même jour, 0,47 et
   0,21 aux jours voisins ; l'asymétrie est celle d'un jour 07-07 contre un jour civil.
@@ -201,12 +202,11 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 ### AEMET sur toute l'Espagne
 
 Relancé avec toutes les provinces (`--provinces`, dossier `aemet-es/`) : 920 pluviomètres, 811 actifs.
-4 411 des 4 775 comptes rendus espagnols en ont un à moins de 25 km (2 086 à moins de 10 km). Même
-trou de 115 jours dans le miroir.
+4 411 des 4 775 comptes rendus espagnols en ont un à moins de 25 km (2 086 à moins de 10 km). Les
+115 jours absents du miroir sont comblés par OpenData.
 
 ## À faire par toi
 
 1. Facultatif : demander au LREC (lrec@madeira.gov.pt) les coordonnées exactes des stations.
 2. Écrire à la DRA des Açores pour REDEHIDRO. Si elle refuse : archiver dès maintenant le flux 24 h de
    l'IPMA (côté serveur) pour avoir un historique des Açores dans un à deux ans.
-3. Facultatif : demander une clé AEMET OpenData.
