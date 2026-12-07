@@ -22,13 +22,13 @@ from pathlib import Path
 from typing import Any
 
 from . import saih as SAIH
+from .rain_limits import MAX_DAY_MM, confirmed
 
 ASSET = Path("modele_statistique/saih_rain.json")
 DAYS_PER_RUN = 8
 # The features read the 30 days before J-2 (meteofrance.features_v2): kept with a margin.
 KEPT_DAYS = 40
 MIN_QUARTERS = 72
-MAX_DAY_MM = 400.0
 
 
 class SaihRain:
@@ -94,16 +94,20 @@ class SaihRain:
         """Rain by local epoch day of the gauges [codes]: the asset's last days, then the days read here."""
         out: dict[str, dict[int, float]] = {}
         for code in codes:
-            station = self.stations.get(code)
-            if station is None:
+            if code not in self.stations:
                 continue
-            values: dict[int, float] = {}
-            start = station.get("recentStart")
-            for offset, mm in enumerate(station.get("recent") or []):
-                if start is not None and mm is not None:
-                    values[int(start) + offset] = float(mm)
-            for day, mm in self.db.execute("SELECT day, mm FROM rain WHERE code = ?", (code,)):
-                values[int(day)] = float(mm)
+            values = confirmed(self.stations, code, self._values(code), self._values)
             if values:
                 out[code] = values
         return out
+
+    def _values(self, code: str) -> dict[int, float]:
+        station = self.stations[code]
+        values: dict[int, float] = {}
+        start = station.get("recentStart")
+        for offset, mm in enumerate(station.get("recent") or []):
+            if start is not None and mm is not None:
+                values[int(start) + offset] = float(mm)
+        for day, mm in self.db.execute("SELECT day, mm FROM rain WHERE code = ?", (code,)):
+            values[int(day)] = float(mm)
+        return values

@@ -30,7 +30,9 @@ SENSORS = "nf78-nj6b"
 # Oldest first: a later dataset overwrites the days an earlier one also has.
 DATASETS = ["2kar-pnuk", "pstb-pga6", "647i-nhxk"]
 MIN_SLOTS = 132
-MAX_DAY_MM = 400.0
+# Real days above 400 mm happen: only drop what no gauge can have measured (the rest is checked
+# against the neighbours, ``meteoswiss._saih_quality``).
+MAX_DAY_MM = 1000.0
 
 
 def daily(dataset: str, sensor: str) -> dict[str, float]:

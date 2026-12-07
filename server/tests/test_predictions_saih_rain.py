@@ -70,9 +70,10 @@ def test_days_after_the_asset_are_read_latest_first_with_the_whole_day(tmp_path)
     values = rain.daily(["SAIH_A005", "SAIH_A014", "SAIH_A015", "SAIH_NONE"])
     assert values["SAIH_A005"] == {day(date(2026, 11, 27)): 3.5, day(date(2026, 11, 28)): 9.0, day(date(2026, 11, 29)): 1.5,
                                    day(date(2026, 11, 30)): 0.0, day(date(2026, 12, 1)): 12.4}
-    # A gauge answering a part of the day, or more than any real day, gets no value for it.
+    # A gauge answering a part of the day, or an extreme day no neighbour confirms, gets no value for it.
     assert values["SAIH_A014"] == values["SAIH_A015"] == {day(date(2026, 11, 27)): 3.5, day(date(2026, 11, 28)): 9.0}
-    assert "SAIH_NONE" not in values and report["withYesterday"] == 1
+    # The extreme day is stored (a neighbour read later could confirm it), left out when read.
+    assert "SAIH_NONE" not in values and report["withYesterday"] == 2
     # Nothing left to read until the next day.
     assert rain.refresh(SAIH.SaihClient(api, "secret-key"), NOW)["calls"] == 0
 

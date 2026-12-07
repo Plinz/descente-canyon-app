@@ -325,8 +325,8 @@ ou le serveur.
 - Aucun seuil de complétude : la banque ne dit pas combien d'heures portent un jour (jamais moins
   de 21 sur les 5 stations-années contrôlées).
 - Pluies extrêmes réelles : 18 jours au-dessus de 400 mm (maximum 882,8). Le script garde jusqu'à
-  1 000 mm, mais `meteoswiss.load_saih_series` coupe à `SAIH_MAX_DAY_MM = 400` : à relever pour ce
-  réseau.
+  1 000 mm ; la coupe à 400 mm de `meteoswiss.load_saih_series` est remplacée (voir « Pluies
+  extrêmes et jours manquants »).
 - Pour brancher : préfixe `ARPAL_` dans `meteoswiss.EXTRA_RAIN` et `EXTRA_RAIN_COUNTRY` (Italie),
   puis test apparié comme le Piémont, et un lecteur serveur OMIRL.
 
@@ -348,6 +348,28 @@ l'API), préfixe `ARPALOM_` enregistré (`meteoswiss.EXTRA_RAIN`, `features.AUTO
 partagé par `meteofrance`/`runtime_inputs`), `build_dataset.py --extra-rain ARPAP,ARPALOM` (ou
 `none`). Prochaine étape : convention horaire (heure solaire UTC+1 ?) par corrélation, puis test
 v13e contre v13f (même chose + Lombardie, nouveau `--rain-cache`), puis lecteur serveur.
+
+### Pluies extrêmes et jours manquants (07/12)
+
+Deux défauts qui pouvaient faire sous-estimer un gros débit, corrigés avant la passe complète.
+
+- **Jours au-dessus de 400 mm** : ils étaient tous écartés. Un tel jour est maintenant gardé si l'un
+  des 5 pluviomètres les plus proches du réseau a mesuré 120 mm le même jour, la veille ou le
+  lendemain (plafond 1 000 mm). Règle dans `meteoswiss._saih_quality` et, pour le Piémont et l'Èbre,
+  dans `server/dcserver/predictions/rain_limits.py` (appliquée à la lecture). Vérifié sur les
+  données : 29 jours rendus (Ligurie 18, Piémont 6, Frioul 2, Vénétie 1, Sardaigne 1, AEMET 1),
+  aucun jour écarté en plus. Le dernier (Grazalema, 04/02/2026, 441 mm, voisin à 139 mm) a fixé le
+  seuil à 120 mm, au lieu de 200 mm d'abord (les pannes ont au plus 89 mm autour d'elles).
+  Lombardie et AEMET coupaient dès le téléchargement : retéléchargés (ancien AEMET dans
+  `build/debit-model/aemet-capped400`).
+- **Jours manquants** : à partir de J-2, un jour sans mesure comptait pour 0 mm dans les cumuls
+  (`meteofrance._filled`). Il prend maintenant la moyenne des pluviomètres voisins du canyon,
+  pondérée par la distance ; 0 seulement si aucun n'a ce jour. Le pluviomètre doit toujours avoir
+  J-1. Le serveur utilise le même code.
+- **Mise en service** : le remplissage change les entrées du modèle. Il part avec la version 14 (au
+  07/12 il n'est pas commité : `scripts/debit_model/meteofrance.py` modifié dans le dépôt local) ; les
+  vecteurs de référence v13 (`golden_vectors.json`) ne passent plus avec lui, c'est attendu jusqu'à
+  l'export v14. La règle des 400 mm côté serveur ne dépend pas du modèle.
 
 ### Passe complète (décidée le 07/12 par l'utilisateur)
 

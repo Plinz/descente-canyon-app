@@ -126,6 +126,8 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW, hubeau: Fa
     gauges = hubeau or FakeHubEau()
 
     def fetch_json(url: str, params: dict) -> dict:
+        if url in (J.AR.REALTIME_API, J.AR.DAILY_API):  # the Piedmont rain gauges: nothing new
+            return {"data": [], "total_pages": 1, "results": [], "next": None}
         # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau.
         return gauges(url, params) if url.startswith(J.RGS.HUBEAU.API) else fake(url, params)
 
@@ -588,7 +590,12 @@ def test_a_canyon_on_a_gauged_river_publishes_the_measure(job_settings, public_k
     # 23223 is linked to a Hub'Eau gauge in modele_statistique/river_gauges.json, the others are not.
     report = J.run(job_settings, sources=sources(FakeOpenMeteo(), [], hubeau=FakeHubEau(litres=1500.0)))
 
-    assert report["riverGauges"]["withYesterday"] == report["riverGauges"]["gauges"]
+    # Every gauge whose series ends before the test's clock (some of the asset's end later).
+    stations = json.loads((REPO / "modele_statistique/river_gauges.json").read_text())["stations"]
+    yesterday = datetime.fromtimestamp(NOW, timezone.utc).date() - timedelta(days=1)
+    behind = sum(1 for s in stations.values() if s.get("provider", "hubeau") == "hubeau"
+                 and date.fromisoformat(s["seriesEnd"]) - timedelta(days=J.RGS.REREAD_DAYS) <= yesterday)
+    assert report["riverGauges"]["withYesterday"] >= behind > 0
     entry = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
     canyons = json.loads(gzip.decompress((job_settings.v1_dir / entry["path"]).read_bytes()))["canyons"]
     gauge = canyons["23223"]["gauge"]

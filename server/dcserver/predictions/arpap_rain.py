@@ -12,8 +12,8 @@ their last days up to ``seriesEnd``. Each run reads:
   every point since the day after the asset's series, at most [KEPT_DAYS] days back: it replaces
   the real-time sums.
 
-A day above [MAX_DAY_MM] (a sensor fault) is left out. The values are kept in
-``predictions/arpap-rain.sqlite3``, over the days the features read.
+The values are kept in ``predictions/arpap-rain.sqlite3``, over the days the features read; extreme
+days are read under the rule of ``rain_limits.py``.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from .days import day_of, epoch_day
+from .rain_limits import MAX_DAY_MM, confirmed
 
 ASSET = Path("modele_statistique/arpap_rain.json")
 PREFIX = "ARPAP_"
@@ -39,7 +40,6 @@ MAX_PAGES = 10
 # The features read the 30 days before J-2 (meteofrance.features_v2): kept with a margin.
 KEPT_DAYS = 40
 MIN_HOURS = 22
-MAX_DAY_MM = 400.0
 REALTIME = "RT"
 VALIDATED = "PTOT"
 
@@ -133,16 +133,20 @@ class ArpapRain:
         """Rain by local epoch day of the gauges [codes]: the asset's last days, then the days read here."""
         out: dict[str, dict[int, float]] = {}
         for code in codes:
-            station = self.stations.get(code)
-            if station is None:
+            if code not in self.stations:
                 continue
-            values: dict[int, float] = {}
-            start = station.get("recentStart")
-            for offset, mm in enumerate(station.get("recent") or []):
-                if start is not None and mm is not None:
-                    values[int(start) + offset] = float(mm)
-            for day, mm in self.db.execute("SELECT day, mm FROM rain WHERE code = ?", (code,)):
-                values[int(day)] = float(mm)
+            values = confirmed(self.stations, code, self._values(code), self._values)
             if values:
                 out[code] = values
         return out
+
+    def _values(self, code: str) -> dict[int, float]:
+        station = self.stations[code]
+        values: dict[int, float] = {}
+        start = station.get("recentStart")
+        for offset, mm in enumerate(station.get("recent") or []):
+            if start is not None and mm is not None:
+                values[int(start) + offset] = float(mm)
+        for day, mm in self.db.execute("SELECT day, mm FROM rain WHERE code = ?", (code,)):
+            values[int(day)] = float(mm)
+        return values

@@ -48,7 +48,9 @@ OBSERVATIONS = f"{AEMET}/es/eltiempo/observacion/ultimosdatos?k=bal&w=2&datos=de
 # The same province is spelt in several ways.
 PROVINCES = ["ILLES BALEARS", "BALEARES", "LAS PALMAS", "SANTA CRUZ DE TENERIFE", "STA. CRUZ DE TENERIFE",
              "ALMERIA", "CADIZ", "CORDOBA", "GRANADA", "HUELVA", "JAEN", "MALAGA", "SEVILLA"]
-MAX_DAY_MM = 400.0
+# Real days above 400 mm happen: only drop what no gauge can have measured (the rest is checked
+# against the neighbours, ``meteoswiss._saih_quality``).
+MAX_DAY_MM = 1000.0
 # The three 6-hour sums of a day that start on it; the fourth starts at 00:00 of the next one.
 DAY_STAMPS = ("06", "12", "18")
 NIGHT_HOURS = ("01", "02", "03", "04", "05", "06")
