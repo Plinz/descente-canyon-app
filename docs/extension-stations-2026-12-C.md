@@ -24,7 +24,7 @@ capteurs lombards, par exemple).
 | Source | Historique validé jusqu'au | Temps réel | Trou à ce jour |
 |---|---|---|---|
 | Lombardie | 31/12/2025 | quelques heures de retard ; conservé depuis le 08/05/2026 | comblé le 07/12 par le formulaire (32 stations ; voir plus bas) |
-| Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026 |
+| Piémont | 31/12/2025 | **3 jours glissants, hauteurs d'eau seulement** | 01/01 au 03/12/2026, comblé pour 6 stations par le formulaire (envoi 1) |
 | Autriche | 31/12/2023 | valeur courante seulement (249 des 624 stations) | depuis le 01/01/2024 |
 | Slovénie | 31/12/2024 | 30 jours glissants, horaire (167 stations) | 01/01/2025 au 06/11/2026 |
 
@@ -69,10 +69,26 @@ Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
   formulaire de commande ARSO est payant.
 - **Surfaces lombardes** : aucun tableau officiel par station trouvé.
 
+### Piémont : premier export et contrôle des courbes (07/12, soir)
+
+- Le formulaire envoie **les hauteurs d'eau seulement** (moyenne, minimum, maximum du jour, classe
+  de fiabilité), pas les débits. `fetch_pieq.py` les convertit avec la courbe de tarage ; les jours
+  incertains (classes `*` et `Y`) sont écartés. Les fichiers sont dans `pieq/export/<demande>/`.
+- **Toutes les courbes ne sont pas utilisables.** Contrôle ajouté : appliquée aux hauteurs validées
+  depuis 2024, la courbe doit redonner le débit validé à 10 % près (médiane, 30 jours au moins).
+  21 stations échouent, dont Spineto Orco (163 % d'écart : lit instable) et Domodossola (aucun
+  débit validé depuis 2022). **Les jours de temps réel de ces stations, gardés jusqu'ici, étaient
+  douteux ou faux ; ils sont retirés.** Stations utilisables : 96 au lieu de 104.
+- Envoi 1 : Candoglia, Tavagnasco, Susa via Mazzini, Pontemaglio, San Benigno et Borgone ont 2026
+  (288 à 339 jours) ; Spineto et Domodossola restent sans.
+- `dataset-v14` (18 h 42) a été construit avant ce changement. Un lecteur côté serveur devra
+  appliquer le même contrôle.
+- Les courbes datent de 2025 au plus : une crue de 2026 qui déplace le lit n'est pas visible.
+
 ### Conséquences avant le test v14
 
 - `river_gauges.usable` demande au moins 3 ans et un dernier jour ≥ 01/10/2025
-  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 32, `pieq` 104, `arsoq` 152,
+  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 32, `pieq` 96, `arsoq` 152,
   **`ehyd` 0**. Toute l'Autriche serait écartée sans une règle propre.
 - `pieq` et `arsoq` passent cette règle grâce à quelques jours de temps réel, malgré un trou de
   11 à 23 mois.

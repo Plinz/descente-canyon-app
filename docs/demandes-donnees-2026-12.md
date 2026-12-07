@@ -75,12 +75,11 @@ Objet : Superficie dei bacini delle stazioni di portata e condizioni di riutiliz
 [Richiesta dati giornalieri](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg_2024.php) :
 données depuis le 01/01/2025, envoyées en CSV en 15 minutes au plus, 8 stations par envoi, somme
 anti-spam à saisir à la main. Paramètre « Altezza idrometrica », période 01/01/2026 à la veille,
-format csv. La page ne dit pas si le fichier contient aussi les débits (l'[ancienne
-version](https://webgis.arpa.piemonte.it/radar/open-scripts/richiesta_dati_gg.php), 5 stations,
-annonce « livelli e portate dal 2023-01-01 ») : faire l'envoi 1 seul et le vérifier. Des hauteurs
-seules restent utilisables avec les courbes de tarage de `fetch_pieq.py`.
+format csv. Le fichier ne contient que les hauteurs d'eau ; `fetch_pieq.py` les convertit.
+**Envoi 1 reçu et intégré le 07/12.** `build/debit-model/pieq/formulaire.js`, collé dans la console
+du navigateur, préremplit les autres (`remplir(2)`…). Poser les zips reçus à la racine.
 
-Les 5 envois couvrent 37 des 45 stations utilisées par v14 :
+Envois (sans les stations dont la courbe de tarage n'est pas utilisable) :
 
 1. Candoglia Toce, Domodossola Toce, Tavagnasco Dora Baltea, Spineto Orco, San Benigno Orco, Susa
    Dora Riparia via Mazzini, Borgone Susa Dora Riparia, Pontemaglio Toce
@@ -88,9 +87,9 @@ Les 5 envois couvrent 37 des 45 stations utilisées par v14 :
    Gaiola Stura di Demonte, Fossano Stura di Demonte, Crescentino Po
 3. Vinadio Stura di Demonte, Ponte Caddo Bogna, Borgosesia Sesia, Santino San Bernardino,
    Castiglione Torinese Po, Garessio Tanaro, Piantorre Tanaro, Torrette Varaita
-4. Rossana Varaita, Pont Soana, Gravellona Strona, Serravalle Scrivia, Guazzora Scrivia,
+4. Pont Soana, Gravellona Strona, Serravalle Scrivia, Guazzora Scrivia,
    Campertogno Sesia, Ponte di Nava Tanaro, Oulx Dora Riparia
-5. Casal Cermelli Orba, Montecastello Tanaro, Basaluzzo Orba
+5. Montecastello Tanaro, Basaluzzo Orba
 
 Absentes de la liste du formulaire : Cuorgnè Orco, Pontetto Isorno, Borgosesia « fino 2009 », Masera
 Melezzo, Baceno Devero, Arquata Scrivia, Pornassino Negrone, Alessandria Bormida.
