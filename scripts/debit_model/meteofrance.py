@@ -150,10 +150,8 @@ AUTO_FEATURES = F.AUTO_RAIN_FEATURES
 
 def is_automatic(code: str, hourly_codes: set[str]) -> bool:
     """Stations whose rain of J-1 is known on the morning of J: Météo-France hourly network
-    (hourly file), every MeteoSwiss station (daily file published with J-1), every SAIH Ebro rain
-    gauge (quarter hours, J-1 being the local day), every ARPA Piemonte gauge (hourly values of the
-    last 3 days)."""
-    return code.startswith(("CHS_", "CHP_", "SAIH_", "ARPAP_")) or code in hourly_codes
+    (hourly file) and every gauge of the other networks (``features.AUTOMATIC_RAIN_PREFIXES``)."""
+    return code.startswith(F.AUTOMATIC_RAIN_PREFIXES) or code in hourly_codes
 
 
 def auto_features(canyon_id: int, target_day: int, series: dict, nearby: dict, hourly_codes: set[str]) -> dict[str, float | None]:

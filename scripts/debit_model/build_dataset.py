@@ -242,8 +242,9 @@ def main() -> None:
     parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/stations.pkl")
     parser.add_argument("--meteoswiss-dir", default="build/debit-model/meteoswiss")
     parser.add_argument("--saih-rain-dir", default="build/debit-model/saih", help="SAIH Ebro rain gauges (fetch_saih.py --rain)")
-    parser.add_argument("--arpap-rain-dir", default=W.EXTRA_RAIN[W.ARPAP_PREFIX],
-                        help="ARPA Piemonte rain gauges (fetch_arpa_piemonte.py); 'none' leaves them out")
+    parser.add_argument("--extra-rain", default=",".join(p.rstrip("_") for p in W.EXTRA_RAIN),
+                        help="Extra rain networks read with the others, by prefix (ARPAP: fetch_arpa_piemonte.py, "
+                             "ARPALOM: fetch_arpa_lombardia.py), comma-separated; 'none' leaves them all out")
     parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es_it.pkl",
                         help="Merged rain network with each canyon's gauges, built once: change the path when the networks change")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
@@ -297,7 +298,8 @@ def main() -> None:
         shifted["day"] = shifted["day"] - lag - 1
         # Météo-France + MeteoSwiss + SAIH Ebro gauges as one network (closest gauges whatever the country).
         saih_rain = Path(args.saih_rain_dir)
-        extra = {} if args.arpap_rain_dir == "none" else {W.ARPAP_PREFIX: Path(args.arpap_rain_dir)}
+        wanted = set() if args.extra_rain == "none" else {name.strip().upper() + "_" for name in args.extra_rain.split(",")}
+        extra = {prefix: Path(directory) for prefix, directory in W.EXTRA_RAIN.items() if prefix in wanted}
         countries = {canyon_id: row.get("pays") or "" for canyon_id, row in canyons.items()}
         rain_values = W.build_frame(shifted, Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain, extra, countries)
         series, nearby = W.combined_network(Path(args.meteofrance_cache), Path(args.meteoswiss_dir), points, Path(args.rain_cache), saih_rain, extra, countries)
