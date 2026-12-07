@@ -167,10 +167,10 @@ def plain(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().upper()
 
 
-def cedex_stations(raw: Path) -> list[dict]:
-    """River, UTM position and basin area of the CEDEX gauging stations of the basin."""
+def cedex_stations(raw: Path, numbers: range = CEDEX_NUMBERS) -> list[dict]:
+    """River, UTM position and basin area of the CEDEX gauging stations of a basin."""
     stations = []
-    for number in CEDEX_NUMBERS:
+    for number in numbers:
         cache = raw / f"cedex-{number}.html"
         if not cache.exists():
             cache.write_bytes(fetch(CEDEX.format(number)) or b"")

@@ -17,12 +17,12 @@ réutilisation permise dans une app gratuite. « Comptes rendus » = depuis 2023
 | Grèce continentale | 130 | rien d'utilisable | 0 |
 | Crète | 125 | **Direction des eaux de Crète retenue** | 32/39 · 115/125 |
 | Açores | 103 | rien d'utilisable (temps réel sans historique) | 0 |
-| Andalousie | 56 | **RIA, AEMET et SAIH Guadalquivir retenues** (pluie **et débits**) | 34/35 · 56/56 |
+| Andalousie | 56 | **RIA, AEMET, SAIH Guadalquivir et Hidrosur retenues** (pluie **et débits**) | 34/35 · 56/56 |
 | Canaries | 42 | **AEMET et Cabildo de Tenerife retenues** | 48/48 · 42/42 |
 | Oman, Turquie | 28, 26 | rien de simple | 0 |
 
-**Débits** : SAIH Guadalquivir (59 stations depuis 2000, 53 avec leur surface de bassin). Rien d'exploitable
-dans les autres zones de ce lot.
+**Débits** : SAIH Guadalquivir (59 stations depuis 2000, 53 avec leur surface de bassin) et Hidrosur
+(36 stations depuis 1997, **sans surface de bassin**). Rien d'exploitable dans les autres zones de ce lot.
 
 ## Madère
 
@@ -95,7 +95,7 @@ de barrage (sources, nappes, retenues), pas de débit de torrent.
 | **RIA** (IFAPA), `juntadeandalucia.es/agriculturaypesca/ifapa/riaws/` | REST sans clé | CC BY 4.0 (fiche du portail ; d'anciens exports sont en CC BY-NC) | 2005 → demandé | J-1 vers 9 h 30 | 21 stations ; 31/35 · 50/56 | **retenue** |
 | **AEMET** (ci-dessus) | sans clé | © AEMET | 2015 → | J-1 | 33 stations, 27 vivantes ; 34/35 · 56/56 | **retenue** |
 | **SAIH Guadalquivir**, `chguadalquivir.es/saih/DatosHistoricos.aspx` | formulaire web (ASP.NET) piloté par le script, sans compte | reproduction autorisée en citant l'origine ; données « non contrôlées » | 2000 → | J-1 | 225 pluviomètres (30/35 canyons, 50/56 comptes rendus) ; 59 stations de débit (13/35 canyons, 10 comptes rendus à ≤ 20 km) | **retenue** |
-| Hidrosur, `redhidrosurmedioambiente.es/saih/` (« datos a la carta ») | formulaire web | aucune permission de réutilisation dans l'avis légal | non vérifiée | temps réel | non comptée | écartée |
+| **Hidrosur**, `redhidrosurmedioambiente.es/saih/` (« datos a la carta ») | formulaire web, sans compte | pas de licence publiée ; **accord reçu tant que l'app est gratuite** (07/12) ; citer « Red Hidrosur, Junta de Andalucía » | 1997 → | J-1 | 160 pluviomètres (24/35 canyons, 49/56 comptes rendus) ; 36 stations de débit (20/35 canyons, 46 comptes rendus à ≤ 20 km) | **retenue** |
 | SAIH Segura ; historique REDIAM | pages web | non lue (la page légale du Segura ne répond pas) | — | — | — | non instruites au-delà |
 
 ## Canaries
@@ -162,6 +162,7 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 | `fetch_tenerife.py` | `TFE_` | `tenerife/` | civil | 68 stations (54 avec des données dès 2015), complétude médiane 100 % |
 | `fetch_lrec.py` | `LREC_` | `lrec/` | civil | 67 stations, dont 66 avec au moins un an |
 | `fetch_saih_guadalquivir.py` | `SAIHG_` | `saih-guadalquivir/` | civil | 225 pluviomètres, 59 stations de débit (`sites.json` + `series/`) |
+| `fetch_hidrosur.py` | `HSUR_` | `hidrosur/` | civil | 160 pluviomètres, 36 stations de débit sans surface |
 | `fetch_aemet.py` (toutes provinces) | `AEMET_` | `aemet-es/` | idem `aemet/` | 920 pluviomètres, 811 actifs (remplace `aemet/`) |
 
 À savoir avant de brancher :
@@ -182,7 +183,7 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
   manque (zéros possibles de station muette, 0,17 %). L'API laisse parfois une connexion pendante
   (délais courts et reprises dans le script). Date contrôlée contre AEMET : r = 0,74 au même jour,
   0,46 et 0,20 aux jours voisins.
-- Les réseaux espagnols se recouvrent (RIA, AEMET et SAIH Guadalquivir en Andalousie, Tenerife et
+- Les réseaux espagnols se recouvrent (RIA, AEMET, SAIH Guadalquivir et Hidrosur en Andalousie, Tenerife et
   AEMET, AEMET avec SAIH Ebre et Meteocat) : à compter
   comme deux réseaux dans la passe.
 - Limiter ces réseaux aux canyons de leur pays (`EXTRA_RAIN_COUNTRY`) : « Grèce », « Espagne », « Portugal ».
@@ -198,6 +199,19 @@ modèle apprendrait sur une pluie et serait servi avec une autre. Le script d'es
 - Pluie contrôlée : r médian 0,89 entre voisines au même jour ; cumuls à 98 % de ceux d'AEMET à moins
   de 5 km (19 paires).
 - Lecture quotidienne par le serveur : même formulaire, un bloc récent par lot de 24 signaux.
+
+### Hidrosur en détail
+
+- Une demande par an et par famille de capteurs couvre toutes les stations (une soixantaine de
+  demandes pour tout l'historique).
+- La colonne « Caudal Medio (m³/s) » du tableau journalier contient en réalité le **volume du jour en
+  m³** (vérifié sur les valeurs horaires) : le script divise par 86 400.
+- La pluie est **remplie de zéros** avant l'installation d'une station et pendant ses pannes : les
+  suites de plus de 150 jours à zéro et les mois muets sont retirés.
+- Pluie contrôlée : r médian 0,91 entre voisines au même jour ; cumuls à 96 % d'AEMET à moins de 5 km
+  (29 paires).
+- **Aucune surface de bassin** (ni les fiches ni le CEDEX) : à calculer depuis le relief avant de
+  pouvoir lier les débits aux canyons.
 
 ### AEMET sur toute l'Espagne
 
