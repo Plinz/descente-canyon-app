@@ -11,10 +11,10 @@ débits journaliers depuis 2000.
 
 | Dossier | Source | Stations | Série commencée au plus tard en 2010 | Jours (médiane) | Surfaces : officielles / MNT / aucune |
 |---|---|---|---|---|---|
-| `lomq` | ARPA Lombardia | 35 | 16 | 5 286 | 0 / 32 / 3 |
+| `lomq` | ARPA Lombardia | 35 | 16 | 5 286 | 0 / 29 / 6 |
 | `pieq` | ARPA Piemonte | 135 | 125 | 7 076 | 133 / 2 / 0 |
 | `ehyd` | eHYD (Autriche) | 624 | 604 | 8 766 | 612 / 2 / 10 |
-| `arsoq` | ARSO (Slovénie) | 183 | 140 | 8 698 | 0 / 139 / 44 |
+| `arsoq` | ARSO (Slovénie) | 183 | 140 | 8 698 | 122 / 36 / 25 |
 
 Les stations qui commencent après 2010 n'ont pas d'historique plus ancien à la source (19 des 35
 capteurs lombards, par exemple).
@@ -34,10 +34,22 @@ La demande « Piémont : temps réel pour les jours depuis le 01/01/2026 » n'es
 Pour combler ces trous, il faudrait une demande aux fournisseurs ou attendre la publication
 validée annuelle.
 
+### Recherche complémentaire et priorités
+
+Comptes rendus depuis 2023 (observations du 13/10/2026) : France 24 635, Espagne 4 808,
+Italie 2 837, Suisse 2 805, **Autriche 139, Slovénie 52**.
+
+- **Lombardie** : vérifié aussi sur `i95f-5avh`, aucun de nos capteurs n'a de valeur du
+  02/01 au 07/05/2026. L'ARPA reçoit les demandes de débits à `dati.idrometeo@arpalombardia.it`
+  (adresse vue dans un résultat de recherche sur leur page de demande de données, non vérifiée).
+- **Autriche et Slovénie** : trous non comblés, volontairement. Pour 0,6 % des comptes rendus,
+  gratter les portails des Länder (fenêtres courtes d'après les recherches) ne se justifie pas.
+  Proposition pour v14 : ne pas garder `ehyd` (aucune station ne passe `ACTIVE_SINCE`).
+
 ### Conséquences avant le test v14
 
 - `river_gauges.usable` demande au moins 3 ans et un dernier jour ≥ 01/10/2025
-  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 30, `pieq` 104, `arsoq` 128,
+  (`ACTIVE_SINCE`). Stations qui passent et ont une surface : `lomq` 27, `pieq` 104, `arsoq` 147,
   **`ehyd` 0**. Toute l'Autriche serait écartée sans une règle propre.
 - `pieq` et `arsoq` passent cette règle grâce à quelques jours de temps réel, malgré un trou de
   11 à 23 mois.
@@ -68,21 +80,23 @@ GeoSphere Autriche n'a pas été utilisé pour les débits : l'eHYD les donne av
 |---|---|---|---|---|
 | Piémont | 133 | 1,5 % | 85 % | 91 % |
 | Autriche | 603 | 2,3 % | 77 % | 85 % |
+| Slovénie | 119 | 5 % | 66 % | 80 % |
 
-En Lombardie et en Slovénie, **aucune surface officielle** : rien à comparer, et le garde-fou du
-débit spécifique laisse passer des erreurs. Repérées à la main (liste non exhaustive) :
+**Slovénie** : surfaces officielles de la publication ARSO « Povratne dobe velikih in malih
+pretokov » (novembre 2013, tableau 1), recopiées dans `scripts/debit_model/arso_station_areas.csv`
+(`areaSource: "arso"`, 122 stations). Les 36 surfaces MNT restantes (stations absentes du tableau)
+sont fausses d'un facteur 2 ou plus environ une fois sur cinq d'après la comparaison ci-dessus.
+Restent sans surface : 13 stations karstiques pour lesquelles l'ARSO n'en donne pas, Sora à
+Medvode II (accrochée à la Save), 11 rejetées par le calcul.
 
-- `lomq` 22525, Lura à Lainate : 4,6 km² (188 l/s/km²), bien trop petit ;
-- `lomq` 22511, Chiese à Asola : 181 km² (111 l/s/km²), bien trop petit pour le Chiese ;
-- `lomq` 22030, Mincio à Monzambano : 3 275 km², probablement trop grand (aval du lac de Garde) ;
-- `arsoq`, Kolpa à Metlika : 550 km², alors que Sodevci, en amont, en a 1 177 ;
-- `arsoq`, Sora à Medvode II : 2 128 km² contre 570 à Suha : accrochée à la Save voisine.
+**Lombardie** : toujours **aucune surface officielle**. Les fiches de station du portail SIDRO
+(deux ouvertes) n'en donnent pas, et le champ `AreaBacino` de son bilan hydrique est la surface
+propre du tronçon, pas le bassin amont. Trois surfaces manifestement fausses sont retirées (Lura à
+Lainate, Chiese à Asola, Mincio à Monzambano, ce dernier étant aussi régulé par le lac de Garde) ;
+sans surface aussi : Chiese à Gavardo, Ticino à Vigevano, Lambro à Milan. Les 29 autres ne sont pas
+vérifiées.
 
-La plaine du Pô (canaux, pente faible) et le karst slovène (bassin souterrain différent du bassin
-topographique) rendent ces calculs peu sûrs. Les écarter ou les corriger avant la liaison.
-
-Sans surface : Chiese à Gavardo, Ticino à Vigevano, Lambro à Milan ; 10 canaux et petits cours
-d'eau autrichiens ; 44 stations slovènes.
+`areaSource: "none"` demande à `gauge_areas.py --fill` de laisser la station sans surface.
 
 ## Détails par source
 

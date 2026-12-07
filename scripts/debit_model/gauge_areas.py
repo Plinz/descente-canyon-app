@@ -16,7 +16,7 @@ Check on 198 BAFU gauges (precise BAFU positions, CAMELS-CH areas, December 2026
 the gauge; 7 % too big: a larger river within 300 m).
 
 ``--fill``: the sites file itself gets the computed area of its sites without one (``areaKm2``,
-``areaSource: "dem"``), unless the mean flow of the site's series (``--series-dir``) per km² is more
+``areaSource: "dem"``; a site marked ``areaSource: "none"`` is left without one), unless the mean flow of the site's series (``--series-dir``) per km² is more
 than ``MAX_RUNOFF_FACTOR`` times off the median of the sites with a known area, or of all the
 computed ones when none is known (a stream picked by mistake), and unless sites of different rivers
 were snapped to the same cell (a tributary gauge taken onto the main river next to it).
@@ -174,7 +174,8 @@ def fill(sites_path: Path, areas: dict[str, dict], series_dir: Path | None) -> N
         return None if flow is None or not area else flow / area
 
     known = [r for s in sites if s.get("areaKm2") and s.get("areaSource") != "dem" for r in [runoff(s, s["areaKm2"])] if r]
-    computed = {s["code"]: (areas.get(s["code"]) or {}).get("areaKm2") for s in sites if not s.get("areaKm2") or s.get("areaSource") == "dem"}
+    computed = {s["code"]: (areas.get(s["code"]) or {}).get("areaKm2") for s in sites
+                if (not s.get("areaKm2") or s.get("areaSource") == "dem") and s.get("areaSource") != "none"}
     reference = known or [r for s in sites for r in [runoff(s, computed.get(s["code"]))] if r]
     rivers_at: dict[float, set[str]] = {}
     for s in sites:
