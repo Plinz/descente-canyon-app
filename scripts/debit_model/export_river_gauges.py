@@ -236,18 +236,28 @@ def main() -> None:
     places = canyon_places(Path(args.canyons), Path(args.watersheds), Path(args.geo_points))
     everywhere = list(shown_gauges.values())
     out_display = {}
+    out_preferred = {}
     for canyon_id, (position, area) in sorted(places.items()):
         reports = [(int(day), int(rank)) for day, rank in labels.get(canyon_id, [])]
         model = links.get(canyon_id)
         first = model_entries.get(canyon_id)
         entries = D.own_stream(display_links.get(str(canyon_id), []), shown_gauges, reports, first=first,
                                skip=model["code"] if model and first is None else None)
+        near = None
         if not entries:
             entries = D.neighbours(position, area, everywhere, reports)
+        else:
+            # A gauge linked to the canyon's stream is no neighbour, shown or not.
+            stream = {candidate["code"] for candidate in display_links.get(str(canyon_id), [])}
+            stream |= {entry["code"] for entry in entries} | ({model["code"]} if model else set())
+            around = D.neighbours(position, area, [g for g in everywhere if g.code not in stream], reports)
+            near = D.takeover(entries[0], around, shown_gauges, reports)
         if not entries:
             continue
         out_display[str(canyon_id)] = entries
-        for entry in entries:
+        if near:
+            out_preferred[str(canyon_id)] = near
+        for entry in [*entries, *([near] if near else [])]:
             code = entry["code"]
             if code not in out_stations:
                 gauge = shown_gauges[code]
@@ -267,13 +277,14 @@ def main() -> None:
         "stations": out_stations,
         "canyons": out_canyons,
         "display": out_display,
+        "preferred": out_preferred,
     }
     Path(args.output).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-    first = [entries[0] for entries in out_display.values()]
+    first = [out_preferred.get(canyon_id, entries[0]) for canyon_id, entries in out_display.items()]
     print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, model gauge shown {shown}, with zones {with_zones}, "
           f"{Path(args.output).stat().st_size / 1e6:.2f} MB")
     print(f"display: {len(first)} canyons ({sum(e['kind'] == D.NEIGHBOUR for e in first)} on a neighbouring river), "
-          f"with zones {sum(bool(e['zones']) for e in first)}")
+          f"with zones {sum(bool(e['zones']) for e in first)}, {len(out_preferred)} take over from the own gauge")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@
 gauges, their climatology and last months of flow and, per canyon, the model's link and the gauge flow
 on its report days, up to the gauge's ``seriesEnd`` (``canyons``), and what the app shows
 (``display``: gauges of the canyon's stream or of a neighbouring river, in order of preference, the
-first one that measures is published). A gauge's ``provider`` (``hubeau`` when not given)
+first one that measures is published) with, apart, the neighbouring river that takes over from the
+canyon's own gauge when it follows the reports better (``preferred``). A gauge's ``provider`` (``hubeau`` when not given)
 says which module reads it at each full run:
 
 * ``hubeau.py``: Hub'Eau hydrometry (France, open licence);
@@ -76,6 +77,7 @@ class RiverGauges:
         self.canyons: dict[str, dict] = payload["canyons"]
         # None for an asset written before the app could show another gauge than the model's.
         self.display: dict[str, list[dict]] | None = payload.get("display")
+        self.preferred: dict[str, dict] = payload.get("preferred") or {}
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path)
         self.db.executescript(
@@ -213,15 +215,20 @@ class RiverGauges:
     def shown(self, canyon_id: int) -> list[dict]:
         """The gauges the app may show for the canyon, preferred first."""
         if self.display is not None:
-            return self.display.get(str(canyon_id), [])
+            near = self.preferred.get(str(canyon_id))
+            own = self.display.get(str(canyon_id), [])
+            return [near, *own] if near else own
         link = self.link(canyon_id)
         return [link] if link is not None and link.get("show") else []
 
     def published(self, canyon_id: int, today_utc: date, now: float,
-                  reports: list[tuple[int, int]] | tuple = ()) -> dict[str, Any] | None:
+                  reports: list[tuple[int, int]] | tuple = (), own_stream: bool = False) -> dict[str, Any] | None:
         """What the app shows for the canyon (``gauge`` of its entry): the first of its gauges that
-        measures, None when there is none. [reports]: the canyon's ``(epoch day, rank)``."""
+        measures, None when there is none; of its own stream only with [own_stream]. [reports]: the
+        canyon's ``(epoch day, rank)``."""
         for link in self.shown(canyon_id):
+            if own_stream and link["kind"] == NEIGHBOUR:
+                continue
             gauge = self._published_gauge(link, today_utc, now, reports)
             if gauge is not None:
                 return gauge

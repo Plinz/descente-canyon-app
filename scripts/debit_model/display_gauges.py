@@ -14,8 +14,15 @@ card may show another gauge, in order of preference (the server takes the first 
   taken like the others (their page already warns of the releases); a regulated river is no
   neighbour of anyone.
 
-``export_river_gauges.py`` writes the result in the ``display`` section of the asset, from links of
-its own that also hold the networks only shown (``fetch_ehyd.py``, ``fetch_bzq.py``)::
+Such a neighbour also **takes over** from the canyon's own gauge when it follows the reports better
+([takeover]): by ``TAKEOVER_MARGIN``, or no worse when it brings the zones the own gauge lacks, and by
+``TAKEOVER_ZONES_MARGIN`` to replace zones. Checked in December 2026 on reports the choice had not
+seen: better on 53 canyons, worse on 36 (+0.027 of concordance), its zones as often right as those of
+the canyons' own gauges (0.64 against 0.66). Any lower margin changed more canyons for no gain.
+
+``export_river_gauges.py`` writes the own stream or the neighbours in the ``display`` section of the
+asset and the takeovers in ``preferred``, apart so that a server built before keeps showing the own
+gauge, from links of its own that also hold the networks only shown (``fetch_ehyd.py``, ``fetch_bzq.py``)::
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_hubeau.py --realtime
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py \\
@@ -43,6 +50,8 @@ HIDDEN_RHO = 0.15
 ZONES_RHO = 0.3
 MIN_RANGE_REPORTS = 3
 NEIGHBOUR_KM = 30.0
+TAKEOVER_MARGIN = 0.05
+TAKEOVER_ZONES_MARGIN = 0.10
 MIN_NEIGHBOUR_REPORTS = 15
 MIN_CONCORDANCE = 0.75
 MIN_MONTH_CONCORDANCE = 0.70
@@ -204,3 +213,33 @@ def neighbours(position: tuple[float, float], area_km2: float, gauges: list[Gaug
         found.append((not zones, -same_month, distance, entry(link, gauge.code, gauge.area_km2, rows, zones, ranges)))
     found.sort(key=lambda item: item[:3])
     return [item[3] for item in found[:MAX_ENTRIES]]
+
+
+def fit(rows: list[tuple[int, int, float]]) -> float | None:
+    """How well the flow follows the reports: [concordance] over all seasons and within months."""
+    overall, same_month = concordance(rows), month_concordance(rows)
+    return None if overall is None or same_month is None else (overall + same_month) / 2
+
+
+def takeover(own_entry: dict, found: list[dict], gauges: dict[str, Gauge], reports: list[tuple[int, int]]) -> dict | None:
+    """The one of the [found] neighbours to show instead of the own gauge of [own_entry], None to keep
+    it. Both are judged on the report days they both measured."""
+    own = gauges.get(own_entry["code"])
+    if own is None:
+        return None
+    best = None
+    for entry in found:
+        near = gauges[entry["code"]]
+        shared = [(day, rank) for day, rank in reports
+                  if not math.isnan(own.series.at(int(day))) and not math.isnan(near.series.at(int(day)))]
+        mine, theirs = fit(reports_at(own, shared)), fit(reports_at(near, shared))
+        if mine is None or theirs is None:
+            continue
+        gain, zones = theirs - mine, bool(entry["zones"])
+        if own_entry["zones"]:
+            wanted = zones and gain >= TAKEOVER_ZONES_MARGIN
+        else:
+            wanted = gain >= TAKEOVER_MARGIN or (zones and gain >= 0)
+        if wanted and (best is None or (zones, gain) > best[0]):
+            best = ((zones, gain), entry)
+    return None if best is None else best[1]

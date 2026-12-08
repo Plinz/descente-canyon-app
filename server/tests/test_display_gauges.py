@@ -69,3 +69,28 @@ def test_the_own_stream_drops_a_contradicted_gauge_and_puts_zones_first():
     # Without zones: the latest reports the gauge knows, to show beside its flow.
     assert found[1]["reports"] == [[DAYS[0], 1, 5.0]]
     assert "reports" not in found[0]
+
+
+# Follows the reports but for one level out of two at the top: concordant, less than FOLLOWS.
+ROUGHLY = lambda rank: 10.0 ** min(rank, 2)  # noqa: E731
+
+
+def _takeover(own: D.Gauge, near: D.Gauge, own_zones: bool) -> dict | None:
+    gauges = {own.code: own, near.code: near}
+    found = D.neighbours((45.0, 6.0), 12.0, [near], REPORTS)
+    own_entry = {"code": own.code, "zones": [{"low": "CORRECT"}] if own_zones else []}
+    return D.takeover(own_entry, found, gauges, REPORTS)
+
+
+def test_a_neighbour_that_follows_the_reports_clearly_better_takes_over_from_the_own_gauge():
+    near = gauge("NEAR", FOLLOWS)
+
+    assert _takeover(gauge("OWN", ROUGHLY), near, own_zones=False)["code"] == "NEAR"
+    assert _takeover(gauge("OWN", ROUGHLY), near, own_zones=True)["code"] == "NEAR"
+    # As good as the neighbour: only the zones the own gauge lacks make a difference.
+    assert _takeover(gauge("OWN", FOLLOWS), near, own_zones=False)["code"] == "NEAR"
+    assert _takeover(gauge("OWN", FOLLOWS), near, own_zones=True) is None
+
+
+def test_a_neighbour_that_follows_the_reports_less_well_never_takes_over():
+    assert _takeover(gauge("OWN", FOLLOWS), gauge("NEAR", ROUGHLY), own_zones=False) is None

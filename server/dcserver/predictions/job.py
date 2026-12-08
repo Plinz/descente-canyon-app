@@ -867,10 +867,12 @@ def _river_gauge(context: _Context, canyon_id: int) -> tuple | None:
 
 def _entry(context: _Context, inputs: CanyonInputs, today: date, located: W.Located, estimates, basis, now: float) -> dict[str, Any]:
     forecast_age = context.store.forecast_age(located.cell, now)
-    gauge = None
+    gauge = own_gauge = None
     if context.gauges is not None:
         today_utc = datetime.fromtimestamp(now, timezone.utc).date()
         gauge = context.gauges.published(inputs.canyon_id, today_utc, now, inputs.history)
+        if gauge is not None and gauge["kind"] == RGS.NEIGHBOUR:
+            own_gauge = context.gauges.published(inputs.canyon_id, today_utc, now, inputs.history, own_stream=True)
     return entry_of(
         target=context.catalog[inputs.canyon_id].target,
         timezone_name=located.timezone or "UTC",
@@ -881,12 +883,15 @@ def _entry(context: _Context, inputs: CanyonInputs, today: date, located: W.Loca
         estimates=estimates,
         basis=basis,
         gauge=gauge,
+        own_gauge=own_gauge,
     )
 
 
-def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: float, history, today: date, estimates, basis, gauge=None) -> dict[str, Any]:
+def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: float, history, today: date, estimates, basis, gauge=None, own_gauge=None) -> dict[str, Any]:
     """One canyon of the published file (ServerCanyonPredictionDto in the app); ``gauge`` (the
-    measured flow of its river, river_gauges.RiverGauges.published) only when there is one."""
+    measured flow of its river, river_gauges.RiverGauges.published) only when there is one.
+    ``own_gauge``: that of the canyon's stream when ``gauge`` is a neighbouring river, for the apps
+    that do not show one."""
     past = [day for day, _ in history if day < W.epoch_day(today)]
     entry = {
         "tz": timezone_name,
@@ -904,6 +909,9 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
     }
     if gauge is not None:
         entry[_gauge_field(gauge)] = gauge
+    if own_gauge is not None:
+        # In an old field, or again in "nearGauge" when no old app can credit its source: [gauge] stays.
+        entry.setdefault(_gauge_field(own_gauge), own_gauge)
     return entry
 
 

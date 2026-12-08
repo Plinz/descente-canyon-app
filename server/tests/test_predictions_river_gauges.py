@@ -162,6 +162,21 @@ def test_the_first_gauge_of_the_display_that_measures_is_published(tmp_path):
     assert gauges.published(1, today, NOW) is None
 
 
+def test_a_preferred_neighbour_is_published_first_and_the_own_gauge_kept_apart(tmp_path):
+    write_asset(tmp_path)
+    add_display(tmp_path, [shown_entry(CODE)])
+    asset = tmp_path / "modele_statistique" / "river_gauges.json"
+    payload = json.loads(asset.read_text())
+    payload["preferred"] = {"2223": shown_entry(CODE, kind="neighbour", distKm=8.0, pathKm=None)}
+    asset.write_text(json.dumps(payload))
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    gauges.refresh(FakeHubEau(), NOW)
+    today = datetime(2026, 12, 2).date()
+
+    assert gauges.published(2223, today, NOW)["kind"] == "neighbour"
+    assert gauges.published(2223, today, NOW, own_stream=True)["kind"] == "downstream"
+
+
 def test_a_gauge_with_zones_needs_no_usual_flows_nor_reports(tmp_path):
     write_asset(tmp_path)
     zones = [{"low": "FILET", "high": "FILET", "from": 0.1, "to": 1.0}]

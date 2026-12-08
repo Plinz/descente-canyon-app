@@ -653,4 +653,11 @@ def test_gauges_of_other_sources_are_published_apart_from_hubeau_ones():
     later = J.entry_of(**common, gauge={"code": "E1", "source": "ehyd", "kind": "downstream"})
     assert near["nearGauge"]["kind"] == "neighbour" and "gauge" not in near
     assert later["nearGauge"]["source"] == "ehyd" and "flowGauge" not in later
+    # A neighbour preferred to the canyon's own gauge: apps up to 3.6.0 keep reading the latter.
+    both = J.entry_of(**common, gauge={"code": "N1", "source": "hubeau", "kind": "neighbour"},
+                      own_gauge={"code": "W2335210", "source": "hubeau", "kind": "downstream"})
+    assert both["nearGauge"]["code"] == "N1" and both["gauge"]["code"] == "W2335210"
+    unread = J.entry_of(**common, gauge={"code": "N1", "source": "hubeau", "kind": "neighbour"},
+                        own_gauge={"code": "E1", "source": "ehyd", "kind": "downstream"})
+    assert unread["nearGauge"]["code"] == "N1"
 
