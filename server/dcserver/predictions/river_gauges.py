@@ -12,7 +12,9 @@ says which module reads it at each full run:
 * ``saih.py``: SAIH Ebro (Spain, Open Data API with ``DC_SAIH_API_KEY``);
 * ``bafu.py``: Swiss federal gauges (BAFU, open data);
 * ``aca.py``: Catalan internal basins (ACA, open data);
-* the modules of ``river_networks`` (found by themselves).
+* the modules of ``river_networks`` (found by themselves). One may name ``STAND_INS``: gauges of
+  the asset it also reads, under another code, shown while theirs have no recent value and without
+  what was computed from their history (``vigicrues_reunion.py``).
 
 Each module's ``refresh(store, client, now)`` writes through the store's ``put_*`` methods and
 returns its part of the run's report. A new network = one module in ``river_networks`` + the
@@ -49,6 +51,11 @@ REREAD_DAYS = 7
 HISTORY_DAYS = 13
 # Reports published with their flow for a gauge without zones.
 SHOWN_REPORTS = 3
+# Without reports of the asset, how far back a report's flow is looked for.
+REPORT_LOOKBACK_DAYS = 400
+# What belongs to a gauge's own series: a stand-in has another one.
+OWN_SERIES_OF_STATION = ("recent", "recentStart", "usual")
+OWN_SERIES_OF_LINK = ("zones", "ranges", "reports")
 LEVELS = ("SEC", "FILET", "CORRECT", "GROS", "TRES_GROS", "CRUE")
 NEIGHBOUR = "neighbour"
 MIN_FLOW_M3S = 0.001
@@ -78,6 +85,13 @@ class RiverGauges:
         # None for an asset written before the app could show another gauge than the model's.
         self.display: dict[str, list[dict]] | None = payload.get("display")
         self.preferred: dict[str, dict] = payload.get("preferred") or {}
+        self.stand_ins: dict[str, str] = {}
+        for provider, module in sorted(NETWORKS.readers().items()):
+            for code, stand_in in getattr(module, "STAND_INS", {}).items():
+                if code in self.stations:
+                    self.stand_ins[code] = stand_in
+                    station = {k: v for k, v in self.stations[code].items() if k not in OWN_SERIES_OF_STATION}
+                    self.stations[stand_in] = {**station, "provider": provider}
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path)
         self.db.executescript(
@@ -213,13 +227,25 @@ class RiverGauges:
         return values
 
     def shown(self, canyon_id: int) -> list[dict]:
-        """The gauges the app may show for the canyon, preferred first."""
+        """The gauges the app may show for the canyon, preferred first, each followed by its stand-in.
+        The stand-in of a preferred neighbour comes last: the neighbour was preferred on its series."""
         if self.display is not None:
             near = self.preferred.get(str(canyon_id))
             own = self.display.get(str(canyon_id), [])
-            return [near, *own] if near else own
-        link = self.link(canyon_id)
-        return [link] if link is not None and link.get("show") else []
+        else:
+            link = self.link(canyon_id)
+            near, own = None, [link] if link is not None and link.get("show") else []
+        found = [one for link in own for one in (link, self._stand_in(link)) if one is not None]
+        if near is None:
+            return found
+        stand_in = self._stand_in(near)
+        return [near, *found, *([stand_in] if stand_in else [])]
+
+    def _stand_in(self, link: dict) -> dict | None:
+        code = self.stand_ins.get(link["code"])
+        if code is None:
+            return None
+        return {**{k: v for k, v in link.items() if k not in OWN_SERIES_OF_LINK}, "code": code}
 
     def published(self, canyon_id: int, today_utc: date, now: float,
                   reports: list[tuple[int, int]] | tuple = (), own_stream: bool = False) -> dict[str, Any] | None:
@@ -273,7 +299,7 @@ class RiverGauges:
         """``[epoch day, level, m³/s]`` of the latest reports, oldest first: those of the asset, then
         the later ones whose day the gauge has since measured."""
         found = [(int(day), int(rank), float(q)) for day, rank, q in link.get("reports") or []]
-        after = found[-1][0] if found else 0
+        after = found[-1][0] if found else today - REPORT_LOOKBACK_DAYS
         later = sorted({(int(day), int(rank)) for day, rank in reports if after < day < today})
         if later:
             values = self.history(link["code"], later[0][0], later[-1][0] - later[0][0] + 1)

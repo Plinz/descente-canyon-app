@@ -705,6 +705,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_gauge_source_hidrosur">Source : Red Hidrosur, Junta de Andalucía.</string>
     <string name="prediction_gauge_source_ehyd">Source : ehyd.gv.at, Hydrographischer Dienst (Autriche), CC BY 4.0.</string>
     <string name="prediction_gauge_source_bolzano">Source : Province autonome de Bolzano – Tyrol du Sud.</string>
+    <string name="prediction_gauge_source_vigicrues_reunion">Source : © Vigicrues Réunion (DEAL de La Réunion), mesures non expertisées.</string>
     <string name="weather_sun_times">Lever du soleil %1$s · coucher %2$s</string>
     <string name="weather_offline_cached">Hors connexion : prévisions téléchargées le %1$s</string>
     <string name="weather_day_description">%1$s : %2$s, pluie %3$s, %4$s à %5$s</string>

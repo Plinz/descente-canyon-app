@@ -694,6 +694,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_gauge_source_hidrosur">Quelle: Red Hidrosur, Junta de Andalucía.</string>
     <string name="prediction_gauge_source_ehyd">Quelle: ehyd.gv.at, Hydrographischer Dienst (Österreich), CC BY 4.0.</string>
     <string name="prediction_gauge_source_bolzano">Quelle: Autonome Provinz Bozen – Südtirol.</string>
+    <string name="prediction_gauge_source_vigicrues_reunion">Quelle: © Vigicrues Réunion (DEAL de La Réunion), ungeprüfte Messwerte.</string>
     <string name="weather_sun_times">Sonnenaufgang %1$s · Sonnenuntergang %2$s</string>
     <string name="weather_offline_cached">Offline: Vorhersage vom %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, Regen %3$s, %4$s bis %5$s</string>

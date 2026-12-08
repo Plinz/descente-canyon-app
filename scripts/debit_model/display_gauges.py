@@ -50,6 +50,13 @@ HIDDEN_RHO = 0.15
 ZONES_RHO = 0.3
 MIN_RANGE_REPORTS = 3
 NEIGHBOUR_KM = 30.0
+# Hub'Eau sites without real time there that the server reads from Vigicrues Réunion
+# (server/dcserver/predictions/river_networks/vigicrues_reunion.py): fit to be shown all the same.
+LIVE_ELSEWHERE = frozenset({
+    "40010002", "40120001", "40120002", "40130002", "40130004", "40130005", "40300001", "40300002", "40300003", "40300004",
+    "40300005", "40300009", "40310001", "40320001", "40320002", "40320004", "40400001", "40410001", "40500002", "40510001",
+    "40620003", "40620005", "40620007",
+})
 TAKEOVER_MARGIN = 0.05
 TAKEOVER_ZONES_MARGIN = 0.10
 MIN_NEIGHBOUR_REPORTS = 15

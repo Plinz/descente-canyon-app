@@ -260,6 +260,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             "hidrosur" -> RiverGaugeSource.HIDROSUR
             "ehyd" -> RiverGaugeSource.EHYD
             "bolzano" -> RiverGaugeSource.BOLZANO
+            "vigicrues_reunion" -> RiverGaugeSource.VIGICRUES_REUNION
             else -> null
         }
 

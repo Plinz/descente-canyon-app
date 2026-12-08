@@ -290,6 +290,7 @@ enum class RiverGaugeSource {
     HIDROSUR,
     EHYD,
     BOLZANO,
+    VIGICRUES_REUNION,
 }
 
 /**

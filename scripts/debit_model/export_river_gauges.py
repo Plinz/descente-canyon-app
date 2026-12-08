@@ -230,7 +230,7 @@ def main() -> None:
                                                ranges if zones else {})
     # What the app shows: the canyon's stream first, else a neighbouring river.
     realtime_path = Path(args.realtime)
-    realtime = set(json.loads(realtime_path.read_text())) if realtime_path.exists() else None
+    realtime = set(json.loads(realtime_path.read_text())) | D.LIVE_ELSEWHERE if realtime_path.exists() else None
     shown_gauges = display_gauges_of(series_dirs, sites_by_network(Path("build/debit-model")), realtime)
     display_links = json.loads(Path(args.display_links or args.links).read_text())
     places = canyon_places(Path(args.canyons), Path(args.watersheds), Path(args.geo_points))

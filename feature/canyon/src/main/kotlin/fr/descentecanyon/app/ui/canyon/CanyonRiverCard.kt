@@ -443,6 +443,7 @@ private fun sourceRes(source: RiverGaugeSource): Int = when (source) {
     RiverGaugeSource.HIDROSUR -> R.string.prediction_gauge_source_hidrosur
     RiverGaugeSource.EHYD -> R.string.prediction_gauge_source_ehyd
     RiverGaugeSource.BOLZANO -> R.string.prediction_gauge_source_bolzano
+    RiverGaugeSource.VIGICRUES_REUNION -> R.string.prediction_gauge_source_vigicrues_reunion
 }
 
 /** "5,4", "0,62", "0,045", "37": two significant digits or more, in the user's language. */

@@ -705,6 +705,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_gauge_source_hidrosur">Fuente: Red Hidrosur, Junta de Andalucía.</string>
     <string name="prediction_gauge_source_ehyd">Fuente: ehyd.gv.at, Hydrographischer Dienst (Austria), CC BY 4.0.</string>
     <string name="prediction_gauge_source_bolzano">Fuente: Provincia Autónoma de Bolzano – Tirol del Sur.</string>
+    <string name="prediction_gauge_source_vigicrues_reunion">Fuente: © Vigicrues Réunion (DEAL de La Réunion), mediciones sin validar.</string>
     <string name="weather_sun_times">Amanecer %1$s · atardecer %2$s</string>
     <string name="weather_offline_cached">Sin conexión: previsión descargada el %1$s</string>
     <string name="weather_day_description">%1$s: %2$s, lluvia %3$s, de %4$s a %5$s</string>
