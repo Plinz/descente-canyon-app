@@ -157,7 +157,22 @@ jobs:
           git add version.properties
           git commit -m "Bump app version to ${{ steps.version.outputs.version_name }}"
           git tag -a "${{ steps.version.outputs.version_tag }}" -m "Release ${{ steps.version.outputs.version_tag }}"
-          git push origin HEAD:${{ github.ref_name }} "refs/tags/${{ steps.version.outputs.version_tag }}"
+          bump_commit="$(git rev-parse HEAD)"
+
+          # The branch may have moved during the build: merge the bump into its new head (a fast-forward
+          # when it has not), the tag staying on the commit that was built. --atomic: the branch and the
+          # tag are pushed together or not at all, so a refused push leaves no tag behind.
+          for attempt in 1 2 3; do
+            git fetch origin "${{ github.ref_name }}"
+            git checkout --detach FETCH_HEAD
+            git merge --no-edit "$bump_commit"
+            if git push --atomic origin "HEAD:refs/heads/${{ github.ref_name }}" "refs/tags/${{ steps.version.outputs.version_tag }}"; then
+              exit 0
+            fi
+            echo "Push refused (attempt $attempt)"
+            sleep 5
+          done
+          exit 1
 
       - name: Wait for remote tag visibility
         run: |
