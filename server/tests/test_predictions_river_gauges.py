@@ -109,6 +109,10 @@ def test_published_gauge_of_a_canyon(tmp_path):
     assert shown["name"].startswith("L'Esteron") and shown["kind"] == "downstream" and shown["km"] == 6.1
     assert shown["q"] == 5.4 and shown["q24h"] == 5.0 and shown["qYesterday"] == 5.0
     assert shown["ranges"] == {"CORRECT": [0.6, 0.9, 1.3, 120]}
+    assert shown["zones"] == []
+    # The 13 days before today: measured up to yesterday, the earlier ones from the asset, else none.
+    assert shown["historyFrom"] == RGS.epoch_day(datetime(2026, 11, 19).date()) and len(shown["history"]) == 13
+    assert shown["history"][-1] == shown["qYesterday"] and shown["history"][-4:-1] == [6.656, 6.656, 6.656]
     assert gauges.published(1, datetime(2026, 12, 2).date(), NOW) is None
     # A measure older than a day is not shown as the current flow.
     later = gauges.published(2223, datetime(2026, 12, 4).date(), NOW + 3 * 86400)

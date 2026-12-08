@@ -12,10 +12,13 @@ features (river_gauges.py) and what the app shows next to the estimate.
 * ``canyons``: the chosen link of each canyon (``link_river_gauges.py``, first usable gauge), the
   log flow of the gauge on the canyon's report days up to the gauge's ``seriesEnd`` (``flows``,
   epoch day -> log m³/s; the server measures the later days itself), and for the app the gauge flow of the canyon's reports by level
-  (``ranges``: quartiles and median in m³/s, levels with at least ``MIN_RANGE_REPORTS`` reports);
+  (``ranges``: quartiles and median in m³/s, levels with at least ``MIN_RANGE_REPORTS`` reports,
+  read by apps up to 3.5.x) and the flow ``zones`` of the levels the gauge tells apart
+  (``gauge_zones.py``);
 * ``show``: whether the app shows the gauge. Not when the gauge is regulated all year (Hub'Eau
   influence 3 or 4) or when the canyon's reports disagree with it (``MIN_SHOWN_RHO`` on at least
-  ``MIN_AGREEMENT_REPORTS`` reports); the ranges only when they agree with it.
+  ``MIN_AGREEMENT_REPORTS`` reports); the ranges and zones only when they agree with it, canyon by
+  canyon (``gauge_zones.py``).
 
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py \\
         --dataset-dir build/debit-model/dataset-v10
@@ -31,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 import features as F
+import gauge_zones as Z
 import river_gauges as RG
 
 MIN_RANGE_REPORTS = 3
@@ -89,7 +93,7 @@ def main() -> None:
 
     out_stations = {}
     out_canyons = {}
-    shown = with_ranges = 0
+    shown = with_zones = 0
     for canyon_id, link in sorted(links.items()):
         code = link["code"]
         s = series[code]
@@ -114,10 +118,12 @@ def main() -> None:
                 flows[str(int(day))] = round(value, 4)
         ranges = {}
         by_level: dict[int, list[float]] = {}
-        for day, rank in labels.get(canyon_id, []):
+        reports = []  # (rank, flow) oldest first
+        for day, rank in sorted(labels.get(canyon_id, [])):
             value = s.at(int(day))
             if not math.isnan(value):
                 by_level.setdefault(int(rank), []).append(math.exp(value))
+                reports.append((int(rank), math.exp(value)))
         for rank, values in sorted(by_level.items()):
             if len(values) >= MIN_RANGE_REPORTS:
                 q25, q50, q75 = np.percentile(values, [25, 50, 75])
@@ -128,13 +134,14 @@ def main() -> None:
         disagree = count >= MIN_AGREEMENT_REPORTS and rho is not None and rho < HIDDEN_RHO
         show = not regulated and not disagree
         ranges_ok = show and count >= MIN_AGREEMENT_REPORTS and rho is not None and rho >= MIN_SHOWN_RHO
+        zones = Z.zones(reports, F.LEVELS) if ranges_ok else []
         shown += show
-        with_ranges += ranges_ok
+        with_zones += bool(zones)
         out_canyons[str(canyon_id)] = {
             "code": code, "kind": link["kind"], "areaKm2": link["areaC"], "gaugeAreaKm2": link["areaG"],
             "pathKm": link.get("pathKm"), "distKm": link.get("distKm"),
             "agreement": {"count": count, "rho": rho, "auc": agreement.get("auc")},
-            "show": show, "ranges": ranges if ranges_ok else {}, "flows": flows,
+            "show": show, "ranges": ranges if zones else {}, "zones": zones, "flows": flows,
         }
     providers = {s.get("provider", "hubeau") for s in out_stations.values()}
     credits = [
@@ -149,7 +156,7 @@ def main() -> None:
         "canyons": out_canyons,
     }
     Path(args.output).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, shown {shown}, with ranges {with_ranges}, "
+    print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, shown {shown}, with zones {with_zones}, "
           f"{Path(args.output).stat().st_size / 1e6:.2f} MB")
 
 

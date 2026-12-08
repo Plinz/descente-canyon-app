@@ -42,6 +42,8 @@ from .net import Net
 ASSET = Path("modele_statistique/river_gauges.json")
 # Daily means already kept are read again over this many days (provisional values get corrected).
 REREAD_DAYS = 7
+# Daily means published before today, for the curve of the app.
+HISTORY_DAYS = 13
 MIN_FLOW_M3S = 0.001
 
 __all__ = ["RiverGauges", "Latest", "epoch_day", "log_flow"]
@@ -188,6 +190,18 @@ class RiverGauges:
         row = self.db.execute("SELECT q FROM daily WHERE code = ? AND day = ?", (code, day)).fetchone()
         return float(row[0]) if row else None
 
+    def history(self, code: str, first_day: int, count: int) -> list[float | None]:
+        """Daily means from [first_day]: those measured here, else those shipped with the asset."""
+        station = self.stations.get(code, {})
+        start, recent = station.get("recentStart"), station.get("recent") or []
+        values: list[float | None] = []
+        for day in range(first_day, first_day + count):
+            q = self.daily_m3s(code, day)
+            if q is None and start is not None and 0 <= day - start < len(recent) and recent[day - start] is not None:
+                q = math.exp(recent[day - start])
+            values.append(None if q is None else round(q, 3))
+        return values
+
     def published(self, canyon_id: int, today_utc: date, now: float) -> dict[str, Any] | None:
         """What the app shows for the canyon (``gauge`` of its entry), None when not shown."""
         link = self.link(canyon_id)
@@ -215,4 +229,7 @@ class RiverGauges:
             "q24h": None if latest is None or latest.q_24h_before is None else round(latest.q_24h_before, 3),
             "qYesterday": None if yesterday is None else round(yesterday, 3),
             "ranges": link.get("ranges") or {},
+            "zones": link.get("zones") or [],
+            "historyFrom": epoch_day(today_utc) - HISTORY_DAYS,
+            "history": self.history(code, epoch_day(today_utc) - HISTORY_DAYS, HISTORY_DAYS),
         }
