@@ -30,6 +30,10 @@ DAYS_PER_RUN = 8
 # The features read the 30 days before J-2 (meteofrance.features_v2): kept with a margin.
 KEPT_DAYS = 40
 MIN_QUARTERS = 72
+# With the 00:00 total, half a day of quarter hours is enough: the total counts from midnight.
+MIN_QUARTERS_WITH_TOTAL = 48
+# The last days are asked again for the gauges still without their total: some send hours late.
+RECHECK_DAYS = 10
 
 
 class SaihRain:
@@ -43,6 +47,7 @@ class SaihRain:
             """
             CREATE TABLE IF NOT EXISTS rain (code TEXT NOT NULL, day INTEGER NOT NULL, mm REAL NOT NULL, PRIMARY KEY (code, day));
             CREATE TABLE IF NOT EXISTS read_days (day INTEGER PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS totals (code TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (code, day));
             """
         )
 
@@ -50,7 +55,8 @@ class SaihRain:
         self.db.close()
 
     def refresh(self, client: SAIH.SaihClient, now: float) -> dict[str, Any]:
-        """Reads the local days missing since the asset's series, the latest first. Returns the report."""
+        """Reads the local days missing since the asset's series, the latest first, and asks the
+        recent ones again for the gauges still without their total. Returns the report."""
         stations = {code: s for code, s in self.stations.items() if s.get("signal")}
         report: dict[str, Any] = {"gauges": len(stations), "calls": 0, "errors": []}
         if not stations:
@@ -59,37 +65,55 @@ class SaihRain:
             report["errors"].append("no DC_SAIH_API_KEY")
             return report
         code_of = {s["signal"]: code for code, s in stations.items()}
-        signals = sorted(code_of)
         calls_before = client.calls
         yesterday = SAIH.epoch_day(datetime.fromtimestamp(now, SAIH.ZONE).date()) - 1
         series_end = max(SAIH.epoch_day(datetime.fromisoformat(s["seriesEnd"]).date()) for s in stations.values())
         read = {day for (day,) in self.db.execute("SELECT day FROM read_days")}
-        missing = [d for d in range(yesterday, max(series_end, yesterday - KEPT_DAYS), -1) if d not in read]
-        for day in missing[:DAYS_PER_RUN]:
-            midnight = SAIH.local_midnight(day)
-            start = int(midnight.timestamp())
-            end = int(SAIH.local_midnight(day + 1).timestamp())
-            rows = client.rows(signals, {"inicio": (midnight + timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S")}, report["errors"])
-            if rows is None:
+        wanted = range(yesterday, max(series_end, yesterday - KEPT_DAYS), -1)
+        missing = [d for d in wanted if d not in read]
+        again = [d for d in wanted if d in read and d > yesterday - RECHECK_DAYS]
+        for day in sorted(missing[:DAYS_PER_RUN] + again, reverse=True):
+            first = day not in read
+            signals = sorted(code_of) if first else self._without_total(code_of, day)
+            if not signals:
+                continue
+            if not self._read_day(client, day, signals, code_of, report["errors"]):
                 break
-            complete = False
-            for code, series in SAIH.values(rows, code_of).items():
-                in_day = [mm for at, mm in series if start < at <= end]
-                complete = complete or any(at == end for at, _ in series)
-                if len(in_day) >= MIN_QUARTERS and max(in_day) <= MAX_DAY_MM:
-                    # The cumulative value of the day: its largest one (the one at 00:00 the next day).
-                    self.db.execute("INSERT OR REPLACE INTO rain VALUES (?, ?, ?)", (code, day, max(in_day)))
-            if complete:
-                self.db.execute("INSERT OR IGNORE INTO read_days VALUES (?)", (day,))
-            report.setdefault("days", []).append((SAIH.EPOCH + timedelta(days=day)).isoformat())
-        self.db.execute("DELETE FROM rain WHERE day < ?", (yesterday - KEPT_DAYS,))
-        self.db.execute("DELETE FROM read_days WHERE day < ?", (yesterday - KEPT_DAYS,))
+            report.setdefault("days" if first else "askedAgain", []).append((SAIH.EPOCH + timedelta(days=day)).isoformat())
+        for table in ("rain", "read_days", "totals"):
+            self.db.execute(f"DELETE FROM {table} WHERE day < ?", (yesterday - KEPT_DAYS,))
         self.db.commit()
         report["missingDays"] = max(0, len(missing) - len(report.get("days", [])))
         report["withYesterday"] = self.db.execute("SELECT COUNT(*) FROM rain WHERE day = ?", (yesterday,)).fetchone()[0]
         report["calls"] = client.calls - calls_before
         report["errors"] = report["errors"][:5]
         return report
+
+    def _without_total(self, code_of: dict[str, str], day: int) -> list[str]:
+        have = {code for (code,) in self.db.execute("SELECT code FROM totals WHERE day = ?", (day,))}
+        return sorted(signal for signal, code in code_of.items() if code not in have)
+
+    def _read_day(self, client: SAIH.SaihClient, day: int, signals: list[str], code_of: dict[str, str], errors: list[str]) -> bool:
+        """Stores what the local day [day] gives for [signals]; False when a call fails."""
+        midnight = SAIH.local_midnight(day)
+        start = int(midnight.timestamp())
+        end = int(SAIH.local_midnight(day + 1).timestamp())
+        rows = client.rows(signals, {"inicio": (midnight + timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S")}, errors)
+        if rows is None:
+            return False
+        complete = False
+        for code, series in SAIH.values(rows, code_of).items():
+            in_day = [mm for at, mm in series if start < at <= end]
+            total = any(at == end for at, _ in series)
+            complete = complete or total
+            if len(in_day) >= (MIN_QUARTERS_WITH_TOTAL if total else MIN_QUARTERS) and max(in_day) <= MAX_DAY_MM:
+                # The cumulative value of the day: its largest one (the one at 00:00 the next day).
+                self.db.execute("INSERT OR REPLACE INTO rain VALUES (?, ?, ?)", (code, day, max(in_day)))
+                if total:
+                    self.db.execute("INSERT OR IGNORE INTO totals VALUES (?, ?)", (code, day))
+        if complete:
+            self.db.execute("INSERT OR IGNORE INTO read_days VALUES (?)", (day,))
+        return True
 
     def daily(self, codes: list[str]) -> dict[str, dict[int, float]]:
         """Rain by local epoch day of the gauges [codes]: the asset's last days, then the days read here."""

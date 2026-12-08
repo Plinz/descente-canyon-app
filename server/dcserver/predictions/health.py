@@ -36,6 +36,9 @@ WINDOW_DAYS = 30
 # before; the run of 00:20 UTC reads them before they do.
 LAG_DAYS = 3
 LAG_OF = {"rain:AEMET_": 5}
+# Météo-France gauges never seen in the hourly files are mostly read by hand and sent once a month:
+# stopped on the last day of a month, they are expected until this long after it.
+MONTHLY_LAG_DAYS = 40
 # Gauges without a value for longer are listed apart and no longer raise anything.
 ACTIVE_DAYS = 90
 ZONE_MIN = 3
@@ -76,6 +79,8 @@ class Gauge:
     canyons: set[int] = field(default_factory=set)
     # The network whose stand-in gauge the app shows while this one is late (river_gauges.stand_ins).
     relay: str | None = None
+    # Météo-France only: whether the gauge was ever in an hourly file (None: another network).
+    hourly: bool | None = None
 
     def seen(self, day: int) -> None:
         self.days.add(day)
@@ -154,13 +159,14 @@ def rain_sources(canyon_codes: dict[int, list[str]], networks: Any, saih: Any, g
     for code in sorted(canyons):
         if code.isdigit():
             department = code[:3] if code.startswith(("97", "98")) else code[:2]
-            gauge = Gauge(code, f"Poste {code} (dép. {department})", area=department, canyons=canyons[code])
+            gauge = Gauge(code, f"Poste {code} (dép. {department})", area=department, canyons=canyons[code], hourly=False)
             _, table = daily.get(department, (None, {}))
             for day in table.get(code, {}):
                 gauge.seen(int(day))
             written, table = hourly.get(department, (None, {}))
             if written is not None and code in table:
                 gauge.seen(written - 1)
+                gauge.hourly = True
             french.gauges[code] = gauge
         elif code.startswith(("CHS_", "CHP_")):
             gauge = Gauge(code, f"Station {code.split('_', 1)[1]}", canyons=canyons[code])
@@ -224,6 +230,8 @@ def _latest_tables(directory: Path, kind: str) -> dict[str, tuple[int | None, di
 def _state(gauge: Gauge, today: int, lag: int) -> str:
     if gauge.last is None or gauge.last < today - ACTIVE_DAYS:
         return "none"
+    if gauge.hourly is False and day_of(gauge.last + 1).day == 1:
+        lag = max(lag, MONTHLY_LAG_DAYS)
     return "ok" if gauge.last >= today - lag else "late"
 
 
@@ -287,7 +295,8 @@ def judge(source: Source, today: int, regions: dict[int, str], errors: list[str]
                        "gauges": len(gauges), "canyons": len(canyons), **more})
 
     seen = [g.last for g in source.gauges.values() if g.last is not None]
-    if not fresh:
+    # The monthly gauges alone do not show that a source still publishes.
+    if not any(g.last >= today - source.lag for g in fresh):
         level, state = "bad", "DOWN" if seen else "NO_DATA"
         alert(level, state, source.gauges.values(), since=_iso(max(seen)) if seen else None, error=errors[0] if errors else None)
     else:
@@ -315,7 +324,8 @@ def judge(source: Source, today: int, regions: dict[int, str], errors: list[str]
     gauges = [
         {"code": code, "name": g.name, "state": states[code], "last": None if g.last is None else _iso(g.last),
          "zone": zone_of.get(code), "canyons": len(g.canyons), "relay": g.relay,
-         "days": "".join("1" if day in g.days else "0" for day in range(today - WINDOW_DAYS, today))}
+         "days": "".join("1" if day in g.days else "0" for day in range(today - WINDOW_DAYS, today)),
+         **({"hourly": True} if g.hourly else {})}
         for code, g in sorted(source.gauges.items(), key=lambda item: (order[states[item[0]]], zone_of.get(item[0]) or "~", -len(item[1].canyons), item[0]))
     ]
     return summary, gauges, alerts
@@ -425,6 +435,8 @@ def write(directory: Path, now: float, sources: list[Source], regions: dict[int,
     for source in sources:
         for old in (previous.get("gauges") or {}).get(source.id, []):
             gauge = source.gauges.get(old["code"])
+            if gauge is not None and old.get("hourly"):
+                gauge.hourly = True
             if gauge is not None and old.get("last"):
                 last = epoch_day(date.fromisoformat(old["last"]))
                 gauge.last = last if gauge.last is None else max(gauge.last, last)

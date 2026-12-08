@@ -299,7 +299,8 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   l'hiver, plusieurs heures certains jours) : une copie est relue, au plus toutes les heures et par
   requête conditionnelle (304 si rien n'a changé), tant qu'elle ne contient pas le jour que lit le
   modèle (J-2 pour le quotidien, la veille pour l'horaire et MeteoSwiss), puis gardée jusqu'au
-  lendemain. Le rapport du passage le dit (`gauges` : `withLastDay` stations utilisables, `downloads`, `notModified`, `incomplete`,
+  lendemain. Le fichier quotidien est en plus redemandé tant que la publication du jour n'est pas
+  arrivée : elle complète des stations en retard. Le rapport du passage le dit (`gauges` : `withLastDay` stations utilisables, `downloads`, `notModified`, `incomplete`,
   `incompleteFiles`).
 - **Stations hydrométriques** (`dcserver/predictions/river_gauges.py`) : les stations Hub'Eau
   (Licence Ouverte) liées à un canyon français par `modele_statistique/river_gauges.json` (en aval sur
@@ -344,10 +345,12 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   depuis le `seriesEnd` de l'asset, les plus récents d'abord, 8 au plus (1 appel par jour et par
   100 pluviomètres, `inicio` à 00:15 : la réponse finit à 00:00 le lendemain) : la pluie du jour est le
   cumul `PACUM` horodaté 00:00 le lendemain, comme dans les statistiques journalières du site. Un
-  pluviomètre à moins de 72 quarts d'heure ou à plus de 400 mm n'a pas de valeur ce jour-là ; un jour
-  dont la réponse n'atteint pas encore 00:00 est relu au passage suivant. Gardé 40 jours dans
-  `predictions/saih-rain.sqlite3`. Le rapport : `saihRain` (`calls`, `errors`, `days`, `missingDays`,
-  `withYesterday`) et `gauges.saih` (pluviomètres SAIH lus pour les estimations).
+  pluviomètre à moins de 72 quarts d'heure (48 si le cumul de 00:00 est là) ou à plus de 400 mm n'a
+  pas de valeur ce jour-là ; un jour dont la réponse n'atteint pas encore 00:00 est relu au passage
+  suivant. Certains pluviomètres transmettent des heures plus tard : les 10 derniers jours sont
+  redemandés pour ceux qui n'ont pas encore leur cumul. Gardé 40 jours dans
+  `predictions/saih-rain.sqlite3`. Le rapport : `saihRain` (`calls`, `errors`, `days`, `askedAgain`,
+  `missingDays`, `withYesterday`) et `gauges.saih` (pluviomètres SAIH lus pour les estimations).
 - **Pluviomètres des autres réseaux** (`dcserver/predictions/rain_networks/`, un module par réseau,
   découvert automatiquement ; contrat dans son `__init__.py`) : ceux que lit le modèle (codes
   `<RÉSEAU>_<station>`), listés avec leurs 60 derniers jours par `modele_statistique/<réseau>_rain.json`
@@ -403,7 +406,8 @@ heure elles publient et ajuster la fenêtre. Le rapport : `catchUp` (`lacking`, 
 **Santé des sources** (onglet « Sources » de l'outil d'admin, `dcserver/predictions/health.py`) : après
 chaque passage complet et chaque vérification du matin, `predictions/sources-health.json` dit, source par
 source et station par station, ce qui a une valeur sur les 30 derniers jours. Une station est muette sans
-valeur depuis 3 jours (5 pour l'AEMET) ; trois stations proches arrêtées le même jour forment une alerte
+valeur depuis 3 jours (5 pour l'AEMET ; 40 pour un poste Météo-France sans données horaires arrêté le
+dernier jour d'un mois : relevé à la main, il est envoyé une fois par mois) ; trois stations proches arrêtées le même jour forment une alerte
 « zone muette » (une source peut répondre sans erreur et ne plus rien donner pour une région) ; une source
 sans aucune station à jour est en panne. Les stations sans valeur depuis 90 jours ne comptent plus.
 Rien n'est demandé aux sources pour ce bilan. Le rapport : `health` (`alerts`, `sources`).

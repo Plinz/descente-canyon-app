@@ -29,8 +29,10 @@ class FakeApi:
     """Quarter hours after ``inicio``: the day's cumulative rain (all of it from noon), back to 0
     after midnight, the 00:00 value being the whole of the day before."""
 
-    def __init__(self, fail=False, until=None):
+    def __init__(self, fail=False, until=None, quarters=None):
         self.calls = []
+        # signal -> quarter hours answered: the first ones of the day, or the last ones when negative.
+        self.quarters = {"A014Z84PACUM": 40, **(quarters or {})}
         self.fail = fail
         # The last local time answered (the API late), None: all 24 hours.
         self.until = until
@@ -42,6 +44,11 @@ class FakeApi:
             raise OSError("refused for secret-key")
         start = datetime.strptime(params["inicio"], "%Y-%m-%dT%H:%M:%S")
         rows = []
+
+        def answered(signal, quarter):
+            count = self.quarters.get(signal, 96)
+            return quarter < count if count >= 0 else quarter >= 96 + count
+
         for quarter in range(96):
             moment = start + timedelta(minutes=15 * quarter)
             if self.until is not None and moment > self.until:
@@ -51,10 +58,9 @@ class FakeApi:
             else:
                 value = TOTALS.get(moment.date(), 0.0) if moment.hour >= 12 else 0.0
             stamp = moment.strftime("%Y-%m-%d %H:%M:%S")
-            rows.append({"senal": "A005E84PACUM", "fecha": stamp, "valor": value})
-            rows.append({"senal": "A015Z84PACUM", "fecha": stamp, "valor": 450.0})
-            if quarter < 40:
-                rows.append({"senal": "A014Z84PACUM", "fecha": stamp, "valor": value})
+            for signal, mm in (("A005E84PACUM", value), ("A015Z84PACUM", 450.0), ("A014Z84PACUM", value)):
+                if signal in params["senal"].split(",") and answered(signal, quarter):
+                    rows.append({"senal": signal, "fecha": stamp, "valor": mm})
         return {"info": "", "senales": rows}
 
 
@@ -74,8 +80,11 @@ def test_days_after_the_asset_are_read_latest_first_with_the_whole_day(tmp_path)
     assert values["SAIH_A014"] == values["SAIH_A015"] == {day(date(2026, 11, 27)): 3.5, day(date(2026, 11, 28)): 9.0}
     # The extreme day is stored (a neighbour read later could confirm it), left out when read.
     assert "SAIH_NONE" not in values and report["withYesterday"] == 2
-    # Nothing left to read until the next day.
-    assert rain.refresh(SAIH.SaihClient(api, "secret-key"), NOW)["calls"] == 0
+    # Then only the gauge without its totals is asked again.
+    api = FakeApi()
+    report = rain.refresh(SAIH.SaihClient(api, "secret-key"), NOW)
+    assert report["askedAgain"] == ["2026-12-01", "2026-11-30", "2026-11-29"] and "days" not in report
+    assert [call["senal"] for call in api.calls] == ["A014Z84PACUM"] * 3
 
 
 def test_a_long_gap_is_caught_up_a_few_days_per_run_and_old_days_are_dropped(tmp_path):
@@ -138,4 +147,37 @@ def test_a_day_answered_before_its_end_is_read_again(tmp_path):
     api = FakeApi()
     report = rain.refresh(SAIH.SaihClient(api, "secret-key"), NOW)
     assert report["days"] == ["2026-12-01"] and api.calls[0]["inicio"] == "2026-12-01T00:15:00"
+    # From then on only A014, still without its totals, is asked.
+    api = FakeApi()
+    rain.refresh(SAIH.SaihClient(api, "secret-key"), NOW)
+    assert {call["senal"] for call in api.calls} == {"A014Z84PACUM"}
+
+
+def test_a_gauge_sending_late_gets_its_days_once_they_are_there(tmp_path):
+    write_asset(tmp_path)
+    rain = SR.SaihRain(tmp_path, tmp_path / "rain.sqlite3")
+    # A014 has sent nothing when the days are first read; the others mark them read.
+    rain.refresh(SAIH.SaihClient(FakeApi(quarters={"A014Z84PACUM": 0}), "secret-key"), NOW)
+    assert day(date(2026, 12, 1)) not in rain.daily(["SAIH_A014"])["SAIH_A014"]
+    rain.refresh(SAIH.SaihClient(FakeApi(quarters={"A014Z84PACUM": 96}), "secret-key"), NOW)
+    assert rain.daily(["SAIH_A014"])["SAIH_A014"][day(date(2026, 12, 1))] == 12.4
     assert rain.refresh(SAIH.SaihClient(FakeApi(), "secret-key"), NOW)["calls"] == 0
+
+
+def test_half_a_day_is_enough_with_the_total_of_midnight(tmp_path):
+    write_asset(tmp_path)
+    # The last quarter hours of the day, 00:00 included: 60 of them, then only 40.
+    rain = SR.SaihRain(tmp_path, tmp_path / "rain.sqlite3")
+    rain.refresh(SAIH.SaihClient(FakeApi(quarters={"A014Z84PACUM": -60}), "secret-key"), NOW)
+    assert rain.daily(["SAIH_A014"])["SAIH_A014"][day(date(2026, 12, 1))] == 12.4
+    other = SR.SaihRain(tmp_path, tmp_path / "other.sqlite3")
+    other.refresh(SAIH.SaihClient(FakeApi(quarters={"A014Z84PACUM": -40}), "secret-key"), NOW)
+    assert day(date(2026, 12, 1)) not in other.daily(["SAIH_A014"])["SAIH_A014"]
+
+
+def test_old_days_are_no_longer_asked_again(tmp_path):
+    write_asset(tmp_path)
+    rain = SR.SaihRain(tmp_path, tmp_path / "rain.sqlite3")
+    rain.refresh(SAIH.SaihClient(FakeApi(), "secret-key"), NOW)
+    report = rain.refresh(SAIH.SaihClient(FakeApi(), "secret-key"), NOW + SR.RECHECK_DAYS * 86400)
+    assert "2026-12-01" not in report.get("askedAgain", []) and "2026-12-01" not in report["days"]

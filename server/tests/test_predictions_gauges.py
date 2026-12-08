@@ -109,6 +109,23 @@ def test_a_daily_copy_without_the_day_the_features_read_is_read_again_until_it_h
     assert len(server.calls) == calls
 
 
+def test_a_complete_daily_copy_is_asked_again_until_todays_publication(tmp_path):
+    server = Server()
+    # At night the file of the day before already holds J-2 for most gauges.
+    server.put("daily", daily_file(TODAY - timedelta(days=2)), "Mon, 30 Nov 2026 06:57:00 GMT")
+    night = tables(tmp_path, server, at(TODAY, 0, 20))
+    night.daily("06", TODAY)
+    assert night.incomplete == [] and night.downloads == 1
+
+    # Today's publication fills in what was missing.
+    server.put("daily", daily_file(TODAY - timedelta(days=1), rain=7.0), "Tue, 01 Dec 2026 06:57:00 GMT")
+    noon = tables(tmp_path, server, at(TODAY, 12, 40))
+    assert noon.daily("06", TODAY)["06037002"][G.epoch_day(TODAY - timedelta(days=1))] == 7.0
+    calls = len(server.calls)
+    tables(tmp_path, server, at(TODAY, 18, 40)).daily("06", TODAY)
+    assert len(server.calls) == calls
+
+
 def test_a_new_day_starts_from_the_last_copy_when_the_file_has_not_changed(tmp_path):
     server = Server()
     yesterday = TODAY - timedelta(days=1)

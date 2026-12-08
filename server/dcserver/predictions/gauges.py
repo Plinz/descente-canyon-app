@@ -28,7 +28,8 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,14 @@ def is_saih(code: str) -> bool:
 
 def is_meteo_france(code: str) -> bool:
     return code.isdigit()
+
+
+def published_since(modified: str | None, day: date) -> bool:
+    """Whether the HTTP date [modified] is of [day] (UTC) or later."""
+    try:
+        return parsedate_to_datetime(modified).astimezone(timezone.utc).date() >= day
+    except (TypeError, ValueError):
+        return False
 
 
 def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since: str | None = None):
@@ -216,10 +225,13 @@ class GaugeTables:
         fetch: Callable[[str | None, str | None], Fetched],
         complete: Callable[[dict], bool],
         carry: Callable[[dict], dict] = lambda table: table,
+        settled: Callable[[str | None], bool] = lambda modified: True,
     ) -> dict:
         """The table of [key] for [today]. [fetch](url, lastModified) downloads it (conditionally
         when the url is the one kept); [complete] says whether it holds the day the features read;
-        [carry] is what an older day's table is worth today when its file has not changed."""
+        [carry] is what an older day's table is worth today when its file has not changed;
+        [settled] says from its Last-Modified whether the file is today's publication: until it is,
+        a complete copy is still asked again, as that publication also fills in late gauges."""
         if (key, today) in self._memory:
             return self._memory[(key, today)]
         path = self.directory / f"{key}_{today.isoformat()}.json"
@@ -235,7 +247,9 @@ class GaugeTables:
             }
         now = self.clock()
         checked = entry["checkedAt"]
-        if checked is None or (not complete(entry["table"]) and now - checked >= RECHECK_S):
+        if checked is None or (
+            now - checked >= RECHECK_S and not (complete(entry["table"]) and settled(entry["lastModified"]))
+        ):
             try:
                 fetched = fetch(entry["url"], entry["lastModified"])
             except Exception as error:  # noqa: BLE001 - a missing file leaves its stations out
@@ -299,7 +313,10 @@ class GaugeTables:
 
         key = ("FRint_" + dept, today)
         if key not in self._memory:
-            table = self._cached(f"FR_{dept}", today, self._gz_table(METEO_FRANCE_DAILY, dept, today, parse), complete)
+            table = self._cached(
+                f"FR_{dept}", today, self._gz_table(METEO_FRANCE_DAILY, dept, today, parse), complete,
+                settled=lambda modified: published_since(modified, today),
+            )
             self._memory[key] = {code: {int(d): v for d, v in days.items()} for code, days in table.items()}
         return self._memory[key]
 

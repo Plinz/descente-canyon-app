@@ -102,6 +102,46 @@ def test_the_last_day_seen_is_carried_and_the_weather_kept_between_full_runs(tmp
     assert [a["source"] for a in data["alerts"]] == ["openmeteo"]
 
 
+def french(code: str, last: date, hourly: bool = False) -> H.Gauge:
+    found = H.Gauge(code, code, area="05", hourly=hourly)
+    for ago in range(40):
+        found.seen(epoch_day(last) - ago)
+    return found
+
+
+def automatic() -> list[H.Gauge]:
+    return [french(f"F{i}", TODAY - timedelta(days=1), hourly=True) for i in range(20)]
+
+
+def judged(*gauges: H.Gauge, today: int = DAY):
+    summary, _, alerts = H.judge(source(*gauges, source_id="meteofrance"), today, {}, [])
+    return summary, alerts
+
+
+def test_meteo_france_gauges_sent_once_a_month_are_not_late():
+    posts = [french(f"M{i}", date(2026, 11, 30)) for i in range(3)]
+    summary, alerts = judged(*automatic(), *posts)
+    assert (summary["state"], summary["late"], alerts) == ("OK", 0, [])
+    # An automatic gauge, and a gauge stopped within a month, are late as before.
+    assert judged(*automatic(), *(french(f"H{i}", date(2026, 11, 30), hourly=True) for i in range(3)))[0]["late"] == 3
+    assert judged(*automatic(), *(french(f"W{i}", date(2026, 11, 29)) for i in range(3)))[0]["late"] == 3
+    # 31 October is 38 days before 8 December: late three days later.
+    october = [french(f"O{i}", date(2026, 10, 31)) for i in range(3)]
+    assert judged(*automatic(), *october)[0]["late"] == 0
+    assert judged(*automatic(), *october, today=DAY + 3)[0]["late"] >= 3
+    # The monthly gauges alone do not show that the source still publishes.
+    summary, alerts = judged(*posts)
+    assert (summary["state"], alerts[0]["type"]) == ("DOWN", "DOWN")
+
+
+def test_a_gauge_once_seen_in_an_hourly_file_stays_automatic(tmp_path):
+    last = date(2026, 11, 30)
+    for hourly in (True, False):
+        H.write(tmp_path, AT, [source(*automatic(), french("A", last, hourly), source_id="meteofrance")], {}, {})
+    found = next(g for g in H.load(tmp_path)["gauges"]["meteofrance"] if g["code"] == "A")
+    assert found["state"] == "late" and found["hourly"] is True
+
+
 def test_meteo_france_and_meteoswiss_are_read_from_their_files(tmp_path):
     yesterday = str(DAY - 1)
     (tmp_path / "FR_06_2026-12-08.json").write_text(json.dumps({"table": {"06001": {str(DAY - 2): 1.0}}}))
@@ -111,7 +151,8 @@ def test_meteo_france_and_meteoswiss_are_read_from_their_files(tmp_path):
     french, swiss = found
     assert [(g.code, g.last, sorted(g.canyons)) for g in french.gauges.values()] == [
         ("06001", DAY - 2, [1, 2]), ("06002", DAY - 1, [1]), ("06003", None, [1])]
-    assert swiss.gauges["CHS_ABC"].last == DAY - 1
+    assert [g.hourly for g in french.gauges.values()] == [False, True, False]
+    assert swiss.gauges["CHS_ABC"].last == DAY - 1 and swiss.gauges["CHS_ABC"].hourly is None
 
 
 def test_river_gauges_are_read_from_the_store_and_the_asset(tmp_path):
