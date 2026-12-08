@@ -317,7 +317,11 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   débit 24 h avant, moyenne d'hier et débits de la station les jours des comptes rendus, par niveau.
   Le rapport du passage le dit (`riverGauges` : `calls`, `errors`, `truncated`, `withYesterday`,
   `fromRealtime`, `latest`). Environ 16 appels et 4 min ; une douzaine de stations ne publient pas
-  de temps réel (sources du Tarn, torrents du Champsaur) : leurs canyons n'ont pas de débit mesuré.
+  de temps réel (sources du Tarn, torrents du Champsaur), et d'autres cessent de publier un débit en
+  gardant la hauteur d'eau. La section `display` de l'asset liste par canyon les stations à montrer,
+  la première qui mesure l'emportant : celles de son cours d'eau puis des rivières voisines qui
+  suivent bien ses débits signalés (`scripts/debit_model/display_gauges.py`). Sans voisine retenue, le
+  canyon n'a pas de débit mesuré.
   Les canyons espagnols du bassin de l'Èbre sont liés de même aux stations du SAIH Ebro
   (Confederación Hidrográfica del Ebro, réutilisation selon la loi espagnole 18/2015 en citant la
   source), lues par son API Open Data avec la clé `DC_SAIH_API_KEY` du compte (5 appels par minute,

@@ -15,7 +15,7 @@ features (river_gauges.py) and what the app shows next to the estimate.
   (``ranges``: quartiles and median in m³/s, levels with at least ``MIN_RANGE_REPORTS`` reports,
   read by apps up to 3.5.x) and the flow ``zones`` of the levels the gauge tells apart
   (``gauge_zones.py``);
-* ``display``: what the app shows, canyon by canyon (``display_gauges.py``): up to three gauges in
+* ``display``: what the app shows, canyon by canyon (``display_gauges.py``): gauges in
   order of preference, of the canyon's stream or of a neighbouring river, with their zones or, without
   zones, the last reports and their flow. A gauge only shown has its station here too, and each
   station its ``usual`` flows (percentiles ``USUAL_PERCENTILES`` of its daily means);
@@ -252,6 +252,7 @@ def main() -> None:
             stream |= {entry["code"] for entry in entries} | ({model["code"]} if model else set())
             around = D.neighbours(position, area, [g for g in everywhere if g.code not in stream], reports)
             near = D.takeover(entries[0], around, shown_gauges, reports)
+            entries = entries + D.stand_ins(entries, around, near)
         if not entries:
             continue
         out_display[str(canyon_id)] = entries

@@ -14,6 +14,9 @@ card may show another gauge, in order of preference (the server takes the first 
   taken like the others (their page already warns of the releases); a regulated river is no
   neighbour of anyone.
 
+The neighbours of a canyon with gauges on its own stream follow them in the list ([stand_ins]): one
+is shown while all of those are silent (a flow no longer published, a station out of order).
+
 Such a neighbour also **takes over** from the canyon's own gauge when it follows the reports better
 ([takeover]): by ``TAKEOVER_MARGIN``, or no worse when it brings the zones the own gauge lacks, and by
 ``TAKEOVER_ZONES_MARGIN`` to replace zones. Checked in December 2026 on reports the choice had not
@@ -42,6 +45,8 @@ import gauge_zones as Z
 
 # Gauges kept per canyon: the later ones stand in when the first ones are silent.
 MAX_ENTRIES = 3
+# Neighbours added after the own stream, for when all its gauges are silent.
+MAX_STAND_INS = 2
 # A series to show: shorter than what the model needs, long enough to say what is usual.
 MIN_SERIES_DAYS = 365
 REGULATED = (3, 4)
@@ -220,6 +225,13 @@ def neighbours(position: tuple[float, float], area_km2: float, gauges: list[Gaug
         found.append((not zones, -same_month, distance, entry(link, gauge.code, gauge.area_km2, rows, zones, ranges)))
     found.sort(key=lambda item: item[:3])
     return [item[3] for item in found[:MAX_ENTRIES]]
+
+
+def stand_ins(entries: list[dict], around: list[dict], near: dict | None) -> list[dict]:
+    """The best of the [around] neighbours not already shown (in [entries], or as [near], which takes
+    over), to add after the own stream's gauges."""
+    shown = {entry["code"] for entry in entries} | ({near["code"]} if near else set())
+    return [entry for entry in around if entry["code"] not in shown][:MAX_STAND_INS]
 
 
 def fit(rows: list[tuple[int, int, float]]) -> float | None:
