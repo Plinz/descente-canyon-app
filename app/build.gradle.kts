@@ -263,7 +263,9 @@ fun buildReleasePackageReport(inspections: List<ReleasePackageInspection>): Stri
 
 android {
     namespace = "fr.descentecanyon.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     // Lets Android 13+ offer the app's languages in the system per-app language setting.
     androidResources {
