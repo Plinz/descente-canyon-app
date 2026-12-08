@@ -348,16 +348,18 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   dont la réponse n'atteint pas encore 00:00 est relu au passage suivant. Gardé 40 jours dans
   `predictions/saih-rain.sqlite3`. Le rapport : `saihRain` (`calls`, `errors`, `days`, `missingDays`,
   `withYesterday`) et `gauges.saih` (pluviomètres SAIH lus pour les estimations).
-- **Pluviomètres de l'ARPA Piemonte** (`dcserver/predictions/arpap_rain.py`, données ouvertes, sans
-  clé) : ceux que lit le modèle pour les canyons italiens (codes `ARPAP_PIE-<istat>-<progr>`),
-  listés avec leurs 60 derniers jours et leur code temps réel par `modele_statistique/arpap_rain.json`.
-  Chaque passage lit le flux temps réel (`/api_realtime/data_pie`, valeurs horaires des 3 derniers
-  jours, 3 appels) : la pluie d'un jour local (heure de Rome) est la somme de `cum_rain_1h` des heures
-  qui y commencent (22 heures au moins) ; puis les pluies journalières validées (`ptot`, environ
-  4 jours de retard, tous les points depuis le lendemain du `seriesEnd`, 40 jours au plus), qui
-  remplacent les sommes. Plus de 400 mm : pas de valeur. Gardé dans `predictions/arpap-rain.sqlite3`.
-  Le rapport : `arpapRain` (`calls`, `errors`, `realtimeDays`, `validatedDays`, `withYesterday`) et
-  `gauges.arpap`.
+- **Pluviomètres des autres réseaux** (`dcserver/predictions/rain_networks/`, un module par réseau,
+  découvert automatiquement ; contrat dans son `__init__.py`) : ceux que lit le modèle (codes
+  `<RÉSEAU>_<station>`), listés avec leurs 60 derniers jours par `modele_statistique/<réseau>_rain.json`
+  (`export_rain_networks.py`). Un lecteur donne des jours (définitifs ou provisoires) ou des valeurs
+  horaires / 10 minutes que le magasin additionne (22 heures sur 24 au moins). Gardé 40 jours dans
+  `predictions/rain-networks.sqlite3`. Le rapport : `rainNetworks.<réseau>` (`gauges`, `calls`, `days`,
+  `samples`, `withYesterday`, `errors`) et `gauges.networks`.
+  - Italie, Espagne, Autriche, Slovénie, Crète et Madère : chaque module décrit sa source ; seul AEMET
+    prend une clé (`AEMET_API_KEY`, sans elle les 8 derniers jours seulement).
+  - `arpap` (Piémont, données ouvertes, sans clé) : flux temps réel (`/api_realtime/data_pie`, heures
+    des 3 derniers jours) puis pluie journalière validée (`ptot`, environ 4 jours de retard).
+- **Débits des autres réseaux** (`dcserver/predictions/river_networks/`, même principe).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
@@ -389,6 +391,14 @@ fichier avec eux. Un débit signalé pour aujourd'hui ne change pas l'estimation
 modèle ne lit les débits que jusqu'à la veille) : il compte dès le lendemain ; un débit signalé pour
 hier ou avant la change dans le quart d'heure. Elle ne fait rien pendant un passage complet, qui
 l'attend s'il la trouve en cours.
+
+**Rattrapage du matin** (`catch_up.py`, dans la tâche des relevés) : plusieurs réseaux publient la
+veille après le passage de 06:40, et le suivant n'est qu'à 12:40. Une fois par heure entre 05 et 12 h
+UTC, la tâche redemande les sources auxquelles la veille manque pour plus d'un dixième des stations ;
+si des valeurs sont arrivées depuis la dernière publication, elle recalcule tous les canyons (sans
+appel Open-Meteo) et publie ceux qui changent. `predictions/arrivals.jsonl` garde, à chaque passage
+complet et à chaque vérification, ce que chaque source avait de la veille : de quoi voir à quelle
+heure elles publient et ajuster la fenêtre. Le rapport : `catchUp` (`lacking`, `new`).
 
 L'app affiche l'estimation du jour du fichier (moins de 14 h) ; sans réseau, ou si le serveur ne
 publie plus, les jours restants du dernier fichier gardé (jusqu'à deux jours), comme une estimation

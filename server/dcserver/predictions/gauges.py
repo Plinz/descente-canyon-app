@@ -7,8 +7,8 @@
   still missing in the morning file estimated as 0.125 x sqrt(sum) each (gauges with fewer than 18
   hours left out);
 * MeteoSwiss SwissMetNet (CHS_<abbr>) and precipitation (CHP_<abbr>) stations, daily file;
-* SAIH Ebro rain gauges (SAIH_<station>), read by ``saih_rain.py``, and ARPA Piemonte ones
-  (ARPAP_<point>), read by ``arpap_rain.py`` (rain of the local day, both).
+* SAIH Ebro rain gauges (SAIH_<station>), read by ``saih_rain.py``, and every other network, read
+  by its module of ``rain_networks`` (``<PREFIX>_<gauge>`` codes; Météo-France's are digits).
 
 The server reads each file for every canyon, where every phone used to download the 7 to 33 MB
 hourly file of its department. A copy is kept until it holds the day the features read (the
@@ -67,13 +67,8 @@ def is_saih(code: str) -> bool:
     return code.startswith("SAIH_")
 
 
-# Networks read by their own module (rain of the local day), not from the Météo-France files.
-LOCAL_DAY_PREFIXES = ("SAIH_", "ARPAP_")
-
-
-def is_local_day(code: str) -> bool:
-    return code.startswith(LOCAL_DAY_PREFIXES)
-
+def is_meteo_france(code: str) -> bool:
+    return code.isdigit()
 
 
 def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since: str | None = None):
@@ -335,12 +330,12 @@ class GaugeTables:
         self, codes: list[str], today: date, local_day: Callable[[list[str]], dict[str, dict[int, float]]] | None = None,
     ) -> tuple[dict[str, dict[int, float]], dict[str, float]]:
         """(daily rain by station and day, yesterday's rain at the automatic gauges) of [codes];
-        [local_day] gives the SAIH Ebro and ARPA Piemonte ones (``SaihRain.daily``,
-        ``ArpapRain.daily``), left out without it."""
+        [local_day] gives the ones of the other networks (``SaihRain.daily``, ``RainStore.daily``),
+        left out without it."""
         yesterday = epoch_day(today) - 1
         daily: dict[str, dict[int, float]] = {}
         automatic: dict[str, float] = {}
-        french = [c for c in codes if not is_swiss(c) and not is_local_day(c)]
+        french = [c for c in codes if is_meteo_france(c)]
         for dept in sorted({department_of(c) for c in french}):
             table = self.daily(dept, today)
             hourly = self.hourly(dept, today)
@@ -357,7 +352,7 @@ class GaugeTables:
                 daily[code] = values
                 if yesterday in values:
                     automatic[code] = values[yesterday]
-        others = [c for c in codes if is_local_day(c)]
+        others = [c for c in codes if not is_swiss(c) and not is_meteo_france(c)]
         if local_day is not None and others:
             for code, values in local_day(others).items():
                 daily[code] = values

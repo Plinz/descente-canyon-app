@@ -12,5 +12,5 @@ WorkingDirectory=/srv/dc/repo/server/deploy
 # Reads the site's grid of the last reports, estimates again the canyons with a new one (weather
 # already kept, no Open-Meteo call) and publishes them; skipped while dc-predictions works.
 ExecStart=/usr/bin/docker compose run --rm --no-deps jobs job reports
-TimeoutStartSec=20min
+TimeoutStartSec=40min
 Nice=10

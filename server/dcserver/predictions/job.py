@@ -28,12 +28,14 @@ import fcntl
 import gzip
 import json
 import math
+import os
 import sqlite3
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -46,15 +48,17 @@ from ..canyons.content import FIRST_APP_CANYON_ID
 from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
 from . import bafu as BAFU
+from . import catch_up as CU
 from . import gauges as G
 from . import reports as RP
 from . import river_gauges as RGS
 from . import saih as SAIH
-from . import arpap_rain as AR
+from . import rain_store as RS
 from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
+from .net import Net
 
 SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
@@ -84,6 +88,8 @@ class Sources:
     sleep: Callable[[float], None] = time.sleep
     # post_json(url, body): JSON POST (BAFU GraphQL); None leaves the Swiss gauges unread.
     post_json: Callable[[str, dict], Any] | None = None
+    # HTTP of the readers of rain_networks and river_networks; None leaves them unread.
+    net: Net | None = None
 
 
 def default_sources(settings: Settings) -> Sources:
@@ -101,7 +107,7 @@ def default_sources(settings: Settings) -> Sources:
     def post_json(url: str, body: dict) -> dict:
         return BAFU.http_post_json(url, body, settings.user_agent)
 
-    return Sources(fetch_json, open_url, fetch_text, post_json=post_json)
+    return Sources(fetch_json, open_url, fetch_text, post_json=post_json, net=Net(settings.user_agent, os.environ))
 
 
 @dataclass
@@ -199,8 +205,10 @@ class _Context:
     gauges: RGS.RiverGauges | None = None
     # SAIH Ebro rain gauges, None when they cannot be opened.
     saih_rain: SR.SaihRain | None = None
-    # ARPA Piemonte rain gauges, None when they cannot be opened.
-    arpap_rain: AR.ArpapRain | None = None
+    # Rain gauges of the other networks (rain_networks), None when they cannot be opened.
+    network_rain: RS.RainStore | None = None
+    # What the last estimate read of the gauges (catch_up.measure).
+    arrived: tuple[int, CU.Coverage] | None = None
 
 
 def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sources: Sources) -> dict[str, Any]:
@@ -223,7 +231,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
     context.shadow = load_shadow(settings, runner, context.report)
     context.gauges = _open_gauges(settings, context.report)
     context.saih_rain = _open_saih_rain(settings, context.report)
-    context.arpap_rain = _open_arpap_rain(settings, context.report)
+    context.network_rain = _open_network_rain(settings, context.report)
     journal = _open_journal(work_dir, context.report)
     try:
         now = sources.clock()
@@ -236,7 +244,7 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         if context.gauges is not None:
             try:
                 report["riverGauges"] = context.gauges.refresh(sources.fetch_json, now, saih=saih,
-                                                               bafu=BAFU.BafuClient(sources.post_json))
+                                                               bafu=BAFU.BafuClient(sources.post_json), net=sources.net)
             except Exception as error:  # noqa: BLE001 - the gauges are an input among others
                 report["riverGauges"] = {"error": repr(error)[:300]}
         if context.saih_rain is not None:
@@ -244,11 +252,11 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
                 report["saihRain"] = context.saih_rain.refresh(saih, now)
             except Exception as error:  # noqa: BLE001 - the rain gauges are an input among others
                 report["saihRain"] = {"error": repr(error)[:300]}
-        if context.arpap_rain is not None:
+        if context.network_rain is not None and sources.net is not None:
             try:
-                report["arpapRain"] = context.arpap_rain.refresh(sources.fetch_json, now)
+                report["rainNetworks"] = context.network_rain.refresh(sources.net, now)
             except Exception as error:  # noqa: BLE001 - the rain gauges are an input among others
-                report["arpapRain"] = {"error": repr(error)[:300]}
+                report["rainNetworks"] = {"error": repr(error)[:300]}
         weather = _WeatherUpdate(context, today_utc)
         weather.refresh()
         # The estimates of the canyons already usable go out first: filling the new cells can take
@@ -289,23 +297,23 @@ def _open_saih_rain(settings: Settings, report: dict[str, Any]) -> SR.SaihRain |
         return None
 
 
-def _open_arpap_rain(settings: Settings, report: dict[str, Any]) -> AR.ArpapRain | None:
-    """The ARPA Piemonte rain gauges (asset + days read); None, reported, when they cannot be opened."""
+def _open_network_rain(settings: Settings, report: dict[str, Any]) -> RS.RainStore | None:
+    """The rain gauges of rain_networks (assets + days read); None, reported, when they cannot be opened."""
     try:
-        return AR.ArpapRain(settings.repo_dir, settings.data_dir / "predictions" / "arpap-rain.sqlite3")
+        return RS.RainStore(settings.repo_dir, settings.data_dir / "predictions" / "rain-networks.sqlite3")
     except Exception as error:  # noqa: BLE001 - the estimates go out without them
-        report["arpapRain"] = {"error": repr(error)[:300]}
+        report["rainNetworks"] = {"error": repr(error)[:300]}
         return None
 
 
 def _local_day_rain(context: _Context) -> Callable[[list[str]], dict[str, dict[int, float]]]:
-    """Daily rain of the networks read by their own module (SAIH Ebro, ARPA Piemonte)."""
+    """Daily rain of the networks read by their own module (SAIH Ebro, rain_networks)."""
     def read(codes: list[str]) -> dict[str, dict[int, float]]:
         out: dict[str, dict[int, float]] = {}
         if context.saih_rain is not None:
             out.update(context.saih_rain.daily([c for c in codes if G.is_saih(c)]))
-        if context.arpap_rain is not None:
-            out.update(context.arpap_rain.daily([c for c in codes if AR.is_arpap(c)]))
+        if context.network_rain is not None:
+            out.update(context.network_rain.daily(codes))
         return out
     return read
 
@@ -315,8 +323,8 @@ def _close_gauges(context: _Context) -> None:
         context.gauges.close()
     if context.saih_rain is not None:
         context.saih_rain.close()
-    if context.arpap_rain is not None:
-        context.arpap_rain.close()
+    if context.network_rain is not None:
+        context.network_rain.close()
 
 
 def _open_journal(work_dir: Path, report: dict[str, Any]) -> Journal | None:
@@ -410,7 +418,8 @@ def _read_pages(settings: Settings, sources: Sources, store: RP.ReportStore, to_
 def run_reports(settings: Settings, *, sources: Sources | None = None) -> dict[str, Any]:
     """Every quarter of an hour: the canyons with a new report on the grid, and those that count
     them as neighbours, estimated again with the weather already kept (no Open-Meteo call) and
-    published with the other canyons of the last file. Skipped while the full run works."""
+    published with the other canyons of the last file; in the morning, once an hour, every canyon
+    when gauge values have arrived since (``catch_up.py``). Skipped while the full run works."""
     sources = sources or default_sources(settings)
     started = datetime.fromtimestamp(sources.clock(), timezone.utc)
     report: dict[str, Any] = {"job": "reports", "startedAt": started.isoformat(), "published": False}
@@ -436,29 +445,37 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     now = sources.clock()
     today_utc = datetime.fromtimestamp(now, timezone.utc).date()
     result: dict[str, Any] = {}
+    work_dir = settings.data_dir / "predictions"
     fresh = _read_grid(sources, reports, catalog, result, today_utc)
     result["newReports"] = len(fresh)
-    if not fresh:
+    catch_up = CU.due(work_dir, now)
+    if not fresh and not catch_up:
         return result
-    read, failures = _read_pages(settings, sources, reports, fresh[: settings.debit_pages_per_run])
-    result["debitPages"] = {"read": read, "failures": failures[:20]}
+    if fresh:
+        read, failures = _read_pages(settings, sources, reports, fresh[: settings.debit_pages_per_run])
+        result["debitPages"] = {"read": read, "failures": failures[:20]}
     runner = ModelRunner(settings.repo_dir)
     if runner.version != published.get("modelVersion"):
         # A new model in the repository: the next full run publishes every canyon with it.
         result["skipped"] = "MODEL_CHANGED"
         return result
     affected = set(fresh) | _counting_as_neighbours(runner, fresh)
-    work_dir = settings.data_dir / "predictions"
     store = W.WeatherStore(work_dir / "weather.sqlite3")
     meteo = W.OpenMeteo(store, sources.fetch_json, 0.0, 0.0, clock=sources.clock, sleep=sources.sleep)
     context = _Context(settings, sources, runner, {c: catalog[c] for c in sorted(affected) if c in catalog}, store, meteo, reports, result, partial=True)
-    # The gauge values of the last full run (not read again here).
+    # The gauge values already read (read again only by the morning catch-up).
     context.gauges = _open_gauges(settings, result)
     context.saih_rain = _open_saih_rain(settings, result)
-    context.arpap_rain = _open_arpap_rain(settings, result)
+    context.network_rain = _open_network_rain(settings, result)
     try:
+        values = _catch_up(context, catalog, today_utc, now) if catch_up else None
+        if values is None and not fresh:
+            return result
         # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
-        entries = _estimate(context, None, today_utc, now)
+        entries = _estimate(context, None, today_utc, now, values)
+        if values is not None:
+            affected = set(catalog)
+            CU.published(work_dir, today_utc, context.arrived[0])
     finally:
         _close_gauges(context)
         store.close()
@@ -472,6 +489,45 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     data = _payload_bytes(published, canyons, now)
     _publish_bytes(settings, data, now, result)
     return result
+
+
+def _catch_up(context: _Context, catalog: dict[int, CatalogCanyon], today_utc: date, now: float) -> _GaugeValues | None:
+    """Asks again the sources lacking yesterday; the gauge values of every canyon when some arrived
+    since the last publication, else None (the context is left as it was)."""
+    settings, sources = context.settings, context.sources
+    work_dir = settings.data_dir / "predictions"
+    CU.checked(work_dir, now)
+    wanted = context.catalog
+    context.catalog = catalog
+    values = _gauge_values(context, today_utc)
+    lacking = CU.lacking(context.arrived[1])
+    report: dict[str, Any] = {"lacking": sorted(lacking)}
+    context.report["catchUp"] = report
+    saih = SAIH.SaihClient(sources.fetch_json, settings.saih_api_key, sources.sleep)
+    rivers = {source.removeprefix("river:") for source in lacking if source.startswith("river:")}
+    networks = {source.removeprefix("rain:") for source in lacking if source.startswith("rain:")}
+    refreshes = []
+    if context.gauges is not None and rivers:
+        refreshes.append(("riverGauges", lambda: context.gauges.refresh(
+            sources.fetch_json, now, saih=saih, bafu=BAFU.BafuClient(sources.post_json), net=sources.net, only=rivers)))
+    if context.saih_rain is not None and SR.PREFIX in networks:
+        refreshes.append(("saihRain", lambda: context.saih_rain.refresh(saih, now)))
+    if context.network_rain is not None and sources.net is not None and networks:
+        refreshes.append(("rainNetworks", lambda: context.network_rain.refresh(sources.net, now, only=networks)))
+    for name, refresh in refreshes:
+        try:
+            report[name] = refresh()
+        except Exception as error:  # noqa: BLE001 - the gauges are an input among others
+            report[name] = {"error": repr(error)[:300]}
+    if refreshes:
+        values = _gauge_values(context, today_utc)
+    count, coverage = context.arrived
+    CU.log(work_dir, now, "catchUp", coverage)
+    report["new"] = CU.has_new(work_dir, today_utc, count)
+    if not report["new"]:
+        context.catalog = wanted
+        return None
+    return values
 
 
 def _counting_as_neighbours(runner: ModelRunner, canyon_ids: list[int]) -> set[int]:
@@ -648,12 +704,27 @@ def _estimate_and_publish(context: _Context, journal: Journal | None, today_utc:
         except Exception as error:  # noqa: BLE001
             context.report["journalError"] = repr(error)[:300]
     context.report["liveCheck"] = live_check
+    if entries and publish and not context.partial and context.arrived is not None:
+        count, coverage = context.arrived
+        work_dir = context.settings.data_dir / "predictions"
+        CU.published(work_dir, today_utc, count)
+        CU.log(work_dir, now, "full", coverage)
     if entries and publish:
         _publish(context.settings, context.runner, entries, live_check, now, context.report)
     return entries
 
 
-def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: float) -> dict[str, Any]:
+@dataclass
+class _GaugeValues:
+    """The canyons whose weather is complete and what the rain gauges give for them."""
+
+    ready: list[tuple[int, W.Located]]
+    stations: dict[int, list]
+    daily_rain: dict[str, dict[int, float]]
+    automatic: dict[str, float]
+
+
+def _gauge_values(context: _Context, today_utc: date) -> _GaugeValues:
     runner, store, report = context.runner, context.store, context.report
     ready: list[tuple[int, W.Located]] = []
     for canyon_id in sorted(context.catalog):
@@ -674,11 +745,22 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
         "withLastDay": sum(1 for days in daily_rain.values() if W.epoch_day(today_utc) - G.DAILY_LAST_DAY_LAG in days),
         "automatic": len(automatic),
         "saih": sum(1 for code in daily_rain if G.is_saih(code)),
-        "arpap": sum(1 for code in daily_rain if AR.is_arpap(code)),
+        "networks": dict(Counter(code.split("_", 1)[0].lower() for code in daily_rain if "_" in code)),
         "downloads": tables.downloads, "notModified": tables.not_modified,
         # Files still without the day the features read (not published yet): checked again hourly.
         "incomplete": len(tables.incomplete), "incompleteFiles": tables.incomplete[:20], "errors": tables.errors[:20],
     }
+    flow_gauges = context.gauges.by_provider() if context.gauges is not None else {}
+    flows = context.gauges.with_day(W.epoch_day(today_utc) - 1) if context.gauges is not None else {}
+    context.arrived = CU.measure(codes, daily_rain, automatic, flows, flow_gauges, today_utc)
+    return _GaugeValues(ready, stations, daily_rain, automatic)
+
+
+def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: float,
+              values: _GaugeValues | None = None) -> dict[str, Any]:
+    runner, store, report = context.runner, context.store, context.report
+    values = values or _gauge_values(context, today_utc)
+    ready, stations, daily_rain, automatic = values.ready, values.stations, values.daily_rain, values.automatic
     grid = RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1))
     entries: dict[str, Any] = {}
     failures = 0

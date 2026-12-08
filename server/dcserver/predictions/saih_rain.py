@@ -3,7 +3,7 @@
 The model reads them with the Météo-France and MeteoSwiss gauges (``SAIH_<station>`` codes of the
 runtime lookups): the rain of each local day (Madrid time), as the site's daily statistics give it,
 the quarter-hour cumulative value of the day (``PACUM``, back to 0 after midnight) stamped 00:00 the
-next day. ``modele_statistique/saih_rain.json`` (``scripts/debit_model/export_saih_rain.py``) lists
+next day. ``modele_statistique/saih_rain.json`` (``scripts/debit_model/export_rain_networks.py``) lists
 the gauges, their Open Data ``signal`` and their last days up to ``seriesEnd``; each run reads the
 local days missing after it, the latest first, at most [DAYS_PER_RUN] a run (one call per 100 gauges
 and per day, ``inicio`` 00:15 so that the answer ends with 00:00 the next day). A day with fewer
@@ -25,6 +25,7 @@ from . import saih as SAIH
 from .rain_limits import MAX_DAY_MM, confirmed
 
 ASSET = Path("modele_statistique/saih_rain.json")
+PREFIX = "SAIH_"
 DAYS_PER_RUN = 8
 # The features read the 30 days before J-2 (meteofrance.features_v2): kept with a margin.
 KEPT_DAYS = 40

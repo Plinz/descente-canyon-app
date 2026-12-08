@@ -126,8 +126,6 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW, hubeau: Fa
     gauges = hubeau or FakeHubEau()
 
     def fetch_json(url: str, params: dict) -> dict:
-        if url in (J.AR.REALTIME_API, J.AR.DAILY_API):  # the Piedmont rain gauges: nothing new
-            return {"data": [], "total_pages": 1, "results": [], "next": None}
         # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau.
         return gauges(url, params) if url.startswith(J.RGS.HUBEAU.API) else fake(url, params)
 
@@ -382,6 +380,41 @@ def test_a_new_report_is_estimated_again_within_the_quarter_of_an_hour(job_setti
     journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
     assert journal.execute("SELECT COUNT(*) FROM estimate").fetchone()[0] == 9
     journal.close()
+
+
+@pytest.mark.slow
+def test_the_morning_catch_up_estimates_every_canyon_when_gauge_values_arrive(job_settings, public_key):
+    J.run(job_settings, sources=sources(FakeOpenMeteo(), []))  # 06:45 UTC
+    work = job_settings.data_dir / "predictions"
+    fake, pages = FakeOpenMeteo(), []
+
+    def reports(at: float):
+        return J.run_reports(job_settings, sources=sources(fake, pages, clock=lambda: at))
+
+    # The first check of the morning: nothing has arrived since the full run.
+    quiet = reports(NOW + 3600)
+    assert quiet["catchUp"]["new"] is False and quiet["published"] is False
+    assert "river:lombardia" in quiet["catchUp"]["lacking"] and "estimated" not in quiet
+    # A quarter of an hour later: not checked again.
+    assert "catchUp" not in reports(NOW + 3600 + 900)
+
+    # Yesterday's flow of a gauge arrives: every canyon is estimated again, without Open-Meteo.
+    gauges = json.loads((REPO / "modele_statistique/river_gauges.json").read_text())["stations"]
+    code = next(code for code, station in gauges.items() if station.get("provider") == "lombardia")
+    connection = sqlite3.connect(work / "river-gauges.sqlite3")
+    connection.execute("INSERT INTO daily VALUES (?, ?, 2.5, 'lombardia')", (code, W.epoch_day(date(2026, 11, 24))))
+    connection.commit()
+    connection.close()
+    again = reports(NOW + 2 * 3600)
+    assert again["catchUp"]["new"] is True and again["affected"] == 3 and again["estimated"] == 3
+    assert fake.calls == [] and pages == []
+    # Counted: the next check has nothing new.
+    assert reports(NOW + 3 * 3600)["catchUp"]["new"] is False
+    # Not in the afternoon.
+    assert "catchUp" not in reports(NOW + 7 * 3600)
+    lines = [json.loads(line) for line in (work / "arrivals.jsonl").read_text().splitlines()]
+    assert [line["run"] for line in lines] == ["full", "catchUp", "catchUp", "catchUp"]
+    assert lines[-1]["yesterday"]["river:lombardia"].startswith("1/")
 
 
 def test_the_reports_run_gives_way_and_the_full_run_waits(settings, tmp_path):

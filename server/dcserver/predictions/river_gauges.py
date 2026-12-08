@@ -8,11 +8,12 @@ says which module reads it at each full run:
 * ``hubeau.py``: Hub'Eau hydrometry (France, open licence);
 * ``saih.py``: SAIH Ebro (Spain, Open Data API with ``DC_SAIH_API_KEY``);
 * ``bafu.py``: Swiss federal gauges (BAFU, open data);
-* ``aca.py``: Catalan internal basins (ACA, open data).
+* ``aca.py``: Catalan internal basins (ACA, open data);
+* the modules of ``river_networks`` (found by themselves).
 
 Each module's ``refresh(store, client, now)`` writes through the store's ``put_*`` methods and
-returns its part of the run's report. A new network = one module + one line in [RiverGauges.refresh]
-+ the provider in ``export_river_gauges.py`` and the app's ``RiverGaugeSource``.
+returns its part of the run's report. A new network = one module in ``river_networks`` + the
+provider in the app's ``RiverGaugeSource``.
 
 The values are kept in ``predictions/river-gauges.sqlite3``: ``daily`` (m³/s of an epoch day, with
 its ``source``; a provisional mean computed here is replaced by the published one), ``latest`` (the
@@ -33,8 +34,10 @@ from typing import Any, Callable
 from . import aca as ACA
 from . import bafu as BAFU
 from . import hubeau as HUBEAU
+from . import river_networks as NETWORKS
 from . import saih as SAIH
 from .days import epoch_day
+from .net import Net
 
 ASSET = Path("modele_statistique/river_gauges.json")
 # Daily means already kept are read again over this many days (provisional values get corrected).
@@ -84,16 +87,32 @@ class RiverGauges:
 
     def refresh(self, fetch_json: Callable[[str, dict], Any], now: float, saih_key: str | None = None,
                 sleep: Callable[[float], None] = lambda _: None, saih: SAIH.SaihClient | None = None,
-                bafu: BAFU.BafuClient | None = None) -> dict[str, Any]:
+                bafu: BAFU.BafuClient | None = None, net: Net | None = None, only: set[str] | None = None) -> dict[str, Any]:
         """Reads every network for its gauges of the asset: Hub'Eau and ACA through [fetch_json], SAIH
         Ebro with its key or through [saih] (the client the run shares with the rain gauges), BAFU
-        through [bafu]. Returns the report of the run (Hub'Eau's at the top level)."""
-        report = HUBEAU.refresh(self, fetch_json, now)
+        through [bafu], the others with [net]; only the providers of [only] when given. Returns the
+        report of the run (Hub'Eau's at the top level)."""
+        def wanted(provider: str) -> bool:
+            return only is None or provider in only
+
+        report = HUBEAU.refresh(self, fetch_json, now) if wanted(HUBEAU.PROVIDER) else {}
         self.db.commit()
-        report["saih"] = SAIH.refresh_gauges(self, saih or SAIH.SaihClient(fetch_json, saih_key, sleep), now)
-        report["bafu"] = BAFU.refresh(self, bafu or BAFU.BafuClient(None), now)
-        report["aca"] = ACA.refresh(self, fetch_json, now)
+        if wanted(SAIH.PROVIDER):
+            report["saih"] = SAIH.refresh_gauges(self, saih or SAIH.SaihClient(fetch_json, saih_key, sleep), now)
+        if wanted(BAFU.PROVIDER):
+            report["bafu"] = BAFU.refresh(self, bafu or BAFU.BafuClient(None), now)
+        if wanted(ACA.PROVIDER):
+            report["aca"] = ACA.refresh(self, fetch_json, now)
         self.db.commit()
+        if net is not None:
+            for provider, module in sorted(NETWORKS.readers().items()):
+                if not wanted(provider) or not self.stations_of(provider):
+                    continue
+                try:
+                    report[provider] = module.refresh(self, net, now)
+                except Exception as error:  # noqa: BLE001 - one network never stops the others
+                    report[provider] = {"error": repr(error)[:300]}
+                self.db.commit()
         return report
 
     # For the network modules
@@ -121,6 +140,17 @@ class RiverGauges:
 
     def put_latest(self, code: str, at: int, q_m3s: float, q_24h_before: float | None) -> None:
         self.db.execute("INSERT OR REPLACE INTO latest VALUES (?, ?, ?, ?)", (code, at, q_m3s, q_24h_before))
+
+    def by_provider(self) -> dict[str, set[str]]:
+        found: dict[str, set[str]] = {}
+        for code, station in self.stations.items():
+            found.setdefault(station.get("provider", HUBEAU.PROVIDER), set()).add(code)
+        return found
+
+    def with_day(self, day: int) -> dict[str, set[str]]:
+        """Provider -> its gauges with a daily value on [day]."""
+        read = {code for (code,) in self.db.execute("SELECT code FROM daily WHERE day = ?", (day,))}
+        return {provider: codes & read for provider, codes in self.by_provider().items()}
 
     def with_value(self, day: int, *sources: str) -> int:
         """Gauges with a daily value of one of [sources] on [day]."""
