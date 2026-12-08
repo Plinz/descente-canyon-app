@@ -10,6 +10,12 @@ Ways are drawn in the flow direction in OSM. Two ways are connected where they s
 coordinates). A walk goes from a vertex to the end of its way, then continues on a way that holds the
 end vertex and does not end there (a tributary joining a river in the middle of the river's way
 continues on the river from that vertex).
+
+Rivers are drawn through lakes, so a walk crosses them: ``Lakes`` measures how much of a path lies in
+a lake or reservoir (``<name>-water.gpkg`` next to the waterways)::
+
+    ogr2ogr -f GPKG build/debit-model/osm-rivers/france-water.gpkg france.osm.pbf multipolygons \
+        -where "natural = 'water' OR landuse = 'reservoir'" -nln water -lco SPATIAL_INDEX=NO -gt 200000
 """
 from __future__ import annotations
 
@@ -21,6 +27,7 @@ import unicodedata
 from dataclasses import dataclass
 
 import numpy as np
+import shapely
 from scipy.spatial import cKDTree
 
 KM_LAT = 110.574
@@ -48,6 +55,43 @@ def _wkb_line(blob: bytes) -> np.ndarray | None:
     n = struct.unpack_from(order + "I", blob, offset + 5)[0]
     coords = np.frombuffer(blob, dtype=np.dtype(order + "f8"), count=n * dims, offset=offset + 9).reshape(n, dims)[:, :2]
     return coords
+
+
+# A water body counts as a lake from this area, and when it is not a river drawn as an area.
+MIN_LAKE_KM2 = 0.5
+MIN_LAKE_WIDTH_KM = 0.15  # mean width, 2 x area / perimeter
+NOT_LAKES = ("river", "canal", "stream", "ditch", "drain", "lock", "moat", "wastewater")
+
+
+class Lakes:
+    def __init__(self, gpkg: str):
+        shapes = []
+        for blob, tags in sqlite3.connect(gpkg).execute("SELECT geom, other_tags FROM water"):
+            if blob is None or any(f'"water"=>"{kind}"' in (tags or "") for kind in NOT_LAKES):
+                continue
+            envelope = (blob[3] >> 1) & 0x07
+            shape = shapely.from_wkb(bytes(blob[8 + {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[envelope]:]))
+            west, south, east, north = shape.bounds
+            kx = 111.320 * math.cos(math.radians((south + north) / 2))
+            # Degrees to km, as if both axes had the mean scale: enough for these thresholds.
+            area = shape.area * kx * KM_LAT
+            if area >= MIN_LAKE_KM2 and 2 * area / (shape.length * math.sqrt(kx * KM_LAT)) >= MIN_LAKE_WIDTH_KM:
+                shapes.append(shape)
+        self.shapes = shapes
+        for shape in shapes:
+            shapely.prepare(shape)
+        self.tree = shapely.STRtree(shapes)
+        print(f"lakes: {len(shapes)}", flush=True)
+
+    def km_inside(self, lon: np.ndarray, lat: np.ndarray, kx: float) -> float:
+        """Kilometres of the line (lon, lat) inside a lake."""
+        if len(lon) < 2 or not self.shapes:
+            return 0.0
+        mid_lon, mid_lat = (lon[1:] + lon[:-1]) / 2, (lat[1:] + lat[:-1]) / 2
+        inside = np.zeros(len(mid_lon), dtype=bool)
+        for i in self.tree.query(shapely.box(mid_lon.min(), mid_lat.min(), mid_lon.max(), mid_lat.max())):
+            inside |= shapely.contains_xy(self.shapes[i], mid_lon, mid_lat)
+        return float(np.sum(np.hypot(np.diff(lon) * kx, np.diff(lat) * KM_LAT)[inside]))
 
 
 @dataclass
@@ -149,6 +193,10 @@ class Network:
             nxt.sort(key=lambda t: (-(self.names[t[0]] == name and name != ""), -self.kinds[t[0]], t[1]))
             way, index = nxt[0]
         return pieces
+
+    def line(self, way: int, i0: int, i1: int) -> tuple[np.ndarray, np.ndarray]:
+        a, _ = self.way_range(way)
+        return self.lon[a + i0:a + i1 + 1], self.lat[a + i0:a + i1 + 1]
 
     def km_along(self, way: int, i0: int, i1: int) -> float:
         a, _ = self.way_range(way)

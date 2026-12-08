@@ -99,7 +99,7 @@ bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTes
 | `experiment.py`, `providers.py` | A/B harness for candidate sources and parameters (2 folds). |
 | `river_gauges.py` | Discharge of a gauge on the canyon's own stream (Hub'Eau, SAIH Ebro) as features (`rg*`), shared by the dataset and the runtime path. |
 | `fetch_saih.py` | SAIH Ebro river gauges (Ebro basin): daily means since 2000 from the account's "Datos a la carta", positions, live signal codes, basin areas from the CEDEX Anuario de Aforos; with `--rain`, its rain gauges (rain of the local day since 2004). |
-| `export_saih_rain.py` | Writes `modele_statistique/saih_rain.json` and `arpap_rain.json` (SAIH Ebro and ARPA Piemonte rain gauges of the lookups: real-time key, last 60 days), read by the server. |
+| `export_rain_networks.py` | Writes `modele_statistique/<network>_rain.json` (the rain gauges of the lookups for every network the server reads itself: the network's site fields, last 60 days). |
 | `osm_waterways.py`, `osm_waterways.ini` | OpenStreetMap waterway network (GDAL extract): snapping and walking downstream. |
 | `link_river_gauges.py` | Links canyons to a gauge downstream on the network or inside their catchment, network by network (Hub'Eau France and Réunion, SAIH Ebro, BAFU, ACA; a canyon keeps the first network that links it), with the agreement of the reports. |
 | `export_river_gauges.py` | Writes `modele_statistique/river_gauges.json` (links, climatology, flows of the report days, what the app shows), read by the server. |

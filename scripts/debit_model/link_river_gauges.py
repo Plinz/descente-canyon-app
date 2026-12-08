@@ -2,10 +2,11 @@
 (metropolitan France and La Réunion, each on its own OpenStreetMap extract) to the Hub'Eau gauges
 (``fetch_hubeau.py``), Spanish canyons to the SAIH Ebro gauges (``fetch_saih.py``) and to the gauges of
 the Catalan internal basins (ACA, ``fetch_aca.py``), Swiss canyons to the federal BAFU gauges
-(``fetch_bafu.py``).
+(``fetch_bafu.py``). Italian, Slovenian and Andalusian canyons to the networks of
+``river_gauges.EXTRA_NETWORKS``.
 
 * downstream: gauge reached by walking down the OpenStreetMap waterways from the canyon's exit
-  (``osm_waterways.py``), gauge basin 0.7 to ``--max-ratio`` times the canyon's (Hub'Eau;
+  (``osm_waterways.py``) without crossing a lake or reservoir (``river_gauges.MAX_LAKE_KM``), gauge basin 0.7 to ``--max-ratio`` times the canyon's (Hub'Eau;
   ``--saih-max-ratio`` for SAIH Ebro, whose gauges are on the larger rivers, ``--bafu-max-ratio``
   for BAFU), at most ``--max-km`` along the rivers;
 * upstream: gauge inside the canyon's catchment polygon, 0.25 to 1.05 times its area.
@@ -148,10 +149,14 @@ def main() -> None:
         ("aca", area_sites(Path(args.aca_sites)), Path(args.aca_series_dir), args.saih_waterways,
          lambda c: "Espagne" in country_of(c)),
     ]
+    for provider, (folder, prefix, country, ways) in RG.EXTRA_NETWORKS.items():
+        sites = area_sites(Path("build/debit-model") / folder / "sites.json")
+        networks.append((provider, [{**s, "code": prefix + str(s["code"])} for s in sites], Path("build/debit-model") / folder / "series",
+                         f"build/debit-model/osm-rivers/{ways}-waterways.gpkg", lambda c, country=country: country in country_of(c)))
     usable: dict[str, RG.Series] = {}
-    for _, sites, series_dir, _, _ in networks:
+    for provider, sites, series_dir, _, _ in networks:
         for s in sites:
-            path = series_dir / f"{s['code']}.json"
+            path = series_dir / RG.series_file(provider, s["code"])
             if path.exists():
                 payload = json.loads(path.read_text())
                 if RG.usable(payload):
@@ -174,11 +179,14 @@ def main() -> None:
 
     links: dict[str, list[dict]] = {}
     stats = Counter()
-    max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio, "bafu": args.bafu_max_ratio, "aca": args.aca_max_ratio}
+    max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio, "bafu": args.bafu_max_ratio, "aca": args.aca_max_ratio,
+                 **{provider: RG.MAX_SAIH_AREA_RATIO for provider in RG.EXTRA_NETWORKS}}
     for provider, sites, _, waterways, linked_here in networks:
         if not sites or not Path(waterways).exists():
             continue
         net = W.Network(waterways)
+        water = Path(waterways.replace("-waterways.gpkg", "-water.gpkg"))
+        lakes = W.Lakes(str(water)) if water.exists() else None
         on_way: dict[int, list] = {}
         for s in sites:
             river = W.norm(s["river"])
@@ -209,12 +217,17 @@ def main() -> None:
             if snap is None:
                 stats[f"{provider}: exit off the network"] += 1
             else:
+                lake_before = 0.0  # lake kilometres of the pieces already walked
                 for way, i0, i1, km0 in net.walk(snap, args.max_km):
                     for index, s in on_way.get(way, ()):
                         if i0 <= index <= i1 and s["code"] not in found:
                             km = km0 + net.km_along(way, i0, index)
                             if 0.7 <= s["area"] / area <= max_ratio[provider] and km <= args.max_km:
-                                found[s["code"]] = record(provider, s, "downstream", area, ref, km, snap.dist_m)
+                                lake = 0.0 if lakes is None else lake_before + lakes.km_inside(*net.line(way, i0, index), net.kx)
+                                if lake < RG.MAX_LAKE_KM:
+                                    found[s["code"]] = record(provider, s, "downstream", area, ref, km, snap.dist_m)
+                    if lakes is not None:
+                        lake_before += lakes.km_inside(*net.line(way, i0, i1), net.kx)
             if not found:
                 stats[f"{provider}: no gauge"] += 1
                 continue

@@ -46,6 +46,30 @@ MAX_SAIH_AREA_RATIO = 2000.0
 # BAFU (Switzerland): same rule as SAIH Ebro, the federal gauges are on the larger rivers too.
 MAX_BAFU_AREA_RATIO = 2000.0
 MAX_PATH_KM = 80.0
+# A gauge on the other side of a lake or reservoir does not measure the canyon's stream: no downstream
+# link across this much of it (December 2026: AUC of the flow against the reports 0.72-0.75 across a
+# lake, 0.87 without).
+MAX_LAKE_KM = 0.5
+# The other networks, linked like SAIH Ebro (gauge basin up to MAX_SAIH_AREA_RATIO times the canyon's):
+# provider -> (directory under build/debit-model of ``sites.json`` and ``series/``, prefix that keeps
+# their station codes apart from the other networks', ``pays`` of the canyons they serve, waterways).
+EXTRA_NETWORKS = {
+    "lombardia": ("lomq", "LOMQ_", "Italie", "italie"),
+    "piemonte": ("pieq", "PIEQ_", "Italie", "italie"),
+    "arso": ("arsoq", "ARSOQ_", "Slovénie", "slovenie"),
+    "guadalquivir": ("saih-guadalquivir", "SAIHGQ_", "Espagne", "espagne"),
+    "hidrosur": ("hidrosur", "HSURQ_", "Espagne", "espagne"),
+}
+
+
+def series_file(provider: str, code: str) -> str:
+    """Name of the series file of a gauge [code] as the links give it (without the network's prefix)."""
+    network = EXTRA_NETWORKS.get(provider)
+    return f"{code.removeprefix(network[1]) if network else code}.json"
+
+
+def extra_series_dirs(root: Path = Path("build/debit-model")) -> dict[str, Path]:
+    return {provider: root / network[0] / "series" for provider, network in EXTRA_NETWORKS.items()}
 MIN_SERIES_DAYS = 3 * 365
 ACTIVE_SINCE = "2025-10-01"  # last published day of a gauge still in service (series end in October 2026)
 MIN_MONTH_DAYS = 60
@@ -184,8 +208,9 @@ def load(links_path: Path, series_dirs: Path | dict[str, Path]) -> tuple[dict[in
     for key, candidates in links.items():
         for link in candidates:
             code = link["code"]
-            folder = series_dirs.get(link.get("provider", "hubeau"))
-            path = None if folder is None else folder / f"{code}.json"
+            provider = link.get("provider", "hubeau")
+            folder = series_dirs.get(provider)
+            path = None if folder is None else folder / series_file(provider, code)
             if code not in series:
                 if path is None or not path.exists():
                     continue

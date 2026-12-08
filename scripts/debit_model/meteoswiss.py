@@ -40,15 +40,23 @@ SAIH_MAX_YEAR_RATIO = 3.5
 SAIH_SPIKE_MM = 80.0
 SAIH_SPIKE_NEIGHBOR_MM = 10.0
 ARPAP_PREFIX = "ARPAP_"
-ARPALOM_PREFIX = "ARPALOM_"
-ARPAL_PREFIX = "ARPAL_"
-# Prefix and default directory of the other rain networks.
-EXTRA_RAIN = {ARPAP_PREFIX: "build/debit-model/arpap", ARPALOM_PREFIX: "build/debit-model/arpalom",
-              ARPAL_PREFIX: "build/debit-model/arpal"}
-# An extra network serves only the canyons of its country (``pays`` of the catalog): the ARPA
-# Piemonte gauges helped the Italian canyons (-3.3 % RPS) but not the French and Swiss ones nearby,
-# which already had their own gauges (+0.5 %, v13d against v13d0, 2026-12-07).
-EXTRA_RAIN_COUNTRY = {ARPAP_PREFIX: "Italie", ARPALOM_PREFIX: "Italie", ARPAL_PREFIX: "Italie"}
+# The other rain networks: prefix of their gauges -> (directory under build/debit-model, ``pays`` of the
+# catalog they serve). An extra network serves only the canyons of its country: the ARPA Piemonte gauges
+# helped the Italian canyons (-3.3 % RPS) but not the French and Swiss ones nearby, which already had
+# their own gauges (+0.5 %, v13d against v13d0, 2026-12-07).
+_NETWORKS = {
+    ARPAP_PREFIX: ("arpap", "Italie"), "ARPALOM_": ("arpalom", "Italie"), "ARPAL_": ("arpal", "Italie"),
+    "FVG_": ("fvg", "Italie"), "ARPAV_": ("arpav", "Italie"), "TN_": ("tn", "Italie"), "BZ_": ("bz", "Italie"),
+    "VDA_": ("vda", "Italie"),
+    # Sardinia's history stops at the end of 2023 until ARPAS sends the later years.
+    "SAR_": ("sar", "Italie"),
+    "XEMA_": ("xema", "Espagne"), "AEMET_": ("aemet-es", "Espagne"), "RIA_": ("ria", "Espagne"),
+    "SAIHG_": ("saih-guadalquivir", "Espagne"), "HSUR_": ("hidrosur", "Espagne"), "TFE_": ("tenerife", "Espagne"),
+    "GSA_": ("gsa", "Autriche"), "ARSO_": ("arso", "Slovénie"), "APDK_": ("apdkritis", "Grèce"),
+    "LREC_": ("lrec", "Portugal"),
+}
+EXTRA_RAIN = {prefix: f"build/debit-model/{folder}" for prefix, (folder, _) in _NETWORKS.items()}
+EXTRA_RAIN_COUNTRY = {prefix: country for prefix, (_, country) in _NETWORKS.items()}
 
 
 def parse_daily(raw: bytes) -> dict[int, float]:
@@ -206,7 +214,7 @@ def combined_network(france_cache: Path, swiss_dir: Path, points: dict[int, tupl
             if EXTRA_RAIN_COUNTRY[prefix] not in (countries.get(canyon_id) or ""):
                 distance = np.where(mask, np.inf, distance)
         order = np.argsort(distance)
-        nearby[canyon_id] = [(codes[i], round(float(distance[i]), 3)) for i in order[: M.MAX_STATIONS] if distance[i] <= M.RADIUS_KM]
+        nearby[canyon_id] = [(codes[i], round(float(distance[i]), 3)) for i in order[: M.MAX_CANDIDATES] if distance[i] <= M.RADIUS_KM]
     output_cache.parent.mkdir(parents=True, exist_ok=True)
     pd.to_pickle({"series": series, "nearby": nearby, "meta": meta}, output_cache)
     print(f"combined gauges: {len(series)} ({len(swiss_series)} Swiss, {len(saih_series)} SAIH Ebro, others {extra_counts})", flush=True)

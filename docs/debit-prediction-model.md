@@ -290,9 +290,9 @@ sous-estimations 7,8 → 7,4 % (J0) et 9,6 → 9,3 % (J+1), coût 0,3638 → 0,3
 
 Serveur : un module par réseau de stations (`hubeau.py`, `saih.py`, `bafu.py`, `aca.py`) appelé par
 `river_gauges.py` ; les stations ajoutées sont publiées sous `flowGauge` (les applis 3.5.x ne
-connaissent que Hub'Eau et le SAIH). `arpap_rain.py` lit le flux temps réel du Piémont (3 derniers
+connaissent que Hub'Eau et le SAIH). `rain_networks/arpap.py` lit le flux temps réel du Piémont (3 derniers
 jours, heure par heure) puis la pluie validée (environ 4 jours de retard) ; `arpap_rain.json` vient
-de `export_saih_rain.py`.
+de `export_rain_networks.py`.
 
 ### v12 (04/12/2026) : les pluviomètres du SAIH Ebro
 
@@ -332,7 +332,7 @@ sous-estimations passant de 7,9 à 7,8 %, et ces dernières vont de 9,3 à 9,6 %
 Sur le serveur, `saih_rain.py` lit les jours manquants par l'API Open Data (même clé et même rythme
 que les stations de débit) : un appel par jour et par 100 pluviomètres, `inicio` à 00:15 pour que la
 réponse finisse à 00:00 le lendemain. Sur trois jours relus, les 469 valeurs étaient celles des
-statistiques journalières du site. `modele_statistique/saih_rain.json` (`export_saih_rain.py`) donne
+statistiques journalières du site. `modele_statistique/saih_rain.json` (`export_rain_networks.py`) donne
 les pluviomètres lus et leurs 60 derniers jours.
 
 Les autres signaux du SAIH ont été écartés. Les 13 nivomètres (hauteur de neige depuis 2009, Pyrénées,

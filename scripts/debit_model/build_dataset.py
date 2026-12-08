@@ -245,7 +245,7 @@ def main() -> None:
     parser.add_argument("--extra-rain", default=",".join(p.rstrip("_") for p in W.EXTRA_RAIN),
                         help="Extra rain networks read with the others, by prefix (ARPAP: fetch_arpa_piemonte.py, "
                              "ARPALOM: fetch_arpa_lombardia.py, ARPAL: fetch_arpal_liguria.py), comma-separated; 'none' leaves them all out")
-    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es_it.pkl",
+    parser.add_argument("--rain-cache", default="build/debit-model/meteofrance-cache/rain_stations_v14e.pkl",
                         help="Merged rain network with each canyon's gauges, built once: change the path when the networks change")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
     parser.add_argument("--canyons", default=DEFAULT_CANYONS)
@@ -287,7 +287,7 @@ def main() -> None:
     hourly_codes = {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes}
     gauge_links, gauge_stations, gauge_series = RG.load(
         Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series),
-                                       "bafu": Path(args.bafu_series), "aca": Path(args.aca_series)})
+                                       "bafu": Path(args.bafu_series), "aca": Path(args.aca_series), **RG.extra_series_dirs()})
     print(f"river gauges: {len(gauge_links)} canyons linked to {len(gauge_stations)} gauges", flush=True)
 
     def realtime(lag: int) -> pd.DataFrame:

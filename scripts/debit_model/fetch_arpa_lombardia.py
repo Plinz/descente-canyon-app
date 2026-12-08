@@ -2,8 +2,8 @@
 
 * ``nf78-nj6b``: the sensors (``tipologia = Precipitazione``, ``storico = N`` for the ones in
   service: 254 in December 2026), positions;
-* 10-minute rain (``valore``, mm; ``stato = VA`` validated or provisional) in three datasets:
-  ``2kar-pnuk`` (2011-2020), ``pstb-pga6`` (2021 to early 2026) and ``647i-nhxk`` (from
+* rain (``valore``, mm; ``stato = VA`` validated or provisional) in four datasets: ``e7r2-7m84``
+  (1987-2010, hourly), then 10-minute values in ``2kar-pnuk`` (2011-2020), ``pstb-pga6`` (2021 to early 2026) and ``647i-nhxk`` (from
   2023-05-30 to the current hour, also what the server would read).
 
 The daily rain of a gauge is summed by the API (``date_trunc_ymd`` of the stamp: the slot stamped
@@ -28,21 +28,31 @@ from http_json import get_json
 API = "https://www.dati.lombardia.it/resource"
 SENSORS = "nf78-nj6b"
 # Oldest first: a later dataset overwrites the days an earlier one also has.
-DATASETS = ["2kar-pnuk", "pstb-pga6", "647i-nhxk"]
+DATASETS = ["e7r2-7m84", "2kar-pnuk", "pstb-pga6", "647i-nhxk"]
 MIN_SLOTS = 132
+# The oldest dataset is hourly: a day of it holds 24 values at most.
+HOURLY_DATASET = "e7r2-7m84"
+MIN_HOURS = 22
+FIRST_DAY = "2004-01-01"
 # Real days above 400 mm happen: only drop what no gauge can have measured (the rest is checked
 # against the neighbours, ``meteoswiss._saih_quality``).
 MAX_DAY_MM = 1000.0
 
 
+def complete(dataset: str, slots: int) -> bool:
+    if dataset == HOURLY_DATASET and slots <= 24:
+        return slots >= MIN_HOURS
+    return slots >= MIN_SLOTS
+
+
 def daily(dataset: str, sensor: str) -> dict[str, float]:
     rows = get_json(f"{API}/{dataset}.json", {
         "$select": "date_trunc_ymd(data) AS day, sum(valore) AS mm, count(*) AS n",
-        "$where": f"idsensore = '{sensor}' AND stato = 'VA' AND valore >= 0",
+        "$where": f"idsensore = '{sensor}' AND stato = 'VA' AND valore >= 0 AND data >= '{FIRST_DAY}T00:00:00'",
         "$group": "day", "$order": "day", "$limit": 50000,
     }, timeout=600, pause_s=30.0)
     return {row["day"][:10]: round(float(row["mm"]), 1) for row in rows
-            if int(row["n"]) >= MIN_SLOTS and float(row["mm"]) <= MAX_DAY_MM}
+            if complete(dataset, int(row["n"])) and float(row["mm"]) <= MAX_DAY_MM}
 
 
 def main() -> None:

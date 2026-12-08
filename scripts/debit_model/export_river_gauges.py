@@ -3,7 +3,9 @@ features (river_gauges.py) and what the app shows next to the estimate.
 
 * ``stations``: each linked gauge (Hub'Eau site code, SAIH Ebro station code with ``provider``
   ``saih`` and its quarter-hour ``signal``, BAFU station number with ``provider`` ``bafu``), its name, river, position, basin area, climatology of
-  log daily flow per month (the anomaly of ``rgZ``), the last day of its series here
+  log daily flow per month (the anomaly of ``rgZ``); the gauges of the other networks
+  (``river_gauges.EXTRA_NETWORKS``) carry their ``provider`` and every field of their ``sites.json``
+  and, when there is one, ``server.json`` (what the module of ``river_networks`` needs); the last day of its series here
   (``seriesEnd``: the server reads the following days from Hub'Eau or SAIH Ebro) and its last
   ``RECENT_DAYS`` log flows (``recent`` from epoch day ``recentStart``: the reports that came after
   the dataset);
@@ -40,6 +42,25 @@ REGULATED = (3, 4)
 RECENT_DAYS = 120
 
 
+# Name the server and the app know a network by, when it is not the one of the links.
+SERVED_PROVIDERS = {"piemonte": "arpap"}
+
+
+def extra_station_fields(root: Path = Path("build/debit-model")) -> dict[str, dict]:
+    """Code of the links (with its network's prefix) -> what the network's files say of the gauge."""
+    fields: dict[str, dict] = {}
+    for folder, prefix, _, _ in RG.EXTRA_NETWORKS.values():
+        sites, server = root / folder / "sites.json", root / folder / "server.json"
+        if sites.exists():
+            for site in json.loads(sites.read_text()):
+                code = str(site["code"]).removeprefix(prefix)
+                fields[prefix + code] = {key: value for key, value in site.items() if key != "code"}
+        if server.exists():
+            for code, more in json.loads(server.read_text()).items():
+                fields.setdefault(prefix + code.removeprefix(prefix), {}).update(more)
+    return fields
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--links", default="build/debit-model/river-gauges/links.json")
@@ -54,7 +75,9 @@ def main() -> None:
     args = parser.parse_args()
 
     links, stations, series = RG.load(Path(args.links), {"hubeau": Path(args.series_dir), "saih": Path(args.saih_series_dir),
-                                                         "bafu": Path(args.bafu_series_dir), "aca": Path(args.aca_series_dir)})
+                                                         "bafu": Path(args.bafu_series_dir), "aca": Path(args.aca_series_dir),
+                                                         **RG.extra_series_dirs()})
+    extra_fields = extra_station_fields()
     saih_signals = {site["code"]: site.get("signal") for site in json.loads(Path(args.saih_sites).read_text())} \
         if Path(args.saih_sites).exists() else {}
     aca_variables = {site["code"]: site.get("variable") for site in json.loads(Path(args.aca_sites).read_text())} \
@@ -75,6 +98,8 @@ def main() -> None:
             provider = {"saih": {"provider": "saih", "signal": saih_signals.get(code)},
                         "bafu": {"provider": "bafu"},
                         "aca": {"provider": "aca", "variable": aca_variables.get(code)}}.get(entry.get("provider"), {})
+            if entry.get("provider") in RG.EXTRA_NETWORKS:
+                provider = {**extra_fields.get(code, {}), "provider": SERVED_PROVIDERS.get(entry["provider"], entry["provider"])}
             out_stations[code] = {**provider, "label": entry["label"], "river": entry["river"], "latitude": round(entry["latitude"], 5),
                                   "longitude": round(entry["longitude"], 5), "influence": entry["influence"],
                                   "seriesEnd": F.from_epoch_day(int(s.days[-1])).isoformat(),

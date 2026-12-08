@@ -144,7 +144,8 @@ NEIGHBOR_FEATURES = [
 # Rain gauge code prefixes of the networks whose rain of J-1 is known on the morning of J (every
 # gauge): MeteoSwiss (CHS_/CHP_), SAIH Ebro, ARPA Piemonte, Lombardia and Liguria. Météo-France codes
 # are digits (only its hourly network is "automatic").
-AUTOMATIC_RAIN_PREFIXES = ("CHS_", "CHP_", "SAIH_", "ARPAP_", "ARPALOM_", "ARPAL_")
+AUTOMATIC_RAIN_PREFIXES = ("CHS_", "CHP_", "SAIH_", "ARPAP_", "ARPALOM_", "ARPAL_", "FVG_", "ARPAV_", "TN_", "BZ_", "VDA_",
+                           "SAR_", "XEMA_", "AEMET_", "RIA_", "SAIHG_", "HSUR_", "TFE_", "GSA_", "ARSO_", "APDK_", "LREC_")
 
 RAIN_FEATURES = [
     "mfRain1", "mfRain3", "mfRain7", "mfMax1", "mfMax3", "mfCount", "mfNearestKm", "mfClose1", "mfClose3",

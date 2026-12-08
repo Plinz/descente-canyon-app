@@ -136,6 +136,12 @@ def segment(frame: pd.DataFrame) -> np.ndarray:
     )
 
 
+# Highest threshold of P(GROS or more) served for J+1 and J+2. The cost the thresholds minimise is almost
+# flat around it, and the tuner can drift up for a gain of nothing while missing high flows (v14: 0.33
+# against 0.29, cost 0.3769 against 0.3781, high flows found 61.1 % against 64.7 %): kept at v13's value.
+MAX_HORIZON_HIGH_THRESHOLD = 0.29
+
+
 def report_block(y, probabilities, thresholds, frame) -> dict:
     pred = E.decide(probabilities, thresholds)
     block = {"model": {**E.level_metrics(y, pred), **E.probabilistic_metrics(y, probabilities)}}
@@ -351,6 +357,8 @@ def final(args) -> None:
         probabilities = oof[[f"p{k}" for k in range(6)]].to_numpy()
         y = oof["rank"].to_numpy()
         thresholds = E.tune_thresholds(y, probabilities)
+        if model_name == "horizon":
+            thresholds[E.HIGH_RANK - 1] = min(thresholds[E.HIGH_RANK - 1], MAX_HORIZON_HIGH_THRESHOLD)
         importances = model.get_feature_importance()
         summary[model_name] = {
             "iterations": iterations,

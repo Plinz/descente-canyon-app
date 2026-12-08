@@ -390,6 +390,87 @@ Récupération en parallèle (sessions séparées, notes de chacune dans
 | C | Débits : Lombardie (35 capteurs), Piémont (temps réel + historique), Autriche, Slovénie | dossiers comme `bafu/` |
 | — | Déjà récupérés : Lombardie (`ARPALOM_`), Ligurie (`ARPAL_`, jour UTC) | branchés |
 
+### Résultat de la passe complète (07/12, `walkforward-v14` contre `walkforward-v13e`)
+
+13 réseaux de pluie ajoutés aux 3 d'Italie, débits de Lombardie, Piémont, Slovénie, Guadalquivir et
+Hidrosur (1 610 → 1 790 canyons liés, anciennes liaisons identiques), remplissage des jours manquants.
+6 519 pluviomètres. Écart de RPS du modèle servi (négatif = mieux), J0 / J+1 :
+
+| Groupe | Comptes rendus testés | J0 | J+1 |
+|---|---|---|---|
+| Tous | 36 265 | **−0,42 %** [−0,7 ; −0,2] | **−0,40 %** [−0,7 ; −0,2] |
+| Italie | 2 772 | −2,4 % | −2,2 % |
+| Autriche | 139 | −7,9 % | −5,1 % |
+| Portugal (Madère) | 475 | −4,7 % | −3,9 % |
+| Espagne | 4 828 | −1,1 % | −0,6 % |
+| Grèce (Crète) | 255 | −3,6 % | +1,7 % (non significatif) |
+| France | 24 874 | 0,0 % | −0,1 % |
+| Suisse | 2 800 | +0,1 % | −1,0 % |
+
+La France ne reçoit aucun nouveau réseau : le remplissage des jours manquants n'y change pas le score.
+
+Plus nets par réseau de pluie : Vénétie −12 %, Autriche −8 %, Madère −7 %, Catalogne XEMA −3 %,
+AEMET −1,3 %. Neutres : Ligurie, Lombardie, Piémont, Trentin, Sardaigne (historique arrêté fin 2023),
+Slovénie, Crète. Débits : Piémont −1 % / −3 %, Guadalquivir et Hidrosur favorables sur très peu de
+comptes rendus, Slovénie sans effet net, **Lombardie +5,3 % / +2,6 %** (surfaces du MNT non vérifiées).
+
+**Gros débits** : au même nombre d'alertes (10 %), v14 repère 55,7 % des « gros et plus » contre 55,5 %
+(J+1 : 53,7 / 53,3). La baisse du rappel du rapport à J+1 (0,628 → 0,604) vient du seuil choisi, pas
+des probabilités.
+
+**Choix pour le final** (`links-v14b.json`) : tous les réseaux de pluie ; débits du Piémont, du
+Guadalquivir et d'Hidrosur ; sans la Lombardie (dégradation) ni la Slovénie (aucun gain prouvé, aucune
+licence trouvée, trou 2025-2026). Autriche : aucune station de débit utilisable.
+
+**Avant de pousser le modèle** : le serveur doit lire chaque réseau gardé, sinon ces canyons sont servis
+sans une entrée apprise. Débits du Piémont : le temps réel ne donne que des hauteurs, à convertir par la
+courbe de tarage (conversion non vérifiée en service, voir `extension-stations-2026-12-C.md`).
+
+**Final entraîné** (`dataset-v14b`, `build/debit-model/final-v14`, chaîne `chain-final-v14.sh`), **non
+exporté** : `modele_statistique/` reste en v13 tant que le serveur ne lit pas les nouveaux réseaux.
+Avec les seuils qui seraient servis (hors-échantillon de `walkforward-v14`), gros débits repérés J0
+66,3 → 68,6 %, J+1 64,5 → 66,8 % ; « très gros » sous-estimés 7,4 → 6,1 % ; précision des alertes
+58,1 → 56,1 %, exactitude 76,1 → 75,4 %.
+
+### Causes trouvées et test refait (`walkforward-v14c`, nuit du 07 au 08/12)
+
+- **Liaisons à travers un lac** : la descente suit les lignes de rivière dessinées dans les lacs (val
+  Bodengo relié à Olginate, à travers le lac de Côme). Accord du débit avec les comptes rendus : AUC
+  0,87 sans lac, 0,72-0,75 avec. Plus de liaison avec 500 m de lac ou plus (`osm_waterways.Lakes`,
+  `river_gauges.MAX_LAKE_KM`) : 58 liaisons v13 retirées (Hub'Eau 23, BAFU 18, SAIH 17), 1 déplacée.
+- **Pluviomètres évincés** : les 8 plus proches étaient retenus même sans données à la date ; avant 2015,
+  53 % des comptes rendus italiens et 55 % des espagnols en avaient perdu. Les canyons listent 32
+  candidats et prennent les 8 plus proches qui mesurent (`meteofrance.MAX_CANDIDATES`).
+- **Historiques arrêtés à 2015** (borne de la consigne de recherche) : AEMET depuis 2004, Vénétie et
+  Slovénie depuis 2005, Lombardie depuis 2004 (jeu horaire `e7r2-7m84`), Tenerife depuis 2005, Val
+  d'Aoste depuis 2004 (second envoi du formulaire, accord de l'utilisateur). Anciens dossiers gardés
+  en `<dossier>-2015`. Deux pièges : le flux « 24 h » de la Vénétie ne listait que 31 stations à 23 h
+  (une station retenue le reste désormais) ; ARSO a rendu 25 fichiers vides sans erreur (relancés,
+  complétés par l'ancienne version).
+- Piémont 2026 complété par formulaire (voir lot C).
+
+| Groupe | J0 : v14 → v14c | J+1 : v14 → v14c |
+|---|---|---|
+| Tous | −0,42 → **−0,59 %** | −0,40 → **−0,56 %** |
+| Italie | −2,4 → −3,3 % | −2,2 → −2,3 % |
+| Espagne | −1,1 → −1,1 % | −0,6 → −1,3 % |
+| Suisse | +0,1 → −0,6 % | −1,0 → −1,1 % |
+| Trentin | −0,6 → −8,2 % | −3,7 → −9,0 % |
+| Frioul | −3,3 → −8,6 % | −2,9 → −5,4 % |
+
+(écarts à `walkforward-v13e`). Gros débits à 10 % d'alertes : inchangés (55,5 → 55,4 % ; J+1 53,3 → 53,4).
+
+**Final** (`final-v14e`, décision de l'utilisateur du 08/12) : **tous les réseaux gardés**, y compris la
+pluie de Sardaigne et les débits de Lombardie et de Slovénie : ces indicateurs servent partout ailleurs et
+les groupes concernés (55, 47 et 149 comptes rendus) sont trop petits pour conclure le contraire
+(`final-v14d`, sans eux, est abandonné). Réseaux = ceux de `walkforward-v14c`, dont viennent les seuils.
+
+Seuil J+1 des « gros » plafonné à 0,29, valeur du v13 (`train.MAX_HORIZON_HIGH_THRESHOLD`) : l'optimiseur
+le montait à 0,33 sur un coût presque plat (0,3769 à 0,3782), en repérant 61,1 % des gros débits au lieu
+de 64,7 %.
+
+Serveur : voir `extension-stations-2026-12-serveur.md`.
+
 ### Incidents
 
 - 06/12 (après-midi) : deux autres redémarrages de session ; les calculs détachés ont survécu.

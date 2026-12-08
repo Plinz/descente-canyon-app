@@ -59,6 +59,9 @@ def main() -> None:
     (out / "rain").mkdir(parents=True, exist_ok=True)
 
     live = {r["codice_stazione"] for r in rows("meteo_ultime24ore") if r.get("precipitazione") is not None}
+    # A gauge once kept stays: the feed of the last 24 hours holds only a part of them at some hours.
+    if (out / "rain_sites.json").exists():
+        live |= {int(site["code"]) for site in json.loads((out / "rain_sites.json").read_text())}
     recent = {r["codice_stazione"]: r["codseqst"] for r in rows("meteo_60gg", {"coordcd": RAIN})}
     # year -> station -> its row (position, sensor id)
     years = {}

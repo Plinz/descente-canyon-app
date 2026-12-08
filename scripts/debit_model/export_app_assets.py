@@ -326,7 +326,7 @@ def main() -> None:
     parser.add_argument("--golden-path", default="modele_statistique/golden_vectors.json")
     parser.add_argument("--golden-count", type=int, default=24)
     parser.add_argument("--history-observations", default="build/debit-pipeline/descente-refresh-2026-10-13/all_debit_observations.jsonl")
-    parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_fr_ch_es_it.pkl")
+    parser.add_argument("--meteofrance-cache", default="build/debit-model/meteofrance-cache/rain_stations_v14e.pkl")
     parser.add_argument("--hourly-stations", default="build/debit-model/meteofrance-cache/hourly_stations.json")
     parser.add_argument("--river-gauge-links", default="build/debit-model/river-gauges/links.json")
     parser.add_argument("--hubeau-series", default="build/debit-model/hubeau/series")
@@ -454,7 +454,8 @@ def main() -> None:
         {0: summary["today"]["thresholds"], 1: summary["horizon"]["thresholds"]}, cells, rain_cache["series"],
         {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes},
         RG.load(Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series),
-                                                "bafu": Path(args.bafu_series), "aca": Path(args.aca_series)}) if Path(args.river_gauge_links).exists() else None,
+                                                "bafu": Path(args.bafu_series), "aca": Path(args.aca_series),
+                                                **RG.extra_series_dirs()}) if Path(args.river_gauge_links).exists() else None,
     )
     quality = report_quality_cases(Path(args.history_observations), Path(args.golden_path))
     print(json.dumps({"treeModel": max(model_info["treeMaxAbsDiff"], horizon_info["treeMaxAbsDiff"]), "network": [network_info, horizon_network_info], "reliability": reliability_info, "goldenVectors": golden, "reportQualityCases": quality}, indent=1))

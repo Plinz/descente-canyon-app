@@ -20,6 +20,11 @@ import features as F
 RADIUS_KM = 25.0
 CLOSE_KM = 12.0
 MAX_STATIONS = 8
+# A canyon lists more gauges than it uses: the features take the MAX_STATIONS closest that have the data
+# of the day, so that a close gauge with a short or broken history does not take the place of one that
+# measured (December 2026: networks starting in 2015 left half the older Italian and Spanish reports
+# with fewer gauges than before).
+MAX_CANDIDATES = 32
 START = 20040101
 RAIN_FEATURES = F.RAIN_FEATURES
 
@@ -87,6 +92,29 @@ def _value(series, code: str, day: int) -> float:
     return math.nan
 
 
+def _neighbour_rain(series: dict, stations: list[tuple[str, float]], day: int) -> float:
+    """What the canyon's gauges that have [day] measured, weighted by their distance: stands for a gauge
+    missing that day, which must not count as a dry one (gauges fail during the worst storms). 0 when
+    none of them has it."""
+    total = weight = 0.0
+    used = 0
+    for code, distance in stations:
+        value = _value(series, code, day)
+        if not math.isnan(value):
+            w = 1.0 / (1.0 + distance / 5.0)
+            total += w * value
+            weight += w
+            used += 1
+            if used == MAX_STATIONS:
+                break
+    return total / weight if weight else 0.0
+
+
+def _filled(values: list[float], series: dict, stations: list[tuple[str, float]], target_day: int) -> list[float]:
+    """A gauge's rain of the days before [target_day] (J-1 first), its missing days from the neighbours."""
+    return [_neighbour_rain(series, stations, target_day - k) if math.isnan(v) else v for k, v in enumerate(values, start=1)]
+
+
 def features_for(canyon_id: int, target_day: int, series: dict, nearby: dict) -> dict[str, float | None]:
     """Short windows (weighted over gauges) + long windows at the nearest usable gauge."""
     out = _short_window_features(canyon_id, target_day, series, nearby)
@@ -100,8 +128,10 @@ def _short_window_features(canyon_id: int, target_day: int, series: dict, nearby
         r = [_value(series, code, target_day - k) for k in range(1, 8)]
         if math.isnan(r[0]) or sum(math.isnan(v) for v in r) > 2:
             continue
-        r = [0.0 if math.isnan(v) else v for v in r]
+        r = _filled(r, series, nearby.get(canyon_id, []), target_day)
         stations.append((distance, r[0], sum(r[:3]), sum(r)))
+        if len(stations) == MAX_STATIONS:
+            break
     out: dict[str, float | None] = {name: None for name in RAIN_FEATURES if name not in RAIN_V2_FEATURES}
     out["mfCount"] = float(len(stations))
     if not stations:
@@ -134,7 +164,7 @@ def features_v2(canyon_id: int, target_day: int, series: dict, nearby: dict) -> 
         r = [_value(series, code, target_day - k) for k in range(1, 31)]
         if math.isnan(r[0]) or sum(math.isnan(v) for v in r) > 4:
             continue
-        r = [0.0 if math.isnan(v) else v for v in r]
+        r = _filled(r, series, nearby.get(canyon_id, []), target_day)
         return {"mfRain14": float(sum(r[:14])), "mfRain30": float(sum(r)), "mfWetDays7": float(sum(v >= 1.0 for v in r[:7]))}
     return {name: None for name in RAIN_V2_FEATURES}
 
@@ -167,7 +197,7 @@ def auto_features(canyon_id: int, target_day: int, series: dict, nearby: dict, h
 
 def auto_features_from_values(stations: list[tuple[str, float]], values: dict[str, float]) -> dict[str, float | None]:
     """Same features from yesterday's rain already known per automatic gauge (app path)."""
-    found = [(distance, values[code]) for code, distance in stations if code in values]
+    found = [(distance, values[code]) for code, distance in stations if code in values][:MAX_STATIONS]
     out: dict[str, float | None] = {"mfAutoRain1": None, "mfAutoMax1": None, "mfAutoCount": float(len(found)), "mfAutoNearestKm": None}
     if found:
         w = np.array([1.0 / (1.0 + d / 5.0) for d, _ in found])

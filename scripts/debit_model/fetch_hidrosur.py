@@ -9,6 +9,7 @@ Source: ``https://www.redhidrosurmedioambiente.es/saih/``.
   rain, ``R`` river) for up to about a year, one row per sensor and day. A longer period answers an
   empty table;
 * rain (mm): hours stamped 01:00 to 24:00, the local calendar day;
+* the answer also holds the day before the period asked, cut short: left out;
 * river: the column named "Caudal Medio (m3/s)" holds in fact the **volume of the day in m³** (the
   sum of the hourly mean discharges times 3600; checked against the hourly table). Mean discharge =
   value / 86400. A day with more than ``MAX_ERROR`` % of errors is left out;
@@ -141,6 +142,10 @@ def history(opener, kind: str, raw: Path, start_year: int, delay_s: float) -> di
             time.sleep(delay_s)
         for row in rows:
             day = datetime.strptime(row[3], "%d/%m/%y").date()
+            # The table also holds the day before the period asked, cut short: it is the full day of
+            # the year before's answer that counts.
+            if day.year != year:
+                continue
             if kind == "P":  # station, name, sensor, day, sensor name, mm
                 value = number(row[5]) if re.match(r"PLUVI|PRECIPITACI[OÓ]N$", row[4]) else None
             else:  # station, name, sensor, day, volume (m³), % of errors
