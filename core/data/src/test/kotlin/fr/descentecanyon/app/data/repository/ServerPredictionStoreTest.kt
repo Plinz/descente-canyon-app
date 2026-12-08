@@ -198,8 +198,11 @@ class ServerPredictionStoreTest {
         assertEquals(FlowTrend.RISING, flow.trend)
         assertEquals(RiverGaugeSource.ACA, ServerPredictionStore.gaugeSourceOf("aca"))
         assertEquals(RiverGaugeSource.ARPA_PIEMONTE, ServerPredictionStore.gaugeSourceOf("arpap"))
-        // A source this app does not know is credited to Hub'Eau, as before.
-        assertEquals(RiverGaugeSource.HUBEAU, ServerPredictionStore.gaugeSourceOf("other"))
+        assertEquals(RiverGaugeSource.ARSO, ServerPredictionStore.gaugeSourceOf("arso"))
+        assertEquals(RiverGaugeSource.HIDROSUR, ServerPredictionStore.gaugeSourceOf("hidrosur"))
+        assertEquals(RiverGaugeSource.HUBEAU, ServerPredictionStore.gaugeSourceOf(null))
+        // A gauge this app cannot credit is not shown.
+        assertNull(ServerPredictionStore.gaugeSourceOf("other"))
     }
 
     @Test

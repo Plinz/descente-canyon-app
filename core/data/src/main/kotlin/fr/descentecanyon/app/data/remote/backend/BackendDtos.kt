@@ -230,7 +230,10 @@ data class ServerCanyonPredictionDto(
 @Serializable
 data class ServerRiverGaugeDto(
     val code: String,
-    /** "hubeau" (default), "saih" (SAIH Ebro), "bafu" (Swiss FOEN), "aca" (Catalan water agency) or "arpap" (ARPA Piemonte). */
+    /**
+     * "hubeau" (default), "saih" (SAIH Ebro), "bafu" (Swiss FOEN), "aca" (Catalan water agency), "arpap" (ARPA Piemonte),
+     * "lombardia", "arso" (Slovenia), "guadalquivir" or "hidrosur".
+     */
     val source: String? = null,
     val name: String,
     val river: String? = null,

@@ -179,8 +179,10 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         /**
          * The gauge of the file (computed at [computedAt]): its latest measure dropped once older
          * than [MEASURE_MAX_AGE], yesterday's mean once the file is from an earlier (UTC) day.
+         * Null for a source this app cannot credit.
          */
         internal fun measuredFlowOf(gauge: ServerRiverGaugeDto, computedAt: Instant, now: Instant): MeasuredRiverFlow? {
+            val source = gaugeSourceOf(gauge.source) ?: return null
             val measuredAt = gauge.at?.let(Instant::ofEpochSecond)?.takeIf { Duration.between(it, now) < MEASURE_MAX_AGE }
             val flow = gauge.q?.takeIf { measuredAt != null && it.isFinite() && it >= 0.0 }
             val sameDay = computedAt.atZone(ZoneOffset.UTC).toLocalDate() == now.atZone(ZoneOffset.UTC).toLocalDate()
@@ -191,7 +193,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 ReportFlowRange(level, values[0], values[1], values[2], values[3].toInt())
             }
             return MeasuredRiverFlow(
-                source = gaugeSourceOf(gauge.source),
+                source = source,
                 stationName = gauge.name,
                 river = gauge.river?.takeIf { it.isNotBlank() },
                 isUpstream = gauge.kind == "upstream",
@@ -204,13 +206,18 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             )
         }
 
-        /** The source of a server gauge ("hubeau" when not given or unknown). */
-        internal fun gaugeSourceOf(source: String?): RiverGaugeSource = when (source) {
+        /** The source of a server gauge ("hubeau" when not given), null for one this app cannot credit. */
+        internal fun gaugeSourceOf(source: String?): RiverGaugeSource? = when (source) {
+            null, "hubeau" -> RiverGaugeSource.HUBEAU
             "saih" -> RiverGaugeSource.SAIH_EBRO
             "bafu" -> RiverGaugeSource.BAFU
             "aca" -> RiverGaugeSource.ACA
             "arpap" -> RiverGaugeSource.ARPA_PIEMONTE
-            else -> RiverGaugeSource.HUBEAU
+            "lombardia" -> RiverGaugeSource.ARPA_LOMBARDIA
+            "arso" -> RiverGaugeSource.ARSO
+            "guadalquivir" -> RiverGaugeSource.SAIH_GUADALQUIVIR
+            "hidrosur" -> RiverGaugeSource.HIDROSUR
+            else -> null
         }
 
         /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]`, its horizon counted from [today]. */

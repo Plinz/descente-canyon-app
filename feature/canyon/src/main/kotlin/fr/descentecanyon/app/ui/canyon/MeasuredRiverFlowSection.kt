@@ -117,6 +117,10 @@ internal fun MeasuredRiverFlowSection(flow: MeasuredRiverFlow, detailed: Boolean
                         RiverGaugeSource.BAFU -> R.string.prediction_gauge_source_bafu
                         RiverGaugeSource.ACA -> R.string.prediction_gauge_source_aca
                         RiverGaugeSource.ARPA_PIEMONTE -> R.string.prediction_gauge_source_arpap
+                        RiverGaugeSource.ARPA_LOMBARDIA -> R.string.prediction_gauge_source_lombardia
+                        RiverGaugeSource.ARSO -> R.string.prediction_gauge_source_arso
+                        RiverGaugeSource.SAIH_GUADALQUIVIR -> R.string.prediction_gauge_source_guadalquivir
+                        RiverGaugeSource.HIDROSUR -> R.string.prediction_gauge_source_hidrosur
                     },
                 ),
                 style = MaterialTheme.typography.labelSmall,
