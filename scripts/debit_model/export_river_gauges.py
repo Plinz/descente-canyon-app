@@ -261,6 +261,8 @@ def main() -> None:
         ("saih", "SAIH Ebro (Confederación Hidrográfica del Ebro, loi 18/2015), surfaces CEDEX Anuario de Aforos"),
         ("bafu", "OFEV/BAFU données hydrologiques (opendata.swiss, libre usage), surfaces CAMELS-CH (CC BY 4.0)"),
         ("aca", "Agència Catalana de l'Aigua (dades obertes)"),
+        ("ehyd", "ehyd.gv.at (CC BY 4.0)"),
+        ("bolzano", "Province autonome de Bolzano (CC0)"),
     ]
     payload = {
         "source": ", ".join([text for key, text in credits if key in providers] + ["liens OpenStreetMap (ODbL)"]),

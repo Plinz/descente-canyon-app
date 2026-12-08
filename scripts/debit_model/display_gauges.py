@@ -11,6 +11,15 @@ card may show another gauge, in order of preference (the server takes the first 
   the same month (a gauge that only says "it is spring" does not pass the second). Checked in
   December 2026 on reports the choice had not seen: 0.80 against 0.82 for the canyon's own stream
   and 0.69 for a gauge 100 to 200 km away (same month concordance, median).
+
+``export_river_gauges.py`` writes the result in the ``display`` section of the asset, from links of
+its own that also hold the networks only shown (``fetch_ehyd.py``, ``fetch_bzq.py``)::
+
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_hubeau.py --realtime
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py \\
+        --max-ratio 2000 --display --output build/debit-model/river-gauges/links-display.json
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py \\
+        --dataset-dir <dataset of the model> --display-links build/debit-model/river-gauges/links-display.json
 """
 from __future__ import annotations
 
