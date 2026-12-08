@@ -4,18 +4,20 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.remote.backend.LiveCheckDto
 import fr.descentecanyon.app.data.remote.backend.ServerCanyonPredictionDto
+import fr.descentecanyon.app.data.remote.backend.ServerFlowZoneDto
 import fr.descentecanyon.app.data.remote.backend.ServerPredictionsDto
 import fr.descentecanyon.app.data.remote.backend.ServerRiverGaugeDto
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.DailyFlow
 import fr.descentecanyon.app.domain.model.DebitLiveCheck
 import fr.descentecanyon.app.domain.model.DebitLiveCheckHorizon
 import fr.descentecanyon.app.domain.model.DebitPredictionBasis
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
+import fr.descentecanyon.app.domain.model.FlowZone
 import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
-import fr.descentecanyon.app.domain.model.ReportFlowRange
 import fr.descentecanyon.app.domain.model.RiverGaugeSource
 import java.io.File
 import java.io.IOException
@@ -188,10 +190,6 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             val sameDay = computedAt.atZone(ZoneOffset.UTC).toLocalDate() == now.atZone(ZoneOffset.UTC).toLocalDate()
             val yesterday = gauge.qYesterday?.takeIf { sameDay && it.isFinite() && it >= 0.0 }
             if (flow == null && yesterday == null) return null
-            val ranges = ORDINAL_DEBIT_LEVELS.mapNotNull { level ->
-                val values = gauge.ranges[level.name]?.takeIf { it.size >= 4 } ?: return@mapNotNull null
-                ReportFlowRange(level, values[0], values[1], values[2], values[3].toInt())
-            }
             return MeasuredRiverFlow(
                 source = source,
                 stationName = gauge.name,
@@ -202,8 +200,23 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 measuredAt = measuredAt.takeIf { flow != null },
                 flow24hBeforeM3s = gauge.q24h.takeIf { flow != null },
                 yesterdayMeanM3s = yesterday,
-                reportRanges = ranges,
+                zones = zonesOf(gauge.zones),
+                history = historyOf(gauge),
             )
+        }
+
+        private fun zonesOf(zones: List<ServerFlowZoneDto>): List<FlowZone> = zones.mapNotNull { zone ->
+            val low = ORDINAL_DEBIT_LEVELS.firstOrNull { it.name == zone.low } ?: return@mapNotNull null
+            val high = ORDINAL_DEBIT_LEVELS.firstOrNull { it.name == zone.high } ?: return@mapNotNull null
+            if (!zone.from.isFinite() || zone.from < 0.0) return@mapNotNull null
+            FlowZone(low, high, zone.from, zone.to?.takeIf { it.isFinite() && it >= zone.from })
+        }.sortedBy { it.fromM3s }
+
+        private fun historyOf(gauge: ServerRiverGaugeDto): List<DailyFlow> {
+            val first = gauge.historyFrom ?: return emptyList()
+            return gauge.history.mapIndexedNotNull { offset, value ->
+                value?.takeIf { it.isFinite() && it >= 0.0 }?.let { DailyFlow(LocalDate.ofEpochDay(first + offset), it) }
+            }
         }
 
         /** The source of a server gauge ("hubeau" when not given), null for one this app cannot credit. */

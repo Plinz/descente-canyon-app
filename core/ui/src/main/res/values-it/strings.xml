@@ -657,8 +657,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_flow_regulation_releases">Sono possibili rilasci da una diga: la stima non li vede. Informati prima di partire.</string>
     <string name="prediction_flow_regulation_exit">L\'uscita segue un fiume soggetto ai rilasci di una diga: la sua portata non dipende dal meteo. Informati prima di partire.</string>
     <string name="prediction_flow_regulation_regulated">Portata regolata da una diga o da una presa d\'acqua: può scostarsi dalla stima e salire se la presa si ferma.</string>
-    <string name="prediction_gauge_title">Portata misurata sul fiume</string>
-    <string name="prediction_gauge_now">%1$s m³/s alle %2$s</string>
+    <string name="prediction_gauge_title">Fiume misurato</string>
+    <string name="prediction_gauge_now">%1$s m³/s</string>
     <string name="prediction_gauge_yesterday">%1$s m³/s in media ieri</string>
     <string name="prediction_gauge_rising">in aumento in 24 h</string>
     <string name="prediction_gauge_falling">in calo in 24 h</string>
@@ -666,14 +666,12 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km a valle della forra</string>
     <string name="prediction_gauge_station_downstream">%1$s, a valle della forra</string>
     <string name="prediction_gauge_station_upstream">%1$s, a monte nel bacino della forra</string>
-    <string name="prediction_gauge_ranges_title">A questa stazione, nei giorni delle relazioni della forra:</string>
-    <plurals name="prediction_gauge_range">
-        <item quantity="one">%1$s: da %2$s a %3$s m³/s (%4$d relazione)</item>
-        <item quantity="many">%1$s: da %2$s a %3$s m³/s (%4$d relazioni)</item>
-        <item quantity="other">%1$s: da %2$s a %3$s m³/s (%4$d relazioni)</item>
-    </plurals>
-    <string name="prediction_gauge_range_now">← portata misurata</string>
-    <string name="prediction_gauge_note">Misura di una stazione sul fiume, non nella forra: confrontala con le portate delle relazioni qui sopra e guarda sempre l\'acqua sul posto.</string>
+    <string name="river_zone_label_range">%1$s\na %2$s</string>
+    <string name="river_zone_within">Come nei giorni «%1$s» a questa stazione</string>
+    <string name="river_zone_below">Meno acqua che nei giorni «%1$s» a questa stazione</string>
+    <string name="river_zone_above">Più acqua che nei giorni «%1$s» a questa stazione</string>
+    <string name="river_chart_description">Portata alla stazione dal %1$s, tra %2$s e %3$s m³/s</string>
+    <string name="prediction_gauge_note">I colori vengono dalle relazioni della forra. La stazione è sul fiume, non nella forra: guarda sempre l\'acqua sul posto.</string>
     <string name="prediction_gauge_note_no_ranges">Misura di una stazione sul fiume, non nella forra: dice soprattutto se l\'acqua sale o scende. Guarda sempre l\'acqua sul posto.</string>
     <string name="prediction_gauge_source">Fonte: Hub\'Eau, rete idrometrica francese.</string>
     <string name="prediction_gauge_source_saih">Fonte: SAIH Ebro, Confederación Hidrográfica del Ebro.</string>

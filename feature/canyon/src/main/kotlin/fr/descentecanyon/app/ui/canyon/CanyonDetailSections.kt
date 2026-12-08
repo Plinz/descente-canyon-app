@@ -315,6 +315,10 @@ private fun LazyListScope.conditionsItems(
     detail.debits.firstOrNull()?.takeIf { !isAddedInApp }?.let { latest ->
         item(key = "latest_debit") { LatestDebitRow(debit = latest, onClick = onOpenDebits) }
     }
+    // Measured, not estimated: a card of its own.
+    predictions?.measuredFlow?.takeIf { detail.isLocated && !isAddedInApp }?.let { flow ->
+        item(key = "river") { CanyonRiverCard(flow) }
+    }
     if (detail.isLocated) {
         item(key = "weather") {
             CanyonWeatherCard(

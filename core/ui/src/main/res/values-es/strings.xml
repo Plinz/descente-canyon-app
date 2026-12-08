@@ -657,8 +657,8 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_flow_regulation_releases">Puede haber sueltas de presa: la estimación no las ve. Infórmate antes de salir.</string>
     <string name="prediction_flow_regulation_exit">La salida sigue un río con sueltas de presa: su caudal no depende del tiempo. Infórmate antes de salir.</string>
     <string name="prediction_flow_regulation_regulated">Caudal regulado por una presa o una toma de agua: puede apartarse de la estimación y subir si la toma se detiene.</string>
-    <string name="prediction_gauge_title">Caudal medido en el río</string>
-    <string name="prediction_gauge_now">%1$s m³/s a las %2$s</string>
+    <string name="prediction_gauge_title">Río medido</string>
+    <string name="prediction_gauge_now">%1$s m³/s</string>
     <string name="prediction_gauge_yesterday">%1$s m³/s de media ayer</string>
     <string name="prediction_gauge_rising">en aumento en 24 h</string>
     <string name="prediction_gauge_falling">en descenso en 24 h</string>
@@ -666,14 +666,12 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km aguas abajo del barranco</string>
     <string name="prediction_gauge_station_downstream">%1$s, aguas abajo del barranco</string>
     <string name="prediction_gauge_station_upstream">%1$s, aguas arriba en la cuenca del barranco</string>
-    <string name="prediction_gauge_ranges_title">En esta estación, los días de las reseñas del barranco:</string>
-    <plurals name="prediction_gauge_range">
-        <item quantity="one">%1$s: %2$s a %3$s m³/s (%4$d reseña)</item>
-        <item quantity="many">%1$s: %2$s a %3$s m³/s (%4$d reseñas)</item>
-        <item quantity="other">%1$s: %2$s a %3$s m³/s (%4$d reseñas)</item>
-    </plurals>
-    <string name="prediction_gauge_range_now">← caudal medido</string>
-    <string name="prediction_gauge_note">Medida de una estación en el río, no en el barranco: compárela con los caudales de las reseñas de arriba y mire siempre el agua en el lugar.</string>
+    <string name="river_zone_label_range">%1$s\na %2$s</string>
+    <string name="river_zone_within">Como los días «%1$s» en esta estación</string>
+    <string name="river_zone_below">Menos agua que los días «%1$s» en esta estación</string>
+    <string name="river_zone_above">Más agua que los días «%1$s» en esta estación</string>
+    <string name="river_chart_description">Caudal en la estación desde el %1$s, entre %2$s y %3$s m³/s</string>
+    <string name="prediction_gauge_note">Los colores vienen de las reseñas del barranco. La estación está en el río, no en el barranco: mire siempre el agua en el lugar.</string>
     <string name="prediction_gauge_note_no_ranges">Medida de una estación en el río, no en el barranco: indica sobre todo si el agua sube o baja. Mire siempre el agua en el lugar.</string>
     <string name="prediction_gauge_source">Fuente: Hub\'Eau, red hidrométrica francesa.</string>
     <string name="prediction_gauge_source_saih">Fuente: SAIH Ebro, Confederación Hidrográfica del Ebro.</string>

@@ -188,10 +188,9 @@ data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int,
 }
 
 /**
- * The discharge measured at a gauge on the canyon's own river (French hydrometric network, Hub'Eau,
- * or SAIH Ebro in the Ebro basin), downstream of the canyon or inside its catchment: a river flow,
- * not the canyon's. It is read against [reportRanges], the gauge flow on the days of the canyon's
- * reports, by level.
+ * The discharge measured at a gauge on the canyon's own river, downstream of the canyon or inside
+ * its catchment: a river flow, not the canyon's. It is read against [zones], the flows at the gauge
+ * of the levels reported on this canyon.
  */
 data class MeasuredRiverFlow(
     val stationName: String,
@@ -207,8 +206,10 @@ data class MeasuredRiverFlow(
     val flow24hBeforeM3s: Double?,
     /** Yesterday's daily mean. */
     val yesterdayMeanM3s: Double?,
-    /** Increasing levels, only when the canyon's reports agree with the gauge. */
-    val reportRanges: List<ReportFlowRange> = emptyList(),
+    /** Increasing, contiguous, only when the canyon's reports agree with the gauge. */
+    val zones: List<FlowZone> = emptyList(),
+    /** Daily means of the days before the file was computed, oldest first, days without one left out. */
+    val history: List<DailyFlow> = emptyList(),
     /** Who measures it, credited under the measure. */
     val source: RiverGaugeSource = RiverGaugeSource.HUBEAU,
 ) {
@@ -227,11 +228,16 @@ data class MeasuredRiverFlow(
             }
         }
 
-    /** The levels whose middle half of report flows holds [shownFlowM3s]. */
-    val matchingLevels: List<NiveauDebit>
+    /** Where [shownFlowM3s] falls among [zones], null without zones. */
+    val position: ZonePosition?
         get() {
-            val flow = shownFlowM3s ?: return emptyList()
-            return reportRanges.filter { flow >= it.lowM3s && flow <= it.highM3s }.map { it.level }
+            val flow = shownFlowM3s ?: return null
+            if (zones.isEmpty()) return null
+            val first = zones.first()
+            if (flow < first.fromM3s) return ZonePosition.Below(first)
+            val last = zones.last()
+            if (last.toM3s != null && flow > last.toM3s) return ZonePosition.Above(last)
+            return ZonePosition.Within(zones.last { flow >= it.fromM3s })
         }
 
     companion object {
@@ -243,5 +249,22 @@ enum class FlowTrend { RISING, FALLING, STEADY }
 
 enum class RiverGaugeSource { HUBEAU, SAIH_EBRO, BAFU, ACA, ARPA_PIEMONTE, ARPA_LOMBARDIA, ARSO, SAIH_GUADALQUIVIR, HIDROSUR }
 
-/** The gauge flow on the days the canyon's reports said [level]: quartiles and median, over [reportCount] reports. */
-data class ReportFlowRange(val level: NiveauDebit, val lowM3s: Double, val medianM3s: Double, val highM3s: Double, val reportCount: Int)
+/**
+ * The flows at the gauge that go with the levels [low] to [high] reported on the canyon (two or
+ * more when the gauge does not tell them apart): [fromM3s] to [toM3s], without end when null.
+ */
+data class FlowZone(val low: NiveauDebit, val high: NiveauDebit, val fromM3s: Double, val toM3s: Double?)
+
+/** Where a flow falls: within a zone, or beyond the flows of every report. */
+sealed interface ZonePosition {
+    val zone: FlowZone
+
+    data class Within(override val zone: FlowZone) : ZonePosition
+
+    data class Below(override val zone: FlowZone) : ZonePosition
+
+    data class Above(override val zone: FlowZone) : ZonePosition
+}
+
+/** The mean flow at a gauge over one (UTC) day. */
+data class DailyFlow(val date: LocalDate, val flowM3s: Double)

@@ -657,8 +657,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_flow_regulation_releases">Lâchers de barrage possibles : l\'estimation ne les voit pas. Renseignez-vous avant de partir.</string>
     <string name="prediction_flow_regulation_exit">La sortie suit une rivière à lâchers de barrage : son débit ne dépend pas de la météo. Renseignez-vous avant de partir.</string>
     <string name="prediction_flow_regulation_regulated">Débit réglé par un barrage ou une prise d\'eau : il peut s\'écarter de l\'estimation, et monter si la prise d\'eau s\'arrête.</string>
-    <string name="prediction_gauge_title">Débit mesuré sur la rivière</string>
-    <string name="prediction_gauge_now">%1$s m³/s à %2$s</string>
+    <string name="prediction_gauge_title">Rivière mesurée</string>
+    <string name="prediction_gauge_now">%1$s m³/s</string>
     <string name="prediction_gauge_yesterday">%1$s m³/s en moyenne hier</string>
     <string name="prediction_gauge_rising">en hausse sur 24 h</string>
     <string name="prediction_gauge_falling">en baisse sur 24 h</string>
@@ -666,14 +666,12 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km en aval du canyon</string>
     <string name="prediction_gauge_station_downstream">%1$s, en aval du canyon</string>
     <string name="prediction_gauge_station_upstream">%1$s, en amont dans le bassin du canyon</string>
-    <string name="prediction_gauge_ranges_title">À cette station, les jours des comptes rendus du canyon :</string>
-    <plurals name="prediction_gauge_range">
-        <item quantity="one">%1$s : %2$s à %3$s m³/s (%4$d compte rendu)</item>
-        <item quantity="many">%1$s : %2$s à %3$s m³/s (%4$d comptes rendus)</item>
-        <item quantity="other">%1$s : %2$s à %3$s m³/s (%4$d comptes rendus)</item>
-    </plurals>
-    <string name="prediction_gauge_range_now">← débit mesuré</string>
-    <string name="prediction_gauge_note">Mesure d\'une station sur la rivière, pas dans le canyon : comparez-la aux débits des comptes rendus ci-dessus, et regardez toujours l\'eau sur place.</string>
+    <string name="river_zone_label_range">%1$s\nà %2$s</string>
+    <string name="river_zone_within">Comme les jours « %1$s » à cette station</string>
+    <string name="river_zone_below">Moins d\'eau que les jours « %1$s » à cette station</string>
+    <string name="river_zone_above">Plus d\'eau que les jours « %1$s » à cette station</string>
+    <string name="river_chart_description">Débit à la station depuis le %1$s, entre %2$s et %3$s m³/s</string>
+    <string name="prediction_gauge_note">Les couleurs viennent des comptes rendus du canyon. La station est sur la rivière, pas dans le canyon : regardez toujours l\'eau sur place.</string>
     <string name="prediction_gauge_note_no_ranges">Mesure d\'une station sur la rivière, pas dans le canyon : elle dit surtout si l\'eau monte ou baisse. Regardez toujours l\'eau sur place.</string>
     <string name="prediction_gauge_source">Source : Hub\'Eau, réseau hydrométrique français.</string>
     <string name="prediction_gauge_source_saih">Source : SAIH Ebro, Confederación Hidrográfica del Ebro.</string>

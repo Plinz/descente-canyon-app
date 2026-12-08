@@ -145,9 +145,6 @@ fun CanyonDebitPredictionCard(
 
             predictions?.flowRegulation?.let { FlowRegulationLine(it) }
 
-            // Measured, not estimated: shown folded too, the report ranges once unfolded.
-            predictions?.measuredFlow?.let { MeasuredRiverFlowSection(it, detailed = expanded) }
-
             if (predictions?.isFromCache == true) {
                 EarlierEstimateLine(predictions, isRefreshing = isLoading)
             }

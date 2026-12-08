@@ -248,9 +248,16 @@ data class ServerRiverGaugeDto(
     /** The measure 24 hours earlier. */
     val q24h: Double? = null,
     val qYesterday: Double? = null,
-    /** Level name (SEC..CRUE) to `[q25, median, q75, reportCount]` of the gauge on the canyon's report days. */
-    val ranges: Map<String, List<Double>> = emptyMap(),
+    /** The flows of the levels the gauge tells apart on this canyon, lowest first. */
+    val zones: List<ServerFlowZoneDto> = emptyList(),
+    /** Epoch day of the first value of [history]: daily means up to yesterday (UTC). */
+    val historyFrom: Long? = null,
+    val history: List<Double?> = emptyList(),
 )
+
+/** Levels [low] to [high] (SEC..CRUE) between [from] and [to] m³/s, [to] absent when it reaches the flood. */
+@Serializable
+data class ServerFlowZoneDto(val low: String, val high: String, val from: Double, val to: Double? = null)
 
 @Serializable
 data class LiveCheckDto(val days: Int, val since: String, val byHorizon: List<LiveCheckHorizonDto> = emptyList())

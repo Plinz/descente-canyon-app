@@ -646,8 +646,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_flow_regulation_releases">Dam releases are possible: the estimate cannot see them. Check before you go.</string>
     <string name="prediction_flow_regulation_exit">The way out follows a river with dam releases: its flow does not depend on the weather. Check before you go.</string>
     <string name="prediction_flow_regulation_regulated">Flow set by a dam or a water intake: it can differ from the estimate, and rise if the intake stops.</string>
-    <string name="prediction_gauge_title">Flow measured on the river</string>
-    <string name="prediction_gauge_now">%1$s m³/s at %2$s</string>
+    <string name="prediction_gauge_title">River gauge</string>
+    <string name="prediction_gauge_now">%1$s m³/s</string>
     <string name="prediction_gauge_yesterday">%1$s m³/s on average yesterday</string>
     <string name="prediction_gauge_rising">rising over 24 h</string>
     <string name="prediction_gauge_falling">falling over 24 h</string>
@@ -655,13 +655,12 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km downstream of the canyon</string>
     <string name="prediction_gauge_station_downstream">%1$s, downstream of the canyon</string>
     <string name="prediction_gauge_station_upstream">%1$s, upstream in the canyon\'s catchment</string>
-    <string name="prediction_gauge_ranges_title">At this gauge, on the days of the canyon\'s reports:</string>
-    <plurals name="prediction_gauge_range">
-        <item quantity="one">%1$s: %2$s to %3$s m³/s (%4$d report)</item>
-        <item quantity="other">%1$s: %2$s to %3$s m³/s (%4$d reports)</item>
-    </plurals>
-    <string name="prediction_gauge_range_now">← measured flow</string>
-    <string name="prediction_gauge_note">Measured by a gauge on the river, not in the canyon: compare it with the report flows above, and always look at the water on site.</string>
+    <string name="river_zone_label_range">%1$s\nto %2$s</string>
+    <string name="river_zone_within">Like the “%1$s” days at this gauge</string>
+    <string name="river_zone_below">Less water than on the “%1$s” days at this gauge</string>
+    <string name="river_zone_above">More water than on the “%1$s” days at this gauge</string>
+    <string name="river_chart_description">Flow at the gauge since %1$s, between %2$s and %3$s m³/s</string>
+    <string name="prediction_gauge_note">The colours come from the canyon\'s reports. The gauge is on the river, not in the canyon: always look at the water on site.</string>
     <string name="prediction_gauge_note_no_ranges">Measured by a gauge on the river, not in the canyon: it mostly tells whether the water is rising or falling. Always look at the water on site.</string>
     <string name="prediction_gauge_source">Source: Hub\'Eau, French hydrometric network.</string>
     <string name="prediction_gauge_source_saih">Source: SAIH Ebro, Confederación Hidrográfica del Ebro.</string>

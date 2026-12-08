@@ -3,10 +3,13 @@ package fr.descentecanyon.app.data.repository
 import fr.descentecanyon.app.data.remote.backend.ServerCanyonPredictionDto
 import fr.descentecanyon.app.data.remote.backend.ServerPredictionsDto
 import fr.descentecanyon.app.data.remote.backend.ServerRiverGaugeDto
+import fr.descentecanyon.app.domain.model.DailyFlow
 import fr.descentecanyon.app.domain.model.FlowTrend
+import fr.descentecanyon.app.domain.model.FlowZone
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.RiverGaugeSource
+import fr.descentecanyon.app.domain.model.ZonePosition
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -149,11 +152,14 @@ class ServerPredictionStoreTest {
     }
 
     @Test
-    fun `the gauge of a canyon is read with its report ranges, its measure dropped when old`() {
+    fun `the gauge of a canyon is read with its zones and history, its measure dropped when old`() {
         val gauge = """
             {"code":"Y6424010","name":"L'Esteron à Sigale","river":"L'Esteron","kind":"downstream","km":6.1,"areaRatio":1.66,
              "q":1.2,"at":${Instant.parse("2026-11-25T09:30:00Z").epochSecond},"q24h":0.9,"qYesterday":1.0,
-             "ranges":{"CORRECT":[0.6,0.9,1.3,120],"GROS":[2.1,3.0,4.4,18],"TRES_GROS":[5.0]},"later":true}
+             "ranges":{"CORRECT":[0.6,0.9,1.3,120]},
+             "zones":[{"low":"FILET","high":"FILET","from":0.1,"to":0.5},{"low":"CORRECT","high":"GROS","from":0.5,"to":4.4},
+                      {"low":"UNKNOWN","high":"CRUE","from":4.4}],
+             "historyFrom":${LocalDate.parse("2026-11-22").toEpochDay()},"history":[0.7,null,1.0],"later":true}
         """.trimIndent()
         val canyon = json.decodeFromString(ServerCanyonPredictionDto.serializer(), """{"tz":"Europe/Paris","gauge":$gauge}""")
         val computedAt = Instant.parse("2026-11-25T07:00:00Z")
@@ -165,10 +171,17 @@ class ServerPredictionStoreTest {
         assertEquals(6.1, checkNotNull(flow.kmDownstream), 1e-9)
         assertEquals(1.2, checkNotNull(flow.flowM3s), 1e-9)
         assertEquals(FlowTrend.RISING, flow.trend)
-        // A range without its four values is left out.
-        assertEquals(listOf(NiveauDebit.CORRECT, NiveauDebit.GROS), flow.reportRanges.map { it.level })
-        assertEquals(120, flow.reportRanges.first().reportCount)
-        assertEquals(listOf(NiveauDebit.CORRECT), flow.matchingLevels)
+        // A zone of a level this app does not know is left out.
+        val high = FlowZone(NiveauDebit.CORRECT, NiveauDebit.GROS, 0.5, 4.4)
+        assertEquals(listOf(FlowZone(NiveauDebit.FILET, NiveauDebit.FILET, 0.1, 0.5), high), flow.zones)
+        assertEquals(ZonePosition.Within(high), flow.position)
+        assertEquals(ZonePosition.Above(high), flow.copy(flowM3s = 6.0).position)
+        assertEquals(ZonePosition.Below(flow.zones.first()), flow.copy(flowM3s = 0.05).position)
+        // A day without a mean is left out.
+        assertEquals(
+            listOf(DailyFlow(LocalDate.parse("2026-11-22"), 0.7), DailyFlow(LocalDate.parse("2026-11-24"), 1.0)),
+            flow.history,
+        )
 
         // In the evening the measure of the morning is too old, yesterday's mean is still right.
         val evening = checkNotNull(ServerPredictionStore.measuredFlowOf(canyon.gauge!!, computedAt, Instant.parse("2026-11-25T22:00:00Z")))
@@ -244,8 +257,9 @@ class ServerPredictionStoreTest {
         val flow = checkNotNull(ServerPredictionStore.measuredFlowOf(upstream, Instant.parse(MORNING), Instant.parse(MORNING)))
         assertTrue(flow.isUpstream)
         assertNull(flow.kmDownstream)
-        assertTrue(flow.reportRanges.isEmpty())
-        assertTrue(flow.matchingLevels.isEmpty())
+        assertTrue(flow.zones.isEmpty())
+        assertTrue(flow.history.isEmpty())
+        assertNull(flow.position)
     }
 
     private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out ->

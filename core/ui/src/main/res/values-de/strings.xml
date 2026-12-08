@@ -646,8 +646,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_flow_regulation_releases">Ablässe aus einem Stausee sind möglich: Die Schätzung sieht sie nicht. Informiere dich vor dem Aufbruch.</string>
     <string name="prediction_flow_regulation_exit">Der Ausstieg folgt einem Fluss mit Stauseeablässen: Sein Abfluss hängt nicht vom Wetter ab. Informiere dich vor dem Aufbruch.</string>
     <string name="prediction_flow_regulation_regulated">Abfluss durch eine Staumauer oder Wasserfassung geregelt: Er kann von der Schätzung abweichen und steigen, wenn die Fassung abschaltet.</string>
-    <string name="prediction_gauge_title">Am Fluss gemessener Abfluss</string>
-    <string name="prediction_gauge_now">%1$s m³/s um %2$s</string>
+    <string name="prediction_gauge_title">Flusspegel</string>
+    <string name="prediction_gauge_now">%1$s m³/s</string>
     <string name="prediction_gauge_yesterday">%1$s m³/s im Mittel gestern</string>
     <string name="prediction_gauge_rising">steigend in 24 h</string>
     <string name="prediction_gauge_falling">fallend in 24 h</string>
@@ -655,13 +655,12 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_gauge_station_downstream_km">%1$s, %2$s km unterhalb der Schlucht</string>
     <string name="prediction_gauge_station_downstream">%1$s, unterhalb der Schlucht</string>
     <string name="prediction_gauge_station_upstream">%1$s, oberhalb im Einzugsgebiet der Schlucht</string>
-    <string name="prediction_gauge_ranges_title">An diesem Pegel an den Tagen der Berichte der Schlucht:</string>
-    <plurals name="prediction_gauge_range">
-        <item quantity="one">%1$s: %2$s bis %3$s m³/s (%4$d Bericht)</item>
-        <item quantity="other">%1$s: %2$s bis %3$s m³/s (%4$d Berichte)</item>
-    </plurals>
-    <string name="prediction_gauge_range_now">← gemessener Abfluss</string>
-    <string name="prediction_gauge_note">Messung eines Pegels am Fluss, nicht in der Schlucht: Vergleiche sie mit den Abflüssen der Berichte oben und schau dir das Wasser immer vor Ort an.</string>
+    <string name="river_zone_label_range">%1$s\nbis %2$s</string>
+    <string name="river_zone_within">Wie an den Tagen „%1$s“ an diesem Pegel</string>
+    <string name="river_zone_below">Weniger Wasser als an den Tagen „%1$s“ an diesem Pegel</string>
+    <string name="river_zone_above">Mehr Wasser als an den Tagen „%1$s“ an diesem Pegel</string>
+    <string name="river_chart_description">Abfluss am Pegel seit %1$s, zwischen %2$s und %3$s m³/s</string>
+    <string name="prediction_gauge_note">Die Farben stammen aus den Berichten der Schlucht. Der Pegel steht am Fluss, nicht in der Schlucht: Schau dir das Wasser immer vor Ort an.</string>
     <string name="prediction_gauge_note_no_ranges">Messung eines Pegels am Fluss, nicht in der Schlucht: Sie zeigt vor allem, ob das Wasser steigt oder fällt. Schau dir das Wasser immer vor Ort an.</string>
     <string name="prediction_gauge_source">Quelle: Hub\'Eau, französisches Pegelnetz.</string>
     <string name="prediction_gauge_source_saih">Quelle: SAIH Ebro, Confederación Hidrográfica del Ebro.</string>
