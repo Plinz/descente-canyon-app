@@ -151,7 +151,6 @@ def main() -> None:
     parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
     parser.add_argument("--display-links", help="links to show from (default: --links), with the networks the model does not read")
     parser.add_argument("--realtime", default="build/debit-model/hubeau/realtime.json")
-    parser.add_argument("--regulation", default="modele_statistique/canyon_flow_regulation.json")
     parser.add_argument("--canyons", default="offline-data/full/room-import/canyons.json")
     parser.add_argument("--watersheds", default="offline-data/full/room-import/watersheds.json")
     parser.add_argument("--geo-points", default="offline-data/full/room-import/geo_points.json")
@@ -234,7 +233,6 @@ def main() -> None:
     realtime = set(json.loads(realtime_path.read_text())) if realtime_path.exists() else None
     shown_gauges = display_gauges_of(series_dirs, sites_by_network(Path("build/debit-model")), realtime)
     display_links = json.loads(Path(args.display_links or args.links).read_text())
-    regulated_canyons = {int(c) for c in json.loads(Path(args.regulation).read_text())["canyons"]}
     places = canyon_places(Path(args.canyons), Path(args.watersheds), Path(args.geo_points))
     everywhere = list(shown_gauges.values())
     out_display = {}
@@ -244,7 +242,7 @@ def main() -> None:
         first = model_entries.get(canyon_id)
         entries = D.own_stream(display_links.get(str(canyon_id), []), shown_gauges, reports, first=first,
                                skip=model["code"] if model and first is None else None)
-        if not entries and canyon_id not in regulated_canyons:
+        if not entries:
             entries = D.neighbours(position, area, everywhere, reports)
         if not entries:
             continue

@@ -6,11 +6,13 @@ card may show another gauge, in order of preference (the server takes the first 
 * the model's gauge when it is shown, then the other gauges of the canyon's own stream
   (``link_river_gauges.py``) that are not regulated all year and that its reports do not contradict,
   those that tell its levels apart first (``gauge_zones.py``);
-* without any, for a canyon with enough reports and no dam, a **neighbour**: another river within
+* without any, for a canyon with enough reports, a **neighbour**: another river within
   ``NEIGHBOUR_KM`` whose flow ranks the canyon's reports well, over all seasons and between reports of
   the same month (a gauge that only says "it is spring" does not pass the second). Checked in
   December 2026 on reports the choice had not seen: 0.80 against 0.82 for the canyon's own stream
-  and 0.69 for a gauge 100 to 200 km away (same month concordance, median).
+  and 0.69 for a gauge 100 to 200 km away (same month concordance, median). Canyons below a dam are
+  taken like the others (their page already warns of the releases); a regulated river is no
+  neighbour of anyone.
 
 ``export_river_gauges.py`` writes the result in the ``display`` section of the asset, from links of
 its own that also hold the networks only shown (``fetch_ehyd.py``, ``fetch_bzq.py``)::
