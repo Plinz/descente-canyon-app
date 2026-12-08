@@ -90,15 +90,18 @@ def local_day_of(moment: int) -> int:
 PROVIDER = "saih"
 SOURCE = "SAIH"
 GAUGE_DAYS_PER_RUN = 6
-# A daily mean needs most of the day's 96 quarter hours.
-MIN_DAY_QUARTERS = 72
+# A daily mean needs values in most of the day's hours: some gauges lose quarter hours.
+MIN_DAY_HOURS = 18
+# The last days are asked again for the gauges still without their mean: some send hours late.
+GAUGE_RECHECK_DAYS = 7
 
 
 def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[str, Any]:
     """The latest values (one call) and the 24 hours before the run (one call) for the change over 24
     hours; the daily mean of each local day missing since the latest ``seriesEnd`` (one call a day,
     the latest days first, at most [GAUGE_DAYS_PER_RUN] a run): what the site's daily statistics
-    give, the mean of the day's quarter hours."""
+    give, the mean of the day's quarter hours. The last [GAUGE_RECHECK_DAYS] days already read are
+    asked again for the gauges still without their mean."""
     stations = {code: s for code, s in store.stations_of(PROVIDER).items() if s.get("signal")}
     report: dict[str, Any] = {"gauges": len(stations), "calls": 0, "errors": []}
     if not stations:
@@ -110,8 +113,8 @@ def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[s
     signals = sorted(code_of)
     calls_before = client.calls
 
-    def get(params: dict) -> list[dict] | None:
-        return client.rows(signals, params, report["errors"])
+    def get(params: dict, asked: list[str] = signals) -> list[dict] | None:
+        return client.rows(asked, params, report["errors"])
 
     local_now = datetime.fromtimestamp(now, ZONE)
     latest = get({})
@@ -129,17 +132,23 @@ def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[s
     yesterday = epoch_day(local_now.date()) - 1
     series_end = max(epoch_day(date.fromisoformat(s["seriesEnd"])) for s in stations.values())
     read = store.read_days(PROVIDER)
-    missing = [d for d in range(yesterday, max(series_end, yesterday - KEPT_DAYS), -1) if d not in read]
-    for day in missing[:GAUGE_DAYS_PER_RUN]:
-        rows = get({"inicio": local_midnight(day).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")})
+    wanted = range(yesterday, max(series_end, yesterday - KEPT_DAYS), -1)
+    missing = [d for d in wanted if d not in read]
+    again = [d for d in wanted if d in read and d > yesterday - GAUGE_RECHECK_DAYS]
+    for day in sorted(missing[:GAUGE_DAYS_PER_RUN] + again, reverse=True):
+        first = day not in read
+        asked = signals if first else [s for s in signals if store.daily_m3s(code_of[s], day) is None]
+        if not asked:
+            continue
+        rows = get({"inicio": local_midnight(day).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")}, asked)
         if rows is None:
             break
         for code, series in values(rows, code_of).items():
-            day_values = [v for t, v in series if local_day_of(t) == day]
-            if len(day_values) >= MIN_DAY_QUARTERS:
-                store.put_daily(code, day, sum(day_values) / len(day_values), SOURCE)
+            of_day = [(t, v) for t, v in series if local_day_of(t) == day]
+            if len({t // 3600 for t, _ in of_day}) >= MIN_DAY_HOURS:
+                store.put_daily(code, day, sum(v for _, v in of_day) / len(of_day), SOURCE)
         store.mark_read(PROVIDER, day)
-        report.setdefault("days", []).append((EPOCH + timedelta(days=day)).isoformat())
+        report.setdefault("days" if first else "askedAgain", []).append((EPOCH + timedelta(days=day)).isoformat())
     report["missingDays"] = max(0, len(missing) - len(report.get("days", [])))
     report["calls"] = client.calls - calls_before
     report["errors"] = report["errors"][:5]

@@ -61,6 +61,7 @@ RAIN_LABELS = {
     "FVG_": "Frioul (OSMER)", "GSA_": "GeoSphere Austria", "HSUR_": "Hidrosur", "LREC_": "Madère (LREC)",
     "RIA_": "RIA (Andalousie)", "SAIHG_": "SAIH Guadalquivir", "SAR_": "ARPA Sardaigne", "TFE_": "Tenerife",
     "TN_": "Meteotrentino", "VDA_": "Vallée d'Aoste", "XEMA_": "Meteocat (XEMA)",
+    "DWD_": "DWD (Allemagne)", "IPMA_": "IPMA (Portugal)", "MH_": "MeteoHub (Italie)",
 }
 OPEN_METEO = "openmeteo"
 SITE = "site"

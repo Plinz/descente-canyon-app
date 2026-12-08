@@ -57,6 +57,8 @@ class Read:
     first_day: int
     today: int
     errors: list[str] = field(default_factory=list)
+    # Epoch day -> the gauges already kept for it: a reader whose answers are heavy asks only the rest.
+    kept: dict[int, set[str]] = field(default_factory=dict)
 
 
 def readers() -> dict[str, ModuleType]:
