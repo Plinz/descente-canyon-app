@@ -128,6 +128,10 @@ class RainStore:
                 out[code] = values
         return out
 
+    def values(self, code: str) -> dict[int, float]:
+        """Rain by epoch day of one gauge as kept, extreme days included (health.py)."""
+        return self._values(self.stations[self.prefix_of(code)], code)
+
     def _values(self, stations: dict[str, dict], code: str) -> dict[int, float]:
         station = stations[code]
         values: dict[int, float] = {}

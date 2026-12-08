@@ -19,6 +19,8 @@ catalog within ten minutes.
     POST /admin/api/sessions/close-others
     GET  /admin/api/status                              badges of the menu, lists the page needs
     GET  /admin/api/overview                            counts, jobs, manifest, storage, latest contributions
+    GET  /admin/api/sources                             health of the data sources and what is wrong
+    GET  /admin/api/sources/{id}                        the gauges of one source
     GET  /admin/api/proposals?status=PENDING|DECIDED
     GET  /admin/api/proposals/{id}                      sheet, changes, nearby canyons, author
     POST /admin/api/proposals/{id}/approve              {"content"?: corrected sheet, "note"?}
@@ -68,6 +70,7 @@ from ..tracks.service import ROLES, TrackError, TrackService
 from ..tracks.standing import DISCREDITED, DISPUTED, ENDORSED, NEW
 from ..web.links import canyon_path, slug
 from . import overview
+from . import sources as data_sources
 from .auth import SESSION_S, AdminAuth, client_label
 
 PREFIX = "/admin"
@@ -363,6 +366,7 @@ def create_admin_app(
                 "pendingProposals": canyons().pending_count(),
                 "newFeedback": feedback().new_count(),
                 "recentTracks": count("SELECT COUNT(*) FROM tracks WHERE created_at >= ?", week),
+                "sourceAlerts": data_sources.alert_count(settings),
                 **publication_state(),
                 "lastCatalogJob": overview.latest_report(settings, "catalog"),
                 "rejectionReasons": list(REJECTION_REASONS[:-1]),
@@ -372,6 +376,15 @@ def create_admin_app(
             }
 
         return ok(await run_in_threadpool(compute))
+
+    @app.get(API + "/sources")
+    async def source_list() -> Response:
+        return ok(await run_in_threadpool(data_sources.summary, settings))
+
+    @app.get(API + "/sources/{source_id}")
+    async def source_detail(source_id: str) -> Response:
+        found = await run_in_threadpool(data_sources.detail, settings, source_id)
+        return ok(found) if found else ok({"error": "NOT_FOUND"}, 404)
 
     @app.get(API + "/overview")
     async def dashboard() -> Response:

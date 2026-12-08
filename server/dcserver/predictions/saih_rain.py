@@ -102,6 +102,10 @@ class SaihRain:
                 out[code] = values
         return out
 
+    def values(self, code: str) -> dict[int, float]:
+        """Rain by epoch day of one gauge as kept, extreme days included (health.py)."""
+        return self._values(code)
+
     def _values(self, code: str) -> dict[int, float]:
         station = self.stations[code]
         values: dict[int, float] = {}

@@ -1,6 +1,6 @@
 "use strict";
 /* Admin tool of the Descente-Canyon app server: proposed canyons, canyons added in the app, community
-   tracks, idea box, state of the server. Served under /admin/, calls /admin/api/ (relative paths). */
+   tracks, idea box, data sources, state of the server. Served under /admin/, calls /admin/api/ (relative paths). */
 
 // Labels
 
@@ -93,6 +93,7 @@ const ICONS = {
   download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
   external: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3",
   plus: "M12 5v14M5 12h14",
+  pulse: "M22 12h-4l-3 9L9 3l-3 9H2",
   refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",
   check: "M20 6 9 17l-5-5",
@@ -281,6 +282,7 @@ const SECTIONS = [
   { id: "canyons", label: "Canyons ajoutés", short: "Canyons", icon: "mountain" },
   { id: "tracks", label: "Traces", icon: "route", badge: s => s.recentTracks, title: "Traces envoyées ces 7 derniers jours" },
   { id: "feedback", label: "Retours", icon: "message", badge: s => s.newFeedback, hot: true, title: "Retours nouveaux" },
+  { id: "sources", label: "Sources", icon: "pulse", badge: s => s.sourceAlerts, hot: true, title: "Alertes sur les sources de données" },
   { id: "server", label: "Serveur", icon: "server" },
 ];
 
@@ -367,14 +369,15 @@ async function route() {
     // On a phone the menu scrolls sideways: keep the current section in sight.
     if (s.id === section) s.link.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-  if (section === "dashboard" || section === "server") {
+  const pages = { dashboard: dashboardPage, sources: sourcesPage, server: serverPage };
+  if (pages[section]) {
     state.split = null;
     destroyMaps();
     const seq = ++state.renderSeq;
     const page = h("div", { class: "page" });
     state.el.main.replaceChildren(page);
     try {
-      const content = section === "dashboard" ? await dashboardPage() : await serverPage();
+      const content = await pages[section](id);
       if (seq !== state.renderSeq) return;
       page.replaceChildren(h("div", { class: "page-inner" }, content));
     } catch (e) {
@@ -1157,6 +1160,160 @@ async function dashboardPage() {
       h("div", { class: "card" }, h("h3", {}, "Activité des 30 derniers jours"), feed.length ? h("div", { class: "feed" }, feed) : h("p", { class: "meta" }, "Aucune contribution.")),
       h("div", { class: "card" }, h("h3", {}, "État du serveur"), jobHealth(o), h("p", { style: "margin:12px 0 0" }, h("a", { href: "#/server" }, "Détails du serveur")))),
   ];
+}
+
+// Sources
+
+const KINDS = { rain: "pluie", river: "rivière", weather: "météo", site: "débits signalés", job: "serveur" };
+const SOURCE_STATES = {
+  OK: ["Normal", "green"], ERRORS: ["Erreurs", "amber"], ZONE: ["Zone muette", "amber"], PARTIAL: ["En retard", "amber"],
+  DOWN: ["En panne", "red"], NO_DATA: ["Aucune valeur", "red"],
+};
+const GAUGE_STATES = { late: ["Muette", "amber"], none: ["Sans valeur depuis 90 j", ""], ok: ["À jour", "green"] };
+
+function isoDay(value, offset) {
+  const moment = new Date(value + "T00:00:00Z");
+  moment.setUTCDate(moment.getUTCDate() + offset);
+  return moment.toISOString().slice(0, 10);
+}
+function shortDay(value) { return value ? new Date(value.slice(0, 10) + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais"; }
+
+/** One square per day, oldest first; [last] is the day of the rightmost one. */
+function strip(letters, last) {
+  const names = { f: "complet", p: "partiel", n: "rien", w: "pas encore attendu" };
+  const full = [...letters].filter(l => l === "f").length;
+  return h("div", { class: "strip", role: "img", "aria-label": `${full} jours complets sur ${letters.length}` },
+    [...letters].map((letter, i) => h("span", { class: letter, title: `${shortDay(isoDay(last, i - letters.length + 1))} : ${names[letter]}` })));
+}
+
+/** The strip of a gauge from its "1101…" days; a missing recent day is not late yet. */
+function gaugeStrip(days, today, lag) {
+  const letters = [...days].map((d, i) => d === "1" ? "f" : days.length - i < lag ? "w" : "n").join("");
+  return strip(letters, isoDay(today, -1));
+}
+
+function alertText(a) {
+  const since = a.since ? ` depuis le ${shortDay(a.since)}` : "";
+  const gauges = plural(a.gauges, "station", "stations");
+  if (a.type === "STALE") return ["Panne", `Tâche des estimations : dernier bilan ${ago(a.since)}`, "Les états ci-dessous datent de ce passage."];
+  if (a.type === "GRID") return ["Erreur", `${a.label} : la grille des derniers débits n'a pas pu être lue`, a.error];
+  if (a.kind === "weather") return [a.level === "bad" ? "Panne" : "Retard", `${a.label} : des prévisions météo sont périmées`, a.error || "Voir la tâche des estimations."];
+  if (a.kind === "site") return ["Panne", `${a.label} : les débits signalés ne sont plus lus`, a.error || "Grille des derniers débits vide."];
+  const name = `${a.label} (${KINDS[a.kind]})`;
+  const last = a.since ? ` (dernière valeur le ${shortDay(a.since)})` : "";
+  if (a.type === "DOWN") return ["Panne", `${name} : aucune station à jour${last}`, a.error || "La source ne renvoie plus rien, sans erreur signalée."];
+  if (a.type === "NO_DATA") return ["Panne", `${name} : aucune valeur reçue`, a.error || "La source n'a jamais répondu pour ses stations."];
+  if (a.type === "ZONE") return ["Zone muette", `${name} · ${a.zone} : ${gauges} sans valeur après le ${shortDay(a.since)}`, "D'autres stations de la source répondent."];
+  return ["Retard", `${name} : ${gauges} en retard`, a.error || `La plus ancienne n'a rien${since}.`];
+}
+
+function sourceCount(s) {
+  if (s.kind === "weather") return `${s.fresh} / ${s.total} mailles` + (s.calls !== null && s.calls !== undefined ? ` · quota ${share(s.calls, s.callsLimit)}` : "");
+  if (s.kind === "site") return s.gridCells ? `${s.gridCells} relevés sur la grille` : "grille vide";
+  return `${s.fresh} / ${s.total}`;
+}
+
+function gaugeRows(data, showAll) {
+  const { today, source, gauges } = data;
+  const rows = [];
+  const heading = text => h("tr", { class: "zone" }, h("th", { colspan: 5 }, text));
+  let zone = null;
+  for (const g of gauges) {
+    if (g.state === "ok" && !showAll) continue;
+    if (g.zone && g.zone !== zone) rows.push(heading(`${g.zone} : ${plural(gauges.filter(o => o.zone === g.zone).length, "station arrêtée", "stations arrêtées ensemble")}`));
+    if (!g.zone && zone) rows.push(heading("Autres stations"));
+    zone = g.zone;
+    rows.push(h("tr", {},
+      h("td", {}, g.name, h("small", { class: "meta" }, " " + g.code)),
+      h("td", {}, labelled(GAUGE_STATES, g.state)),
+      h("td", {}, shortDay(g.last)),
+      h("td", { class: "num" }, String(g.canyons)),
+      h("td", {}, gaugeStrip(g.days, today, source.lag))));
+  }
+  return rows;
+}
+
+function gaugeDetail(data) {
+  const { source, gauges } = data;
+  const card = h("div", { class: "card", tabindex: "-1" });
+  const render = showAll => {
+    const upToDate = gauges.filter(g => g.state === "ok").length;
+    const rows = gaugeRows(data, showAll);
+    card.replaceChildren();
+    add(card,
+      h("h3", {}, `${source.label} (${KINDS[source.kind]}) : détail`),
+      source.errors.length ? h("div", { class: "notice warn" }, h("strong", {}, "Erreurs de la dernière lecture"), source.errors.map(e => h("div", { class: "mono" }, e))) : null,
+      !gauges.length ? h("p", { class: "meta" }, "Pas de station pour cette source : voir la tâche des estimations dans Serveur.") : null,
+      rows.length ? h("div", { class: "table-scroll" }, h("table", {},
+        h("tr", {}, h("th", {}, "Station"), h("th", {}, "État"), h("th", {}, "Dernière valeur"), h("th", { class: "num" }, "Canyons"), h("th", {}, "30 derniers jours")), rows))
+        : gauges.length ? h("p", { class: "meta" }, "Toutes les stations sont à jour.") : null,
+      upToDate && !showAll ? h("p", {}, button(`Afficher aussi ${plural(upToDate, "station à jour", "stations à jour")}`, () => render(true), "btn small")) : null);
+  };
+  render(false);
+  return card;
+}
+
+async function sourcesPage(selected) {
+  const o = await api("GET", "sources");
+  state.status = { ...(state.status || {}), sourceAlerts: o.alerts.length };
+  updateBadges();
+  const head = h("div", { class: "page-head" }, h("h1", {}, "Sources de données"),
+    o.computedAt ? h("span", { class: "meta", title: date(o.computedAt) }, `Bilan ${ago(o.computedAt)}`) : null,
+    button("Actualiser", () => route(), "btn small", "refresh"));
+  if (!o.computedAt) return [head, h("div", { class: "card" }, h("p", { class: "meta" }, "Pas encore de bilan : il est écrit à la fin de la prochaine tâche des estimations."))];
+
+  const holder = h("div", {});
+  const rows = new Map();
+  let wanted = null;
+  const open = async (id, scroll) => {
+    wanted = id;
+    for (const [key, row] of rows) row.classList.toggle("selected", key === id);
+    try {
+      const data = await api("GET", "sources/" + encodeURIComponent(id));
+      if (wanted !== id) return;
+      const card = gaugeDetail(data);
+      holder.replaceChildren(card);
+      if (scroll) {
+        history.replaceState(null, "", "#/sources/" + encodeURIComponent(id));
+        state.hash = location.hash;
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        card.focus({ preventScroll: true });
+      }
+    } catch (e) { fail(e); }
+  };
+
+  const alerts = o.alerts.map(a => {
+    const [level, title, detail] = alertText(a);
+    return h("button", { type: "button", class: "alert-row", onclick: () => a.source ? open(a.source, true) : go("server") },
+      tag(level, a.level === "bad" ? "red" : "amber"),
+      h("span", { class: "txt" }, title, h("small", {}, detail || "")),
+      a.canyons ? h("span", { class: "when" }, plural(a.canyons, "canyon concerné", "canyons concernés")) : null);
+  });
+  const lines = o.sources.map(s => {
+    const gauged = s.kind === "rain" || s.kind === "river";
+    const row = h("tr", {},
+      h("td", {}, h("button", { type: "button", class: "link", onclick: () => open(s.id, true) }, s.label), h("small", { class: "meta" }, " " + KINDS[s.kind])),
+      h("td", {}, labelled(SOURCE_STATES, s.state)),
+      h("td", { class: "num" }, sourceCount(s)),
+      h("td", { class: "num" }, gauged ? plural(s.lag, "jour", "jours") : "–"),
+      h("td", {}, strip(s.strip, gauged ? isoDay(o.today, -1) : o.today)));
+    rows.set(s.id, row);
+    return row;
+  });
+  const content = [
+    head,
+    h("div", { class: "card" }, h("h3", {}, "À regarder"),
+      alerts.length ? h("div", { class: "alert-list" }, alerts) : h("p", { class: "meta" }, "Rien à signaler.")),
+    h("div", { class: "card" }, h("h3", {}, "Toutes les sources"),
+      h("p", { class: "meta", style: "margin:-2px 0 10px" }, "Une case par jour : la part des stations qui ont une valeur. Vert : presque toutes. Orange : une partie manque. Rouge rayé : aucune. Gris : pas encore attendu."),
+      h("div", { class: "table-scroll" }, h("table", {},
+        h("tr", {}, h("th", {}, "Source"), h("th", {}, "État"), h("th", { class: "num" }, "À jour"), h("th", { class: "num" }, "Alerte après"), h("th", {}, "30 derniers jours")),
+        lines))),
+    holder,
+  ];
+  const first = selected && rows.has(selected) ? selected : (o.alerts.find(a => a.source) || {}).source;
+  if (first && rows.has(first)) await open(first, false);
+  return content;
 }
 
 // Server

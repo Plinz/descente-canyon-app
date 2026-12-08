@@ -50,6 +50,7 @@ from ..publish import atomic_write_bytes, prune_files, publication_lock, publish
 from . import bafu as BAFU
 from . import catch_up as CU
 from . import gauges as G
+from . import health as H
 from . import reports as RP
 from . import river_gauges as RGS
 from . import saih as SAIH
@@ -265,6 +266,9 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         if weather.fill():
             entries = _estimate_and_publish(context, journal, today_utc, publish)
         weather.write_report()
+        # A run on some canyons only (--ids) would say nothing of the other gauges.
+        if not context.partial:
+            _write_health(context, catalog, today_utc, full=True)
         report["estimated"] = len(entries)
         store.prune(today_utc)
         if not entries:
@@ -469,6 +473,9 @@ def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
     context.network_rain = _open_network_rain(settings, result)
     try:
         values = _catch_up(context, catalog, today_utc, now) if catch_up else None
+        if catch_up:
+            # Also when nothing arrived: this reading is the latest.
+            _write_health(context, catalog, today_utc, full=False)
         if values is None and not fresh:
             return result
         # Not recorded in the journal: it keeps the estimates of the full runs, at fixed times.
@@ -528,6 +535,25 @@ def _catch_up(context: _Context, catalog: dict[int, CatalogCanyon], today_utc: d
         context.catalog = wanted
         return None
     return values
+
+
+def _write_health(context: _Context, catalog: dict[int, CatalogCanyon], today_utc: date, *, full: bool) -> None:
+    """The health of the sources for the admin tool (health.py); never stops the run. The weather and
+    the site are only judged by the full run, which reads them."""
+    report, settings = context.report, context.settings
+    now = context.sources.clock()
+    work_dir = settings.data_dir / "predictions"
+    try:
+        today = W.epoch_day(today_utc)
+        codes = {canyon_id: [code for code, _ in context.runner.rain_stations(canyon_id)] for canyon_id in catalog}
+        sources = H.rain_sources(codes, context.network_rain, context.saih_rain, work_dir / "gauges")
+        if context.gauges is not None:
+            sources += H.river_sources(context.gauges, today)
+        regions = {canyon_id: c.canyon.get("region") or "" for canyon_id, c in catalog.items()}
+        weather = H.weather_summary(context.store, report, settings.openmeteo_daily_calls, today_utc, now) if full else None
+        report["health"] = H.write(work_dir, now, sources, regions, report, weather, H.site_summary(report) if full else None)
+    except Exception as error:  # noqa: BLE001 - the health never stops the estimates
+        report["health"] = {"error": repr(error)[:300]}
 
 
 def _counting_as_neighbours(runner: ModelRunner, canyon_ids: list[int]) -> set[int]:
