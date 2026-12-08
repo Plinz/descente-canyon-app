@@ -400,6 +400,14 @@ appel Open-Meteo) et publie ceux qui changent. `predictions/arrivals.jsonl` gard
 complet et à chaque vérification, ce que chaque source avait de la veille : de quoi voir à quelle
 heure elles publient et ajuster la fenêtre. Le rapport : `catchUp` (`lacking`, `new`).
 
+**Santé des sources** (onglet « Sources » de l'outil d'admin, `dcserver/predictions/health.py`) : après
+chaque passage complet et chaque vérification du matin, `predictions/sources-health.json` dit, source par
+source et station par station, ce qui a une valeur sur les 30 derniers jours. Une station est muette sans
+valeur depuis 3 jours (5 pour l'AEMET) ; trois stations proches arrêtées le même jour forment une alerte
+« zone muette » (une source peut répondre sans erreur et ne plus rien donner pour une région) ; une source
+sans aucune station à jour est en panne. Les stations sans valeur depuis 90 jours ne comptent plus.
+Rien n'est demandé aux sources pour ce bilan. Le rapport : `health` (`alerts`, `sources`).
+
 L'app affiche l'estimation du jour du fichier (moins de 14 h) ; sans réseau, ou si le serveur ne
 publie plus, les jours restants du dernier fichier gardé (jusqu'à deux jours), comme une estimation
 antérieure. Elle relit le manifeste toutes les 90 min, et dès que la fiche montre un débit signalé

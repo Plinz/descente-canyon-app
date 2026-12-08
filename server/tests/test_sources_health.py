@@ -43,7 +43,7 @@ def test_gauges_of_one_area_stopped_together_make_one_alert_without_any_error():
     summary, gauges, alerts = H.judge(source(*alps(20), *reunion), DAY, regions, [])
     assert (summary["level"], summary["state"], summary["fresh"], summary["late"]) == ("warn", "ZONE", 20, 3)
     assert alerts == [{"source": "river:hubeau", "label": "Hub'Eau", "kind": "river", "level": "warn", "type": "ZONE",
-                       "gauges": 3, "canyons": 3, "zone": "La Réunion", "since": "2026-11-30"}]
+                       "gauges": 3, "canyons": 3, "zone": "La Réunion", "since": "2026-11-30", "relayed": 0, "relay": None}]
     # The late ones come first in the detail.
     assert [g["state"] for g in gauges[:4]] == ["late", "late", "late", "ok"]
     assert gauges[0]["zone"] == "La Réunion" and gauges[0]["last"] == "2026-11-30"
@@ -124,11 +124,16 @@ def test_river_gauges_are_read_from_the_store_and_the_asset(tmp_path):
     }))
     rivers = RiverGauges(repo, tmp_path / "rivers.sqlite3")
     rivers.put_daily("40120001", DAY - 8, 1.0, "QmnJ")
-    (found,) = H.river_sources(rivers, DAY)
+    found = next(s for s in H.river_sources(rivers, DAY) if s.id == "river:hubeau")
     marsouins = found.gauges["40120001"]
     assert (marsouins.last, sorted(marsouins.days), sorted(marsouins.canyons)) == (DAY - 8, [DAY - 20, DAY - 8], [7, 8])
+    # Late, with the stand-in of La Réunion measuring: shown by the app, for the same canyons.
+    rivers.put_latest("VCR_40120001", int(AT), 2.0, None)
+    by_id = {s.id: s for s in H.river_sources(rivers, DAY)}
+    assert by_id["river:hubeau"].gauges["40120001"].relay == "Vigicrues Réunion"
+    assert sorted(by_id["river:vigicrues_reunion"].gauges["VCR_40120001"].canyons) == [7, 8]
     rivers.put_latest("40120001", int(AT), 2.0, None)
-    assert H.river_sources(rivers, DAY)[0].gauges["40120001"].last == DAY
+    assert next(s for s in H.river_sources(rivers, DAY) if s.id == "river:hubeau").gauges["40120001"].last == DAY
     rivers.close()
 
 

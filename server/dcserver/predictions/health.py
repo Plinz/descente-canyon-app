@@ -50,7 +50,7 @@ FORECAST_FRESH_H = 30
 RIVER_LABELS = {
     "hubeau": "Hub'Eau", "saih": "SAIH Èbre", "bafu": "BAFU (Suisse)", "aca": "ACA (Catalogne)", "arpap": "ARPA Piémont",
     "lombardia": "ARPA Lombardie", "arso": "ARSO (Slovénie)", "hidrosur": "Hidrosur", "guadalquivir": "SAIH Guadalquivir",
-    "ehyd": "eHYD (Autriche)", "bolzano": "Tyrol du Sud",
+    "ehyd": "eHYD (Autriche)", "bolzano": "Tyrol du Sud", "vigicrues_reunion": "Vigicrues Réunion",
 }
 RAIN_LABELS = {
     "SAIH_": "SAIH Èbre", "AEMET_": "AEMET", "APDK_": "Crète (APD)", "ARPAL_": "ARPA Ligurie", "ARPALOM_": "ARPA Lombardie",
@@ -74,6 +74,8 @@ class Gauge:
     # Without a position: gauges of the same area are near each other.
     area: str = ""
     canyons: set[int] = field(default_factory=set)
+    # The network whose stand-in gauge the app shows while this one is late (river_gauges.stand_ins).
+    relay: str | None = None
 
     def seen(self, day: int) -> None:
         self.days.add(day)
@@ -106,6 +108,8 @@ def river_sources(rivers: Any, today: int) -> list[Source]:
             canyons[link["code"]].add(int(canyon_id))
     for canyon_id, link in rivers.preferred.items():
         canyons[link["code"]].add(int(canyon_id))
+    for code, stand_in in rivers.stand_ins.items():
+        canyons[stand_in] = canyons[code]
     kept: dict[str, set[int]] = defaultdict(set)
     for code, day in rivers.db.execute("SELECT code, day FROM daily WHERE day >= ?", (first,)):
         kept[code].add(int(day))
@@ -126,6 +130,11 @@ def river_sources(rivers: Any, today: int) -> list[Source]:
                     gauge.seen(day)
             source.gauges[code] = gauge
         sources.append(source)
+    gauges = {code: gauge for source in sources for code, gauge in source.gauges.items()}
+    for code, stand_in in rivers.stand_ins.items():
+        relay = gauges.get(stand_in)
+        if code in gauges and relay is not None and relay.last is not None and relay.last >= today - LAG_DAYS:
+            gauges[code].relay = RIVER_LABELS.get(rivers.stations[stand_in]["provider"], rivers.stations[stand_in]["provider"])
     return sources
 
 
@@ -287,7 +296,9 @@ def judge(source: Source, today: int, regions: dict[int, str], errors: list[str]
             names = Counter(regions[c] for g in group for c in g.canyons if regions.get(c))
             name = names.most_common(1)[0][0] if names else group[0].name
             zone_of.update({g.code: name for g in group})
-            alert("warn", "ZONE", group, zone=name, since=_iso(max(g.last for g in group)))
+            relays = [g.relay for g in group if g.relay]
+            alert("warn", "ZONE", group, zone=name, since=_iso(max(g.last for g in group)),
+                  relayed=len(relays), relay=relays[0] if relays else None)
         isolated = [g for g in late if g.code not in zone_of]
         partial = len(fresh) < PARTIAL_BELOW * (len(fresh) + len(isolated))
         if partial:
@@ -303,7 +314,7 @@ def judge(source: Source, today: int, regions: dict[int, str], errors: list[str]
     order = {"late": 0, "none": 1, "ok": 2}
     gauges = [
         {"code": code, "name": g.name, "state": states[code], "last": None if g.last is None else _iso(g.last),
-         "zone": zone_of.get(code), "canyons": len(g.canyons),
+         "zone": zone_of.get(code), "canyons": len(g.canyons), "relay": g.relay,
          "days": "".join("1" if day in g.days else "0" for day in range(today - WINDOW_DAYS, today))}
         for code, g in sorted(source.gauges.items(), key=lambda item: (order[states[item[0]]], zone_of.get(item[0]) or "~", -len(item[1].canyons), item[0]))
     ]
@@ -333,9 +344,9 @@ def errors_of(report: dict[str, Any]) -> dict[str, list[str]]:
         if isinstance(rivers, dict):
             if "gauges" in rivers:
                 take("river:hubeau", rivers)
+            # Hub'Eau's report is at the top level, the other networks' under their provider.
             for provider, part in rivers.items():
-                if provider in RIVER_LABELS:
-                    take(f"river:{provider}", part)
+                take(f"river:{provider}", part)
         if "saihRain" in scope:
             take("rain:SAIH_", scope["saihRain"])
         for name, part in (scope.get("rainNetworks") or {}).items():

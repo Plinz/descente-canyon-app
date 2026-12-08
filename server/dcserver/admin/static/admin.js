@@ -1203,7 +1203,7 @@ function alertText(a) {
   const last = a.since ? ` (dernière valeur le ${shortDay(a.since)})` : "";
   if (a.type === "DOWN") return ["Panne", `${name} : aucune station à jour${last}`, a.error || "La source ne renvoie plus rien, sans erreur signalée."];
   if (a.type === "NO_DATA") return ["Panne", `${name} : aucune valeur reçue`, a.error || "La source n'a jamais répondu pour ses stations."];
-  if (a.type === "ZONE") return ["Zone muette", `${name} · ${a.zone} : ${gauges} sans valeur après le ${shortDay(a.since)}`, "D'autres stations de la source répondent."];
+  if (a.type === "ZONE") return ["Zone muette", `${name} · ${a.zone} : ${gauges} sans valeur après le ${shortDay(a.since)}`, a.relayed ? `${a.relayed} relayées par ${a.relay} dans l'app ; les autres stations de la source répondent.` : "D'autres stations de la source répondent."];
   return ["Retard", `${name} : ${gauges} en retard`, a.error || `La plus ancienne n'a rien${since}.`];
 }
 
@@ -1225,7 +1225,7 @@ function gaugeRows(data, showAll) {
     zone = g.zone;
     rows.push(h("tr", {},
       h("td", {}, g.name, h("small", { class: "meta" }, " " + g.code)),
-      h("td", {}, labelled(GAUGE_STATES, g.state)),
+      h("td", {}, labelled(GAUGE_STATES, g.state), g.state !== "ok" && g.relay ? h("small", { class: "meta" }, ` relayée par ${g.relay}`) : null),
       h("td", {}, shortDay(g.last)),
       h("td", { class: "num" }, String(g.canyons)),
       h("td", {}, gaugeStrip(g.days, today, source.lag))));
