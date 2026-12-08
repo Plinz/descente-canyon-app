@@ -1,10 +1,8 @@
 package fr.descentecanyon.app.ui.canyon
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,10 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,16 +32,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +59,7 @@ import fr.descentecanyon.app.ui.components.debitRangeLabel
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.dcFlowColor
 import fr.descentecanyon.app.ui.design.dcFlowTextColor
+import fr.descentecanyon.app.ui.test.TestTags
 import fr.descentecanyon.app.ui.theme.DebitCorrect
 import fr.descentecanyon.app.ui.theme.DebitFilet
 import fr.descentecanyon.app.ui.theme.DebitGros
@@ -73,131 +70,134 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
+/** The estimated days at a glance; a tap opens [CanyonDebitPredictionDetails]. */
 @Composable
-fun CanyonDebitPredictionCard(
+internal fun CanyonDebitPredictionCard(
     predictions: CanyonDebitPredictions?,
     isLoading: Boolean,
     error: String?,
-    onInfoClick: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The forecast of the canyon, to warn when heavy rain falls on an estimated day. */
-    weather: CanyonWeather? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // Reports drive the estimate and few people report in a flood: it barely follows the rain of
-    // the day itself, so heavy rain is said next to it.
-    val heavyRainOnEstimatedDays = predictions?.predictions?.any { prediction ->
-        (weather?.dayOf(prediction.date)?.precipitationSumMm ?: 0.0) >= CanyonWeather.HEAVY_RAIN_DAY_MM
-    } == true
-
     Card(
+        onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag(TestTags.DETAIL_CONDITIONS_ESTIMATE),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.prediction_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (!expanded) {
-                        PredictionSummaryLine(
-                            predictions = predictions,
-                            isLoading = isLoading,
-                            error = error,
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.canyon_summary_collapse else R.string.canyon_summary_expand,
-                    ),
-                )
-            }
-
-            if (heavyRainOnEstimatedDays) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.prediction_heavy_rain_warning),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.prediction_title),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = LocalDcColors.current.warning,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            PredictionSummaryLine(predictions = predictions, isLoading = isLoading, error = error)
+            // Releases are among the warnings above the card; a regulated flow stays a plain note.
+            if (predictions?.flowRegulation == FlowRegulation.REGULATED) {
+                Text(
+                    text = stringResource(R.string.conditions_regulated_short),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            predictions?.flowRegulation?.let { FlowRegulationLine(it) }
-
             if (predictions?.isFromCache == true) {
                 EarlierEstimateLine(predictions, isRefreshing = isLoading)
             }
+        }
+    }
+}
 
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when {
-                        // The estimate saved stays on screen while the fresh one is computed.
-                        predictions != null -> {
-                            predictions.predictions.forEachIndexed { index, prediction ->
-                                if (index > 0) {
-                                    HorizontalDivider()
-                                }
-                                PredictionRow(
-                                    prediction = prediction,
-                                    ordinalCutpoints = predictions.ordinalCutpoints,
-                                    showScaleLabels = index == 0,
-                                )
-                            }
-                        }
+/** Each estimated day with its gauge, confidence and risk, then what the estimate does not see. */
+@Composable
+internal fun CanyonDebitPredictionDetails(
+    predictions: CanyonDebitPredictions?,
+    isLoading: Boolean,
+    error: String?,
+    onInfoClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The forecast of the canyon, to say when heavy rain falls on an estimated day. */
+    weather: CanyonWeather? = null,
+) {
+    // Reports drive the estimate and few people report in a flood: it barely follows the rain of
+    // the day itself, so heavy rain is said next to it.
+    val heavyRainOnEstimatedDays = predictions?.predictions?.any { prediction ->
+        (weather?.dayOf(prediction.date)?.precipitationSumMm ?: 0.0) >= CanyonWeather.HEAVY_RAIN_DAY_MM
+    } == true
 
-                        isLoading || error == null -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(strokeWidth = 2.dp)
-                                Text(
-                                    text = stringResource(R.string.prediction_loading),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-
-                        else -> {
-                            Text(
-                                text = error,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = stringResource(R.string.prediction_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (predictions?.isFromCache == true) {
+            EarlierEstimateLine(predictions, isRefreshing = isLoading)
+        }
+        when {
+            // The estimate saved stays on screen while the fresh one is computed.
+            predictions != null -> {
+                predictions.predictions.forEachIndexed { index, prediction ->
+                    if (index > 0) {
+                        HorizontalDivider()
                     }
-                    // What this estimate stands on is told there, with how the model works.
-                    OutlinedButton(
-                        onClick = onInfoClick,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(text = stringResource(R.string.prediction_info_cta), modifier = Modifier.padding(start = 8.dp))
-                    }
+                    PredictionRow(
+                        prediction = prediction,
+                        ordinalCutpoints = predictions.ordinalCutpoints,
+                        showScaleLabels = index == 0,
+                    )
                 }
             }
+
+            isLoading || error == null -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.prediction_loading),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            else -> {
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        if (heavyRainOnEstimatedDays) {
+            Text(
+                text = stringResource(R.string.prediction_heavy_rain_warning),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = LocalDcColors.current.warning,
+            )
+        }
+        predictions?.flowRegulation?.let { FlowRegulationLine(it) }
+        // What this estimate stands on is told there, with how the model works.
+        OutlinedButton(
+            onClick = onInfoClick,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(text = stringResource(R.string.prediction_info_cta), modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -252,7 +252,7 @@ private fun EarlierEstimateLine(predictions: CanyonDebitPredictions, isRefreshin
     }
 }
 
-/** Collapsed card: today and tomorrow at a glance, or the loading or error state. */
+/** The estimated days side by side, or the loading or error state. */
 @Composable
 private fun PredictionSummaryLine(predictions: CanyonDebitPredictions?, isLoading: Boolean, error: String?) {
     if (predictions == null) {
@@ -265,19 +265,16 @@ private fun PredictionSummaryLine(predictions: CanyonDebitPredictions?, isLoadin
         )
         return
     }
-    val todayPrediction = predictions.predictions.firstOrNull { it.horizonDays == 0 }
-        ?: predictions.predictions.firstOrNull()
-    val tomorrowPrediction = predictions.predictions.firstOrNull { it.horizonDays == 1 }
-    // Same height for both tiles when one value wraps ("Très gros à crue" on a narrow phone).
+    // Same height for every tile when one value wraps ("Très gros à crue" on a narrow phone).
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        todayPrediction?.let { prediction ->
+        predictions.predictions.take(SUMMARY_DAYS).forEach { prediction ->
             PredictionCompactTile(
-                label = stringResource(R.string.prediction_today),
+                label = predictionDayLabel(prediction.horizonDays),
                 value = predictionSummaryValue(prediction),
                 level = prediction.shownColorLevel(),
                 fallbackColor = levelColor(prediction.level),
@@ -285,26 +282,23 @@ private fun PredictionSummaryLine(predictions: CanyonDebitPredictions?, isLoadin
                     .weight(1f)
                     .fillMaxHeight(),
             )
-        }
-        tomorrowPrediction?.let { prediction ->
-            PredictionCompactTile(
-                label = stringResource(R.string.prediction_tomorrow),
-                value = predictionSummaryValue(prediction),
-                level = prediction.shownColorLevel(),
-                fallbackColor = levelColor(prediction.level),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-        }
-        if (todayPrediction != null && tomorrowPrediction == null) {
-            Box(modifier = Modifier.weight(1f))
         }
     }
 }
 
+@Composable
+private fun predictionDayLabel(horizonDays: Int): String = stringResource(
+    when (horizonDays) {
+        0 -> R.string.prediction_today
+        1 -> R.string.prediction_tomorrow
+        else -> R.string.prediction_day_after_tomorrow
+    },
+)
+
+private const val SUMMARY_DAYS = 3
+
 /**
- * Today or tomorrow at a glance. A flood is the solid black of the flood badge in both themes: the
+ * One day at a glance. A flood is the solid black of the flood badge in both themes: the
  * black written on the card was grey on the light theme and white on the dark one.
  */
 @Composable
@@ -345,7 +339,7 @@ private fun predictionSummaryValue(prediction: DailyDebitPrediction): String = p
     ?: levelLabel(prediction.level)
 
 /**
- * What is shown for one day of the expanded card, in the colour of its highest level. A flood is a
+ * What is shown for one day of the details, in the colour of its highest level. A flood is a
  * black pill with white text, as the flood badges: black text would vanish on the dark theme.
  */
 @Composable
@@ -401,11 +395,7 @@ private fun PredictionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = when (prediction.horizonDays) {
-                    0 -> stringResource(R.string.prediction_today)
-                    1 -> stringResource(R.string.prediction_tomorrow)
-                    else -> stringResource(R.string.prediction_day_after_tomorrow)
-                },
+                text = predictionDayLabel(prediction.horizonDays),
                 style = MaterialTheme.typography.titleSmall,
             )
             PredictionValue(prediction = prediction, modifier = Modifier.weight(1f))

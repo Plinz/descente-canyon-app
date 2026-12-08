@@ -32,45 +32,38 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * Weather at the canyon, in the order a decision is made: storm warning, rain fallen and coming
- * (the main driver of the flow), the next days, then daylight and where the forecast comes from.
+ * Weather at the canyon: rain fallen and coming (the main driver of the flow), the next days, then
+ * daylight and where the forecast comes from. Storms and heavy rain are among the warnings of the tab.
  */
 @Composable
-fun CanyonWeatherCard(weather: CanyonWeather?, isLoading: Boolean, error: String?, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+internal fun CanyonWeatherDetails(weather: CanyonWeather?, isLoading: Boolean, error: String?, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.weather_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.semantics { heading() },
-            )
-            when {
-                // The forecast saved is shown while the fresh one downloads.
-                weather != null -> WeatherContent(weather, isRefreshing = isLoading)
+        Text(
+            text = stringResource(R.string.weather_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() },
+        )
+        when {
+            // The forecast saved is shown while the fresh one downloads.
+            weather != null -> WeatherContent(weather, isRefreshing = isLoading)
 
-                isLoading -> Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text(text = stringResource(R.string.weather_loading), style = MaterialTheme.typography.bodyMedium)
-                }
-
-                else -> Text(
-                    text = error?.takeIf { it.isNotBlank() } ?: stringResource(R.string.weather_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
+            isLoading -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(text = stringResource(R.string.weather_loading), style = MaterialTheme.typography.bodyMedium)
             }
+
+            else -> Text(
+                text = error?.takeIf { it.isNotBlank() } ?: stringResource(R.string.weather_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -111,8 +104,6 @@ private fun WeatherContent(weather: CanyonWeather, isRefreshing: Boolean) {
     if (weather.isFromCache) {
         CachedForecastLine(weather, isRefreshing = isRefreshing)
     }
-    StormWarning(weather, now = now)
-    HeavyRainWarning(weather, now = now)
     WeatherSection(title = stringResource(R.string.weather_rain_section)) {
         RainTotals(rain)
         // Without any rain nor storm over the period, the totals say it all.
@@ -175,7 +166,9 @@ private fun RainStatTile(label: String, value: String, modifier: Modifier = Modi
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            // Two lines for the three tiles alike: a third of a narrow phone cut "Tombée en 72 h".
+            minLines = 2,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(

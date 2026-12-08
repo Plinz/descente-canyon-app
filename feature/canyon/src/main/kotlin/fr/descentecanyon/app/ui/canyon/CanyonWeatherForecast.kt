@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.Umbrella
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
@@ -141,15 +140,14 @@ internal fun WeatherTile(
 
 /**
  * Thunderstorms are the main cause of sudden floods in canyons: the first stormy day of the
- * forecast is announced above everything else.
+ * forecast, as a warning of the tab.
  */
 @Composable
-internal fun StormWarning(weather: CanyonWeather, now: LocalDateTime, modifier: Modifier = Modifier) {
-    val storm = weather.nextThunderstorm(now) ?: return
-    val colors = LocalDcColors.current
+internal fun stormWarningText(weather: CanyonWeather, now: LocalDateTime): String? {
+    val storm = weather.nextThunderstorm(now) ?: return null
     val today = now.toLocalDate()
     val stormTime = storm.time
-    val text = when {
+    return when {
         storm.date == today && stormTime != null -> stringResource(
             R.string.weather_storm_today_at,
             stormTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalLocale.current.platformLocale)),
@@ -161,21 +159,6 @@ internal fun StormWarning(weather: CanyonWeather, now: LocalDateTime, modifier: 
 
         else -> stringResource(R.string.weather_storm_later, dayName(storm.date))
     }
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = colors.warning.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.6f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(imageVector = Icons.Default.WarningAmber, contentDescription = null, tint = colors.warning)
-            Text(text = text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        }
-    }
 }
 
 /**
@@ -183,31 +166,15 @@ internal fun StormWarning(weather: CanyonWeather, now: LocalDateTime, modifier: 
  * like the dry days around it.
  */
 @Composable
-internal fun HeavyRainWarning(weather: CanyonWeather, now: LocalDateTime, modifier: Modifier = Modifier) {
+internal fun heavyRainWarningText(weather: CanyonWeather, now: LocalDateTime): String? {
     val today = now.toLocalDate()
-    val day = weather.firstHeavyRainDay(from = today) ?: return
-    if (weather.nextThunderstorm(now)?.date == day.date) return
+    val day = weather.firstHeavyRainDay(from = today) ?: return null
+    if (weather.nextThunderstorm(now)?.date == day.date) return null
     val amount = formatRainMm(day.precipitationSumMm ?: 0.0)
-    val text = when (day.date) {
+    return when (day.date) {
         today -> stringResource(R.string.weather_heavy_rain_today, amount)
         today.plusDays(1) -> stringResource(R.string.weather_heavy_rain_tomorrow, amount)
         else -> stringResource(R.string.weather_heavy_rain_later, dayName(day.date), amount)
-    }
-    val colors = LocalDcColors.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = colors.warning.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.6f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(imageVector = Icons.Default.WarningAmber, contentDescription = null, tint = colors.warning)
-            Text(text = text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        }
     }
 }
 

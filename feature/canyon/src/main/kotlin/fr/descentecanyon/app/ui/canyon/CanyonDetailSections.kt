@@ -3,6 +3,7 @@ package fr.descentecanyon.app.ui.canyon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.Map
@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,6 +153,34 @@ internal fun CanyonDetailContent(
             stringResource(R.string.tab_debits_with_count, detail.debits.size)
         },
     )
+    // A recent report only: a dot on the tab for an old one would read as the flow of today.
+    val recentDebit = detail.debits.firstOrNull()?.takeIf { !isAddedInApp && it.date >= LocalDate.now().minusDays(RECENT_REPORT_DAYS) }
+    val conditions = ConditionsData(
+        detail = detail,
+        edfStatus = edfStatus,
+        isLoadingEdfStatus = isLoadingEdfStatus,
+        edfStatusError = edfStatusError,
+        edfStatusSourceUrl = edfStatusSourceUrl,
+        weather = weather,
+        isLoadingWeather = isLoadingWeather,
+        weatherError = weatherError,
+        predictions = predictions,
+        isLoadingPredictions = isLoadingPredictions,
+        predictionError = predictionError,
+        seasonality = seasonality,
+    )
+    var openSheet by rememberSaveable { mutableStateOf<ConditionsSheet?>(null) }
+    openSheet?.let { sheet ->
+        ConditionsDetailSheet(
+            sheet = sheet,
+            data = conditions,
+            onOpenPredictionInfo = {
+                openSheet = null
+                onOpenPredictionInfo()
+            },
+            onDismiss = { openSheet = null },
+        )
+    }
     fun selectTab(index: Int) {
         selectedTab = index
         // With the tab row pinned, the tab opens at its top, not where the previous one was scrolled to.
@@ -209,13 +240,20 @@ internal fun CanyonDetailContent(
                         onClick = { selectTab(index) },
                     ) {
                         val style = MaterialTheme.typography.titleSmall
-                        Text(
-                            text = title,
-                            style = style,
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+                        Row(
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = title,
+                                style = style,
+                                maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (index == TAB_DEBITS) recentDebit?.let { LatestDebitDot(it) }
+                        }
                     }
                 }
             }
@@ -223,21 +261,8 @@ internal fun CanyonDetailContent(
 
         when (selectedTab) {
             TAB_CONDITIONS -> conditionsItems(
-                detail = detail,
-                isAddedInApp = isAddedInApp,
-                edfStatus = edfStatus,
-                isLoadingEdfStatus = isLoadingEdfStatus,
-                edfStatusError = edfStatusError,
-                edfStatusSourceUrl = edfStatusSourceUrl,
-                weather = weather,
-                isLoadingWeather = isLoadingWeather,
-                weatherError = weatherError,
-                predictions = predictions,
-                isLoadingPredictions = isLoadingPredictions,
-                predictionError = predictionError,
-                onOpenPredictionInfo = onOpenPredictionInfo,
-                onOpenDebits = { selectTab(TAB_DEBITS) },
-                seasonality = seasonality,
+                data = conditions,
+                onOpenSheet = { openSheet = it },
                 nearbyCanyons = nearbyCanyons,
                 nearbyEstimates = nearbyEstimates,
                 onNearbyCanyonClick = onNearbyCanyonClick,
@@ -271,111 +296,24 @@ internal fun CanyonDetailContent(
                 onPersistedPhotoMissing = onPersistedPhotoMissing,
             )
 
-            // The flows of each month are in the Saison card of the Conditions tab.
+            // The flows of each month are in the Saison row of the Conditions tab.
             TAB_DEBITS -> debitItems(detail.debits, isLoadingDebits, debitError, memberAuthors, onUserClick)
         }
     }
 }
 
-/**
- * The Conditions tab: can it be done now. The flow estimated and the last one reported, the weather,
- * the dam releases and the canyons around.
- */
-private fun LazyListScope.conditionsItems(
-    detail: CanyonDetail,
-    isAddedInApp: Boolean,
-    edfStatus: CanyonEdfPracticability?,
-    isLoadingEdfStatus: Boolean,
-    edfStatusError: String?,
-    edfStatusSourceUrl: String?,
-    weather: fr.descentecanyon.app.domain.model.CanyonWeather?,
-    isLoadingWeather: Boolean,
-    weatherError: String?,
-    predictions: CanyonDebitPredictions?,
-    isLoadingPredictions: Boolean,
-    predictionError: String?,
-    onOpenPredictionInfo: () -> Unit,
-    onOpenDebits: () -> Unit,
-    seasonality: CanyonSeasonality?,
-    nearbyCanyons: List<NearbyCanyon>,
-    nearbyEstimates: Map<Int, DailyDebitPrediction>,
-    onNearbyCanyonClick: (Int) -> Unit,
-) {
-    if (detail.isLocated && !isAddedInApp) {
-        item(key = "prediction") {
-            CanyonDebitPredictionCard(
-                predictions = predictions,
-                isLoading = isLoadingPredictions,
-                error = predictionError,
-                onInfoClick = onOpenPredictionInfo,
-                weather = weather,
-            )
-        }
-    }
-    detail.debits.firstOrNull()?.takeIf { !isAddedInApp }?.let { latest ->
-        item(key = "latest_debit") { LatestDebitRow(debit = latest, onClick = onOpenDebits) }
-    }
-    // Measured, not estimated: a card of its own.
-    predictions?.measuredFlow?.takeIf { detail.isLocated && !isAddedInApp }?.let { flow ->
-        item(key = "river") { CanyonRiverCard(flow) }
-    }
-    if (detail.isLocated) {
-        item(key = "weather") {
-            CanyonWeatherCard(
-                weather = weather,
-                isLoading = isLoadingWeather,
-                error = weatherError,
-            )
-        }
-    } else {
-        item(key = "unlocated") { UnlocatedConditionsCard() }
-    }
-    seasonality?.takeIf { it.hasDescents }?.let { months ->
-        item(key = "season") { CanyonSeasonCard(seasonality = months, today = LocalDate.now()) }
-    }
-    if (edfStatusSourceUrl != null) {
-        item(key = "edf") {
-            CanyonEdfStatusCard(
-                status = edfStatus,
-                isLoading = isLoadingEdfStatus,
-                error = edfStatusError,
-                sourceUrl = edfStatusSourceUrl,
-            )
-        }
-    }
-    if (nearbyCanyons.isNotEmpty()) {
-        item(key = "nearby") {
-            NearbyCanyonsSection(nearby = nearbyCanyons, estimates = nearbyEstimates, onCanyonClick = onNearbyCanyonClick)
-        }
-    }
-}
-
-/** The last flow reported, in one line; the reports are in the Débits tab. */
+/** The level of the last report on the Débits tab, said in words to a screen reader. */
 @Composable
-private fun LatestDebitRow(debit: Debit, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag(TestTags.DETAIL_LATEST_DEBIT),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(modifier = Modifier.size(12.dp).background(debitLevelColor(debit.niveau), CircleShape))
-            Text(
-                text = stringResource(R.string.canyon_latest_debit, debitLevelLabel(debit.niveau), relativeDayPhrase(debit.date)),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+private fun LatestDebitDot(debit: Debit) {
+    val description = stringResource(R.string.canyon_latest_debit, debitLevelLabel(debit.niveau), relativeDayPhrase(debit.date))
+    Box(
+        modifier = Modifier
+            .size(9.dp)
+            .background(debitLevelColor(debit.niveau), CircleShape)
+            .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), CircleShape)
+            .testTag(TestTags.DETAIL_LATEST_DEBIT)
+            .semantics { contentDescription = description },
+    )
 }
 
 /** Offline, everything shown comes from the phone: said once here rather than as errors in each section. */
@@ -534,6 +472,7 @@ internal fun InlineLoadingBanner(text: String, modifier: Modifier = Modifier) {
 }
 
 private const val TABS_HEADER_KEY = "canyon_tabs"
+private const val RECENT_REPORT_DAYS = 14L
 
 /** The tab of [section]; photos and flow reports live on the site, so a canyon added in the app opens on its topo. */
 private fun initialTab(section: CanyonSection?, isAddedInApp: Boolean): Int = when (section) {

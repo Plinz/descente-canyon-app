@@ -13,8 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -68,66 +67,103 @@ import java.util.Locale
  * it is said with it.
  */
 @Composable
-internal fun CanyonRiverCard(flow: MeasuredRiverFlow, modifier: Modifier = Modifier) {
+internal fun CanyonRiverDetails(flow: MeasuredRiverFlow, modifier: Modifier = Modifier) {
     val locale = LocalLocale.current.platformLocale
     val shown = flow.shownFlowM3s ?: return
     val measuredAt = flow.measuredAt.takeIf { flow.flowM3s != null }
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(
-                        if (flow.isNeighbour) R.string.prediction_gauge_title_neighbour else R.string.prediction_gauge_title,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                measuredAt?.let {
-                    Text(
-                        text = measureTime(it, locale),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (measuredAt != null) {
-                        stringResource(R.string.prediction_gauge_now, formatFlow(shown, locale))
-                    } else {
-                        stringResource(R.string.prediction_gauge_yesterday, formatFlow(shown, locale))
-                    },
-                    style = if (measuredAt != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                flow.trend?.let { TrendPill(it) }
-            }
-            flow.position?.let { ZoneVerdict(it) }
-            flow.usualBand?.let { UsualVerdict(it) }
-            RiverChart(flow, Modifier.fillMaxWidth())
-            if (flow.zones.isEmpty() && flow.reports.isNotEmpty()) ReportsAtGauge(flow.reports, locale)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stationLine(flow, locale),
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(
+                    if (flow.isNeighbour) R.string.prediction_gauge_title_neighbour else R.string.prediction_gauge_title,
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            measuredAt?.let {
+                Text(
+                    text = measureTime(it, locale),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(noteRes(flow)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = if (measuredAt != null) {
+                    stringResource(R.string.prediction_gauge_now, formatFlow(shown, locale))
+                } else {
+                    stringResource(R.string.prediction_gauge_yesterday, formatFlow(shown, locale))
+                },
+                style = if (measuredAt != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = stringResource(sourceRes(flow.source)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            flow.trend?.let { TrendPill(it) }
+        }
+        RiverVerdict(flow)
+        RiverChart(flow, Modifier.fillMaxWidth())
+        if (flow.zones.isEmpty() && flow.reports.isNotEmpty()) ReportsAtGauge(flow.reports, locale)
+        Text(
+            text = stationLine(flow, locale),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text = stringResource(noteRes(flow)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(sourceRes(flow.source)),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The flow against the canyon's levels at the gauge, else against the gauge's usual days. */
+@Composable
+internal fun RiverVerdict(flow: MeasuredRiverFlow) {
+    flow.position?.let { ZoneVerdict(it) }
+    flow.usualBand?.let { UsualVerdict(it) }
+}
+
+/** The curve of [CanyonRiverDetails] in a thumbnail: the same scale and zone colours, no text. */
+@Composable
+internal fun RiverSparkline(flow: MeasuredRiverFlow, modifier: Modifier = Modifier) {
+    val points = flow.curvePoints()
+    if (points.size < 2) return
+    val lineColor = MaterialTheme.colorScheme.onSurface
+    val zones = flow.zones.map { Triple(it, dcFlowTextColor(it.low), dcFlowTextColor(it.high)) }
+    val scale = LogScale.of(points.map { it.flowM3s }, flow.zones)
+    val end = LocalDate.now()
+    val start = minOf(points.first().date, end.minusDays(MIN_CHART_DAYS))
+    Canvas(modifier = modifier) {
+        val inset = 3.dp.toPx()
+        fun y(value: Double) = size.height - inset - scale.fraction(value) * (size.height - 2 * inset)
+        val days = (end.toEpochDay() - start.toEpochDay()).coerceAtLeast(1)
+        fun x(date: LocalDate) = (size.width - inset) * (date.toEpochDay() - start.toEpochDay()) / days
+        zones.forEach { (zone, lowColor, highColor) ->
+            val zoneBottom = y(zone.fromM3s)
+            val zoneTop = zone.toM3s?.let(::y) ?: 0f
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(highColor.copy(alpha = ZONE_ALPHA), lowColor.copy(alpha = ZONE_ALPHA)),
+                    startY = zoneTop,
+                    endY = zoneBottom,
+                ),
+                topLeft = Offset(0f, zoneTop),
+                size = Size(size.width, (zoneBottom - zoneTop).coerceAtLeast(1f)),
             )
         }
+        val path = Path()
+        points.forEachIndexed { index, point ->
+            val follows = index > 0 && point.date.toEpochDay() - points[index - 1].date.toEpochDay() <= 1
+            if (follows) path.lineTo(x(point.date), y(point.flowM3s)) else path.moveTo(x(point.date), y(point.flowM3s))
+        }
+        drawPath(path, lineColor, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(lineColor, radius = inset, center = Offset(x(points.last().date), y(points.last().flowM3s)))
     }
 }
 
@@ -427,7 +463,7 @@ internal fun formatFlow(m3s: Double, locale: Locale): String {
 private fun formatTick(m3s: Double, locale: Locale): String =
     NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 3 }.format(m3s)
 
-private fun formatKm(km: Double, locale: Locale): String = NumberFormat.getNumberInstance(locale).apply {
+internal fun formatKm(km: Double, locale: Locale): String = NumberFormat.getNumberInstance(locale).apply {
     maximumFractionDigits = if (km < 10.0) 1 else 0
 }.format(km)
 
