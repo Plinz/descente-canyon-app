@@ -44,8 +44,10 @@ import androidx.compose.ui.unit.sp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.FlowTrend
 import fr.descentecanyon.app.domain.model.FlowZone
+import fr.descentecanyon.app.domain.model.GaugeReport
 import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.RiverGaugeSource
+import fr.descentecanyon.app.domain.model.UsualBand
 import fr.descentecanyon.app.domain.model.ZonePosition
 import fr.descentecanyon.app.ui.components.debitRangeWord
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -59,9 +61,11 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
- * The flow measured on the canyon's river: the latest value (or yesterday's mean) with its trend,
- * then the days before as a curve over the flows of each level reported on the canyon, and the
- * gauge. A river flow, never the canyon's: it is said with it.
+ * The flow measured on the canyon's river, or on a neighbouring one: the latest value (or
+ * yesterday's mean) with its trend, then the days before as a curve over the flows of each level
+ * reported on the canyon, and the gauge. Without such levels, how the flow compares with the
+ * gauge's usual days and what it measured on the latest reports. A river flow, never the canyon's:
+ * it is said with it.
  */
 @Composable
 internal fun CanyonRiverCard(flow: MeasuredRiverFlow, modifier: Modifier = Modifier) {
@@ -77,7 +81,9 @@ internal fun CanyonRiverCard(flow: MeasuredRiverFlow, modifier: Modifier = Modif
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.prediction_gauge_title),
+                    text = stringResource(
+                        if (flow.isNeighbour) R.string.prediction_gauge_title_neighbour else R.string.prediction_gauge_title,
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -104,15 +110,15 @@ internal fun CanyonRiverCard(flow: MeasuredRiverFlow, modifier: Modifier = Modif
                 flow.trend?.let { TrendPill(it) }
             }
             flow.position?.let { ZoneVerdict(it) }
+            flow.usualBand?.let { UsualVerdict(it) }
             RiverChart(flow, Modifier.fillMaxWidth())
+            if (flow.zones.isEmpty() && flow.reports.isNotEmpty()) ReportsAtGauge(flow.reports, locale)
             Text(
                 text = stationLine(flow, locale),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                text = stringResource(
-                    if (flow.zones.isNotEmpty()) R.string.prediction_gauge_note else R.string.prediction_gauge_note_no_ranges,
-                ),
+                text = stringResource(noteRes(flow)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -178,6 +184,62 @@ private fun ZoneVerdict(position: ZonePosition) {
         },
         style = MaterialTheme.typography.bodyMedium,
     )
+}
+
+/** Against the gauge's own days, in words only: the level colours are those of the canyon's reports. */
+@Composable
+private fun UsualVerdict(band: UsualBand) {
+    val text = when (band) {
+        UsualBand.VERY_LOW -> R.string.river_usual_very_low
+        UsualBand.LOW -> R.string.river_usual_low
+        UsualBand.USUAL -> R.string.river_usual_usual
+        UsualBand.HIGH -> R.string.river_usual_high
+        UsualBand.VERY_HIGH -> R.string.river_usual_very_high
+    }
+    val high = band == UsualBand.HIGH || band == UsualBand.VERY_HIGH
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = if (high) FontWeight.Bold else null,
+        color = if (high) LocalDcColors.current.warning else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+@Composable
+private fun ReportsAtGauge(reports: List<GaugeReport>, locale: Locale) {
+    val dayFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = stringResource(R.string.river_reports_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        reports.forEach { report ->
+            val level = debitRangeWord(report.level).replaceFirstChar { it.titlecase(locale) }
+            val text = stringResource(
+                R.string.river_reports_line,
+                dayFormat.format(report.date),
+                level,
+                formatFlow(report.flowM3s, locale),
+            )
+            val color = dcFlowTextColor(report.level)
+            Text(
+                text = buildAnnotatedString {
+                    append(text)
+                    val start = text.indexOf(level)
+                    if (start >= 0) addStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold), start, start + level.length)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+private fun noteRes(flow: MeasuredRiverFlow): Int = when {
+    flow.isNeighbour && flow.zones.isNotEmpty() -> R.string.prediction_gauge_note_neighbour
+    flow.isNeighbour -> R.string.prediction_gauge_note_neighbour_no_ranges
+    flow.zones.isNotEmpty() -> R.string.prediction_gauge_note
+    else -> R.string.prediction_gauge_note_no_ranges
 }
 
 /**
@@ -318,9 +380,17 @@ internal data class LogScale(val low: Double, val high: Double) {
 @Composable
 private fun stationLine(flow: MeasuredRiverFlow, locale: Locale): String {
     val km = flow.kmDownstream
+    val away = flow.neighbourKm
     return when {
+        flow.isNeighbour && away != null ->
+            stringResource(R.string.prediction_gauge_station_neighbour_km, flow.stationName, formatKm(away, locale))
+
+        flow.isNeighbour -> stringResource(R.string.prediction_gauge_station_neighbour, flow.stationName)
+
         flow.isUpstream -> stringResource(R.string.prediction_gauge_station_upstream, flow.stationName)
+
         km != null -> stringResource(R.string.prediction_gauge_station_downstream_km, flow.stationName, formatKm(km, locale))
+
         else -> stringResource(R.string.prediction_gauge_station_downstream, flow.stationName)
     }
 }

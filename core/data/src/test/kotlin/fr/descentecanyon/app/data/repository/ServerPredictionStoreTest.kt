@@ -9,6 +9,7 @@ import fr.descentecanyon.app.domain.model.FlowZone
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.RiverGaugeSource
+import fr.descentecanyon.app.domain.model.UsualBand
 import fr.descentecanyon.app.domain.model.ZonePosition
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -216,6 +217,27 @@ class ServerPredictionStoreTest {
         assertEquals(RiverGaugeSource.HUBEAU, ServerPredictionStore.gaugeSourceOf(null))
         // A gauge this app cannot credit is not shown.
         assertNull(ServerPredictionStore.gaugeSourceOf("other"))
+    }
+
+    @Test
+    fun `a neighbouring river without zones comes with the usual flows and the reports`() {
+        val day = LocalDate.parse("2026-11-20").toEpochDay()
+        val gauge = """
+            {"code":"V1237410","source":"hubeau","name":"Le Laudon","river":"Le Laudon","kind":"neighbour","km":5.2,
+             "q":6.0,"at":${Instant.parse("2026-11-25T09:30:00Z").epochSecond},"usual":[0.4,0.8,3.0,5.0],
+             "reports":[[$day,"CORRECT",1.2],[${day + 2},"GROS",4.5],[${day + 3},"UNKNOWN",4.5]]}
+        """.trimIndent()
+        val canyon = json.decodeFromString(ServerCanyonPredictionDto.serializer(), """{"tz":"Europe/Paris","nearGauge":$gauge}""")
+        val flow = checkNotNull(
+            ServerPredictionStore.measuredFlowOf(checkNotNull(canyon.nearGauge), Instant.parse(MORNING), Instant.parse(MORNING)),
+        )
+        assertTrue(flow.isNeighbour)
+        assertEquals(5.2, flow.neighbourKm)
+        assertNull(flow.kmDownstream)
+        assertEquals(UsualBand.VERY_HIGH, flow.usualBand)
+        // Newest first, a level this app does not know left out.
+        assertEquals(listOf(NiveauDebit.GROS, NiveauDebit.CORRECT), flow.reports.map { it.level })
+        assertEquals(LocalDate.parse("2026-11-22"), flow.reports.first().date)
     }
 
     @Test

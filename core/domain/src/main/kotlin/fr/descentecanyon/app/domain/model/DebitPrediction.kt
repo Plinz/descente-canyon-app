@@ -188,9 +188,10 @@ data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int,
 }
 
 /**
- * The discharge measured at a gauge on the canyon's own river, downstream of the canyon or inside
- * its catchment: a river flow, not the canyon's. It is read against [zones], the flows at the gauge
- * of the levels reported on this canyon.
+ * The discharge measured at a river gauge: on the canyon's own river, downstream of the canyon or
+ * inside its catchment, or else on a neighbouring river whose flow follows the canyon's reports
+ * ([isNeighbour]). A river flow, never the canyon's. It is read against [zones], the flows at the
+ * gauge of the levels reported on this canyon, or without them against [usual] and [reports].
  */
 data class MeasuredRiverFlow(
     val stationName: String,
@@ -212,6 +213,13 @@ data class MeasuredRiverFlow(
     val history: List<DailyFlow> = emptyList(),
     /** Who measures it, credited under the measure. */
     val source: RiverGaugeSource = RiverGaugeSource.HUBEAU,
+    /** The gauge is on another river than the canyon's. */
+    val isNeighbour: Boolean = false,
+    /** Distance to that other river's gauge, as the crow flies. */
+    val neighbourKm: Double? = null,
+    val usual: UsualFlows? = null,
+    /** The canyon's latest reports and the gauge on their day, newest first. */
+    val reports: List<GaugeReport> = emptyList(),
 ) {
     /** The flow compared: the latest measure, else yesterday's mean. */
     val shownFlowM3s: Double? get() = flowM3s ?: yesterdayMeanM3s
@@ -226,6 +234,13 @@ data class MeasuredRiverFlow(
                 now * TREND_RATIO <= before -> FlowTrend.FALLING
                 else -> FlowTrend.STEADY
             }
+        }
+
+    /** How [shownFlowM3s] compares with the gauge's own days, null with zones, which say more. */
+    val usualBand: UsualBand?
+        get() {
+            val flow = shownFlowM3s ?: return null
+            return usual?.takeIf { zones.isEmpty() }?.bandOf(flow)
         }
 
     /** Where [shownFlowM3s] falls among [zones], null without zones. */
@@ -246,6 +261,22 @@ data class MeasuredRiverFlow(
 }
 
 enum class FlowTrend { RISING, FALLING, STEADY }
+
+/** The flows 10, 25, 75 and 90 % of a gauge's days stay under, in m³/s. */
+data class UsualFlows(val veryLowM3s: Double, val lowM3s: Double, val highM3s: Double, val veryHighM3s: Double) {
+    fun bandOf(flowM3s: Double): UsualBand = when {
+        flowM3s < veryLowM3s -> UsualBand.VERY_LOW
+        flowM3s < lowM3s -> UsualBand.LOW
+        flowM3s <= highM3s -> UsualBand.USUAL
+        flowM3s <= veryHighM3s -> UsualBand.HIGH
+        else -> UsualBand.VERY_HIGH
+    }
+}
+
+enum class UsualBand { VERY_LOW, LOW, USUAL, HIGH, VERY_HIGH }
+
+/** A report of the canyon and the flow at the gauge that day. */
+data class GaugeReport(val date: LocalDate, val level: NiveauDebit, val flowM3s: Double)
 
 enum class RiverGaugeSource { HUBEAU, SAIH_EBRO, BAFU, ACA, ARPA_PIEMONTE, ARPA_LOMBARDIA, ARSO, SAIH_GUADALQUIVIR, HIDROSUR }
 

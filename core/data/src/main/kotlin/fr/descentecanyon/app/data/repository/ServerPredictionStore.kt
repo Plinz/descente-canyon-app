@@ -15,10 +15,12 @@ import fr.descentecanyon.app.domain.model.DebitLiveCheckHorizon
 import fr.descentecanyon.app.domain.model.DebitPredictionBasis
 import fr.descentecanyon.app.domain.model.DebitPredictionReliability
 import fr.descentecanyon.app.domain.model.FlowZone
+import fr.descentecanyon.app.domain.model.GaugeReport
 import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.RiverGaugeSource
+import fr.descentecanyon.app.domain.model.UsualFlows
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -33,10 +35,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /**
  * The debit estimates the server computed for every canyon, kept as downloaded (gzipped JSON,
@@ -149,6 +155,8 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         /** A river measure older than this is not shown as the current flow. */
         val MEASURE_MAX_AGE: Duration = Duration.ofHours(12)
 
+        private const val USUAL_VALUES = 4
+
         /** A file estimates today and the next two days: after that it has nothing left to show. */
         val KEPT_MAX_AGE: Duration = Duration.ofDays(2)
 
@@ -174,7 +182,9 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 isFromCache = !current,
                 basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
-                measuredFlow = (canyon.flowGauge ?: canyon.riverGauge ?: canyon.gauge)?.let { measuredFlowOf(it, computedAt, now) },
+                measuredFlow = (canyon.nearGauge ?: canyon.flowGauge ?: canyon.riverGauge ?: canyon.gauge)?.let {
+                    measuredFlowOf(it, computedAt, now)
+                },
             )
         }
 
@@ -195,14 +205,32 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 stationName = gauge.name,
                 river = gauge.river?.takeIf { it.isNotBlank() },
                 isUpstream = gauge.kind == "upstream",
-                kmDownstream = gauge.km?.takeIf { gauge.kind != "upstream" },
+                kmDownstream = gauge.km?.takeIf { gauge.kind == "downstream" },
+                isNeighbour = gauge.kind == "neighbour",
+                neighbourKm = gauge.km?.takeIf { gauge.kind == "neighbour" },
                 flowM3s = flow,
                 measuredAt = measuredAt.takeIf { flow != null },
                 flow24hBeforeM3s = gauge.q24h.takeIf { flow != null },
                 yesterdayMeanM3s = yesterday,
                 zones = zonesOf(gauge.zones),
                 history = historyOf(gauge),
+                usual = usualOf(gauge.usual),
+                reports = gauge.reports.mapNotNull(::reportOf).sortedByDescending { it.date },
             )
+        }
+
+        private fun usualOf(values: List<Double>): UsualFlows? {
+            if (values.size != USUAL_VALUES || values.any { !it.isFinite() || it < 0.0 } || values != values.sorted()) return null
+            return UsualFlows(values[0], values[1], values[2], values[3])
+        }
+
+        /** `[epoch day, level, m³/s]`, null for a row this app cannot read. */
+        private fun reportOf(row: JsonArray): GaugeReport? {
+            val day = (row.getOrNull(0) as? JsonPrimitive)?.longOrNull ?: return null
+            val name = (row.getOrNull(1) as? JsonPrimitive)?.contentOrNull
+            val level = ORDINAL_DEBIT_LEVELS.firstOrNull { it.name == name } ?: return null
+            val flow = (row.getOrNull(2) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+            return GaugeReport(LocalDate.ofEpochDay(day), level, flow)
         }
 
         private fun zonesOf(zones: List<ServerFlowZoneDto>): List<FlowZone> = zones.mapNotNull { zone ->

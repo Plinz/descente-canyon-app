@@ -224,6 +224,8 @@ data class ServerCanyonPredictionDto(
     val riverGauge: ServerRiverGaugeDto? = null,
     /** A gauge of a later source (BAFU, ACA, ARPA Piemonte): apps up to 3.5.x credit SAIH Ebro or Hub'Eau for [riverGauge]. */
     val flowGauge: ServerRiverGaugeDto? = null,
+    /** A neighbouring river or a later source: apps up to 3.6.0 would present it wrongly under the other fields. */
+    val nearGauge: ServerRiverGaugeDto? = null,
 )
 
 /** A river gauge of a canyon (server river_gauges.RiverGauges.published), flows in m³/s. */
@@ -237,9 +239,9 @@ data class ServerRiverGaugeDto(
     val source: String? = null,
     val name: String,
     val river: String? = null,
-    /** "downstream" or "upstream" (inside the catchment). */
+    /** "downstream", "upstream" (inside the catchment) or "neighbour" (another river whose flow follows the reports). */
     val kind: String,
-    /** Distance along the rivers from the canyon's exit, when downstream. */
+    /** From the canyon's exit: along the rivers when downstream, as the crow flies for a neighbour. */
     val km: Double? = null,
     val areaRatio: Double? = null,
     /** Latest measure and its epoch second. */
@@ -253,6 +255,10 @@ data class ServerRiverGaugeDto(
     /** Epoch day of the first value of [history]: daily means up to yesterday (UTC). */
     val historyFrom: Long? = null,
     val history: List<Double?> = emptyList(),
+    /** Without zones: the flows 10, 25, 75 and 90 % of the gauge's days stay under. */
+    val usual: List<Double> = emptyList(),
+    /** Without zones: `[epoch day, level, m³/s]` of the canyon's latest reports and the gauge that day. */
+    val reports: List<kotlinx.serialization.json.JsonArray> = emptyList(),
 )
 
 /** Levels [low] to [high] (SEC..CRUE) between [from] and [to] m³/s, [to] absent when it reaches the flood. */
