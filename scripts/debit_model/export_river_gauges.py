@@ -15,13 +15,18 @@ features (river_gauges.py) and what the app shows next to the estimate.
   (``ranges``: quartiles and median in m³/s, levels with at least ``MIN_RANGE_REPORTS`` reports,
   read by apps up to 3.5.x) and the flow ``zones`` of the levels the gauge tells apart
   (``gauge_zones.py``);
-* ``show``: whether the app shows the gauge. Not when the gauge is regulated all year (Hub'Eau
+* ``display``: what the app shows, canyon by canyon (``display_gauges.py``): up to three gauges in
+  order of preference, of the canyon's stream or of a neighbouring river, with their zones or, without
+  zones, the last reports and their flow. A gauge only shown has its station here too, and each
+  station its ``usual`` flows (percentiles ``USUAL_PERCENTILES`` of its daily means);
+* ``show`` (``canyons``, read by servers built before ``display``): whether to show the model's gauge. Not when the gauge is regulated all year (Hub'Eau
   influence 3 or 4) or when the canyon's reports disagree with it (``MIN_SHOWN_RHO`` on at least
   ``MIN_AGREEMENT_REPORTS`` reports); the ranges and zones only when they agree with it, canyon by
   canyon (``gauge_zones.py``).
 
+    PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_hubeau.py --realtime
     PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py \\
-        --dataset-dir build/debit-model/dataset-v10
+        --dataset-dir build/debit-model/dataset-v14e
 """
 from __future__ import annotations
 
@@ -33,8 +38,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import display_gauges as D
 import features as F
 import gauge_zones as Z
+import link_river_gauges as L
 import river_gauges as RG
 
 MIN_RANGE_REPORTS = 3
@@ -44,6 +51,7 @@ HIDDEN_RHO = 0.15
 REGULATED = (3, 4)
 # Last days of each series, whatever the reports: those after the dataset's (``recent``).
 RECENT_DAYS = 120
+USUAL_PERCENTILES = (10, 25, 75, 90)
 
 
 # Name the server and the app know a network by, when it is not the one of the links.
@@ -65,6 +73,67 @@ def extra_station_fields(root: Path = Path("build/debit-model")) -> dict[str, di
     return fields
 
 
+def station_entry(gauge: D.Gauge, provider_fields: dict, climatology: dict) -> dict:
+    """A gauge of the asset, whether the model reads it or only the app shows it."""
+    s = gauge.series
+    known = np.exp(s.log_q[np.isfinite(s.log_q)])
+    return {**provider_fields, "label": gauge.label, "river": gauge.river, "latitude": round(gauge.latitude, 5),
+            "longitude": round(gauge.longitude, 5), "influence": gauge.influence,
+            "seriesEnd": F.from_epoch_day(int(s.days[-1])).isoformat(),
+            "recentStart": int(s.days[-RECENT_DAYS]),
+            "recent": [None if math.isnan(v) else round(float(v), 4) for v in s.log_q[-RECENT_DAYS:]],
+            "usual": [round(float(v), 3) for v in np.percentile(known, USUAL_PERCENTILES)],
+            **climatology}
+
+
+def display_gauges_of(series_dirs: dict[str, Path], sites: dict[str, list[dict]], realtime: set[str] | None) -> dict[str, D.Gauge]:
+    """Every gauge fit to be shown: a year of daily means or more, still measuring (Hub'Eau: a
+    real-time discharge, in [realtime] when known)."""
+    gauges: dict[str, D.Gauge] = {}
+    for provider, found in sites.items():
+        for site in found:
+            code = site["code"]
+            if provider == "hubeau" and realtime is not None and code not in realtime:
+                continue
+            path = series_dirs[provider] / RG.series_file(provider, code)
+            if not path.exists():
+                continue
+            payload = json.loads(path.read_text())
+            if len(payload.get("dates") or []) < D.MIN_SERIES_DAYS or payload["dates"][-1] < RG.ACTIVE_SINCE:
+                continue
+            gauges[code] = D.Gauge(code, provider, site["label"], site["river"], site["latitude"], site["longitude"],
+                                   site["area"], site["influence"], RG.Series(payload["dates"], payload["q"]))
+    return gauges
+
+
+def sites_by_network(root: Path) -> dict[str, list[dict]]:
+    """Provider -> its gauges with a position and a basin area, as the linker reads them."""
+    hubeau = root / "hubeau/sites.json"
+    sites = {"hubeau": L.hubeau_sites(hubeau) + L.hubeau_sites(hubeau, (L.REUNION_REGION,)),
+             "saih": L.saih_sites(root / "saih/sites.json"),
+             "bafu": L.area_sites(root / "bafu/sites.json"),
+             "aca": L.area_sites(root / "aca/sites.json")}
+    for provider, (folder, prefix, _, _) in RG.EXTRA_NETWORKS.items():
+        sites[provider] = [{**s, "code": prefix + str(s["code"])} for s in L.area_sites(root / folder / "sites.json")]
+    return sites
+
+
+def canyon_places(canyons: Path, watersheds: Path, geo_points: Path) -> dict[int, tuple[tuple[float, float], float]]:
+    """Canyon -> its exit (else another point) and catchment area, 0 when unknown."""
+    areas = {int(w["canyonId"]): float(w.get("upstreamCatchmentAreaKm2") or 0) for w in json.loads(watersheds.read_text())}
+    points: dict[int, dict[str, tuple[float, float]]] = {}
+    for p in json.loads(geo_points.read_text()):
+        if p.get("latitude") is not None:
+            points.setdefault(p["canyonId"], {})[p["type"]] = (p["latitude"], p["longitude"])
+    places = {}
+    for canyon in json.loads(canyons.read_text()):
+        found = points.get(canyon["id"])
+        if found:
+            ref = next((found[t] for t in L.EXIT_POINTS if t in found), next(iter(found.values())))
+            places[canyon["id"]] = (ref, areas.get(canyon["id"], 0.0))
+    return places
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--links", default="build/debit-model/river-gauges/links.json")
@@ -75,12 +144,18 @@ def main() -> None:
     parser.add_argument("--aca-series-dir", default="build/debit-model/aca/series")
     parser.add_argument("--aca-sites", default="build/debit-model/aca/sites.json")
     parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
+    parser.add_argument("--display-links", help="links to show from (default: --links), with the networks the model does not read")
+    parser.add_argument("--realtime", default="build/debit-model/hubeau/realtime.json")
+    parser.add_argument("--regulation", default="modele_statistique/canyon_flow_regulation.json")
+    parser.add_argument("--canyons", default="offline-data/full/room-import/canyons.json")
+    parser.add_argument("--watersheds", default="offline-data/full/room-import/watersheds.json")
+    parser.add_argument("--geo-points", default="offline-data/full/room-import/geo_points.json")
     parser.add_argument("--output", default="modele_statistique/river_gauges.json")
     args = parser.parse_args()
 
-    links, stations, series = RG.load(Path(args.links), {"hubeau": Path(args.series_dir), "saih": Path(args.saih_series_dir),
-                                                         "bafu": Path(args.bafu_series_dir), "aca": Path(args.aca_series_dir),
-                                                         **RG.extra_series_dirs()})
+    series_dirs = {"hubeau": Path(args.series_dir), "saih": Path(args.saih_series_dir), "bafu": Path(args.bafu_series_dir),
+                   "aca": Path(args.aca_series_dir), **RG.extra_series_dirs()}
+    links, stations, series = RG.load(Path(args.links), series_dirs)
     extra_fields = extra_station_fields()
     saih_signals = {site["code"]: site.get("signal") for site in json.loads(Path(args.saih_sites).read_text())} \
         if Path(args.saih_sites).exists() else {}
@@ -91,25 +166,25 @@ def main() -> None:
     base = pd.read_pickle(Path(args.dataset_dir) / "base.pkl")[["canyonId", "day", "rank"]]
     labels = {int(c): list(zip(g["day"], g["rank"])) for c, g in base.groupby("canyonId")}
 
+    def provider_fields(code: str, provider: str) -> dict:
+        if provider in RG.EXTRA_NETWORKS:
+            return {**extra_fields.get(code, {}), "provider": SERVED_PROVIDERS.get(provider, provider)}
+        return {"saih": {"provider": "saih", "signal": saih_signals.get(code)},
+                "bafu": {"provider": "bafu"},
+                "aca": {"provider": "aca", "variable": aca_variables.get(code)}}.get(provider, {})
+
     out_stations = {}
     out_canyons = {}
+    model_entries = {}  # what the app shows of the model's gauge, when it shows it
     shown = with_zones = 0
     for canyon_id, link in sorted(links.items()):
         code = link["code"]
         s = series[code]
         if code not in out_stations:
             entry = next(b for b in raw[str(canyon_id)] if b["code"] == code)
-            provider = {"saih": {"provider": "saih", "signal": saih_signals.get(code)},
-                        "bafu": {"provider": "bafu"},
-                        "aca": {"provider": "aca", "variable": aca_variables.get(code)}}.get(entry.get("provider"), {})
-            if entry.get("provider") in RG.EXTRA_NETWORKS:
-                provider = {**extra_fields.get(code, {}), "provider": SERVED_PROVIDERS.get(entry["provider"], entry["provider"])}
-            out_stations[code] = {**provider, "label": entry["label"], "river": entry["river"], "latitude": round(entry["latitude"], 5),
-                                  "longitude": round(entry["longitude"], 5), "influence": entry["influence"],
-                                  "seriesEnd": F.from_epoch_day(int(s.days[-1])).isoformat(),
-                                  "recentStart": int(s.days[-RECENT_DAYS]),
-                                  "recent": [None if math.isnan(v) else round(float(v), 4) for v in s.log_q[-RECENT_DAYS:]],
-                                  **stations[code].to_json()}
+            gauge = D.Gauge(code, entry.get("provider", "hubeau"), entry["label"], entry["river"], entry["latitude"],
+                            entry["longitude"], entry["areaG"], entry["influence"], s)
+            out_stations[code] = station_entry(gauge, provider_fields(code, gauge.provider), stations[code].to_json())
         history = histories.get(canyon_id, [])
         flows = {}
         for day, _ in history[-RG.KNN_REPORTS:]:
@@ -143,6 +218,38 @@ def main() -> None:
             "agreement": {"count": count, "rho": rho, "auc": agreement.get("auc")},
             "show": show, "ranges": ranges if zones else {}, "zones": zones, "flows": flows,
         }
+        if show:
+            rows = [(int(day), int(rank), math.exp(s.at(int(day)))) for day, rank in sorted(labels.get(canyon_id, []))
+                    if not math.isnan(s.at(int(day)))]
+            model_entries[canyon_id] = D.entry({"kind": link["kind"], "areaKm2": link["areaC"], "pathKm": link.get("pathKm"),
+                                                "distKm": link.get("distKm")}, code, link["areaG"], rows, zones,
+                                               ranges if zones else {})
+    # What the app shows: the canyon's stream first, else a neighbouring river.
+    realtime_path = Path(args.realtime)
+    realtime = set(json.loads(realtime_path.read_text())) if realtime_path.exists() else None
+    shown_gauges = display_gauges_of(series_dirs, sites_by_network(Path("build/debit-model")), realtime)
+    display_links = json.loads(Path(args.display_links or args.links).read_text())
+    regulated_canyons = {int(c) for c in json.loads(Path(args.regulation).read_text())["canyons"]}
+    places = canyon_places(Path(args.canyons), Path(args.watersheds), Path(args.geo_points))
+    everywhere = list(shown_gauges.values())
+    out_display = {}
+    for canyon_id, (position, area) in sorted(places.items()):
+        reports = [(int(day), int(rank)) for day, rank in labels.get(canyon_id, [])]
+        model = links.get(canyon_id)
+        first = model_entries.get(canyon_id)
+        entries = D.own_stream(display_links.get(str(canyon_id), []), shown_gauges, reports, first=first,
+                               skip=model["code"] if model and first is None else None)
+        if not entries and canyon_id not in regulated_canyons:
+            entries = D.neighbours(position, area, everywhere, reports)
+        if not entries:
+            continue
+        out_display[str(canyon_id)] = entries
+        for entry in entries:
+            code = entry["code"]
+            if code not in out_stations:
+                gauge = shown_gauges[code]
+                climatology = RG.Station.from_series(code, gauge.area_km2, gauge.series.days, gauge.series.log_q).to_json()
+                out_stations[code] = station_entry(gauge, provider_fields(code, gauge.provider), climatology)
     providers = {s.get("provider", "hubeau") for s in out_stations.values()}
     credits = [
         ("hubeau", "Hub'Eau hydrométrie (Etalab Licence Ouverte 2.0)"),
@@ -154,10 +261,14 @@ def main() -> None:
         "source": ", ".join([text for key, text in credits if key in providers] + ["liens OpenStreetMap (ODbL)"]),
         "stations": out_stations,
         "canyons": out_canyons,
+        "display": out_display,
     }
     Path(args.output).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, shown {shown}, with zones {with_zones}, "
+    first = [entries[0] for entries in out_display.values()]
+    print(f"{len(out_canyons)} canyons, {len(out_stations)} gauges, model gauge shown {shown}, with zones {with_zones}, "
           f"{Path(args.output).stat().st_size / 1e6:.2f} MB")
+    print(f"display: {len(first)} canyons ({sum(e['kind'] == D.NEIGHBOUR for e in first)} on a neighbouring river), "
+          f"with zones {sum(bool(e['zones']) for e in first)}")
 
 
 if __name__ == "__main__":

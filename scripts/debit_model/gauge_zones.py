@@ -4,7 +4,8 @@ between which flows (``export_river_gauges.py``, drawn behind the measured curve
 Checked canyon by canyon on its reports, because a gauge outside the canyon does not always
 follow them:
 
-* a level counts with at least ``MIN_ZONE_REPORTS`` reports;
+* a level counts with at least ``MIN_ZONE_REPORTS`` reports, or ``FEW_ZONE_REPORTS`` when that gives
+  no zone;
 * two neighbouring levels the gauge does not tell apart (medians out of order, a higher report
   with a higher flow less than ``MIN_SEPARATION`` of the time, or a difference that chance
   explains) are one zone;
@@ -18,6 +19,7 @@ import math
 import numpy as np
 
 MIN_ZONE_REPORTS = 5
+FEW_ZONE_REPORTS = 4
 MIN_SEPARATION = 0.65
 # Mann-Whitney z of the separation of two neighbouring levels: below, chance explains it.
 MIN_SEPARATION_Z = 2.0
@@ -61,8 +63,12 @@ def _concordance(reports: list[tuple[int, float]], groups: list[list[int]]) -> f
 def level_groups(reports: list[tuple[int, float]]) -> list[list[int]]:
     """Ranks of the zones, lowest first, of [reports] ``(rank, flow m³/s)`` oldest first; empty
     when the gauge does not follow them."""
+    return _groups(reports, MIN_ZONE_REPORTS) or _groups(reports, FEW_ZONE_REPORTS)
+
+
+def _groups(reports: list[tuple[int, float]], minimum: int) -> list[list[int]]:
     groups = [[rank] for rank in range(SEC_RANK, FLOOD_RANK + 1)
-              if sum(r == rank for r, _ in reports) >= MIN_ZONE_REPORTS]
+              if sum(r == rank for r, _ in reports) >= minimum]
     while len(groups) >= 2:
         flows = [_flows_of(reports, group) for group in groups]
         scores = [_separation(low, high) for low, high in zip(flows, flows[1:])]

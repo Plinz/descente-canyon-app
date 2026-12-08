@@ -127,6 +127,52 @@ def test_a_gauge_not_shown_still_feeds_the_model(tmp_path):
     assert gauges.log_flows(2223)
 
 
+def add_display(repo, entries):
+    asset = repo / "modele_statistique" / "river_gauges.json"
+    payload = json.loads(asset.read_text())
+    payload["stations"]["SILENT"] = {**payload["stations"][CODE], "label": "Silent"}
+    payload["stations"][CODE]["usual"] = [0.5, 1.0, 4.0, 9.0]
+    payload["display"] = {"2223": entries, "7": [dict(entries[-1], kind="neighbour", areaKm2=0.0, distKm=12.5, pathKm=None)]}
+    asset.write_text(json.dumps(payload))
+
+
+def shown_entry(code, **fields):
+    return {"code": code, "kind": "downstream", "areaKm2": 100.0, "gaugeAreaKm2": 260.0, "pathKm": 6.1, "distKm": 3.9,
+            "zones": [], "ranges": {}, **fields}
+
+
+def test_the_first_gauge_of_the_display_that_measures_is_published(tmp_path):
+    write_asset(tmp_path, show=False)
+    # 28 November is in the asset's reports; 1 December is measured by the server since.
+    november, december = RGS.epoch_day(datetime(2026, 11, 28).date()), RGS.epoch_day(datetime(2026, 12, 1).date())
+    add_display(tmp_path, [shown_entry("SILENT"), shown_entry(CODE, reports=[[november, 2, 1.25]])])
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    gauges.refresh(FakeHubEau(), NOW)
+    today = datetime(2026, 12, 2).date()
+
+    shown = gauges.published(2223, today, NOW, [(november, 2), (december, 3), (RGS.epoch_day(today), 4)])
+    assert shown["code"] == CODE
+    # Without zones: the usual flows, the asset's report and the later one with its day's flow.
+    assert shown["usual"] == [0.5, 1.0, 4.0, 9.0]
+    assert shown["reports"] == [[november, "CORRECT", 1.25], [december, "GROS", 5.0]]
+    # A neighbouring river: its distance as the crow flies, no area ratio without the canyon's area.
+    near = gauges.published(7, today, NOW)
+    assert near["kind"] == "neighbour" and near["km"] == 12.5 and near["areaRatio"] is None
+    # The canyon the display leaves out shows nothing.
+    assert gauges.published(1, today, NOW) is None
+
+
+def test_a_gauge_with_zones_needs_no_usual_flows_nor_reports(tmp_path):
+    write_asset(tmp_path)
+    zones = [{"low": "FILET", "high": "FILET", "from": 0.1, "to": 1.0}]
+    add_display(tmp_path, [shown_entry(CODE, zones=zones)])
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+    gauges.refresh(FakeHubEau(), NOW)
+
+    shown = gauges.published(2223, datetime(2026, 12, 2).date(), NOW)
+    assert shown["zones"] == zones and "usual" not in shown and "reports" not in shown
+
+
 def test_without_asset_nothing_is_read(tmp_path):
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
     calls = []

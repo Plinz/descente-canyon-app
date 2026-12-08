@@ -4,6 +4,9 @@
 2. for every canyon, the gauged sites within ``--radius-km``;
 3. validated daily mean discharge (QmnJ) of those sites since ``--start``.
 
+``--realtime`` only writes ``realtime.json``: the sites that published a discharge over the last
+24 hours (``export_river_gauges.py`` shows no silent gauge).
+
 Outputs (``--output-dir``): ``sites.json``, ``canyon_sites.json``, ``series/<code_site>.json``.
 Resumable: series already downloaded are skipped.
 """
@@ -13,6 +16,7 @@ import argparse
 import json
 import math
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from http_json import get_json
@@ -59,6 +63,21 @@ def canyon_points(geo_points_path: Path) -> dict[int, tuple[float, float]]:
     return output
 
 
+def realtime_sites() -> list[str]:
+    """Site codes with a real-time discharge over the last 24 hours, read half an hour every two
+    hours (the API refuses to page beyond a depth of rows)."""
+    first = datetime.now(timezone.utc) - timedelta(hours=24)
+    found: set[str] = set()
+    for hour in range(0, 24, 2):
+        start = first + timedelta(hours=hour)
+        rows = paginate(f"{API}/observations_tr", {
+            "grandeur_hydro": "Q", "date_debut_obs": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "date_fin_obs": (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "fields": "code_station,code_site", "size": 20000})
+        found.update(row.get("code_site") or row["code_station"][:8] for row in rows)
+    return sorted(found)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--geo-points", default="offline-data/full/room-import/geo_points.json")
@@ -69,10 +88,16 @@ def main() -> None:
     parser.add_argument("--delay-s", type=float, default=0.3)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--codes", help="JSON list of site codes to download as well (river gauge links)")
+    parser.add_argument("--realtime", action="store_true", help="only write realtime.json")
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir)
     (output_dir / "series").mkdir(parents=True, exist_ok=True)
+    if args.realtime:
+        found = realtime_sites()
+        (output_dir / "realtime.json").write_text(json.dumps(found))
+        print(f"sites with a real-time discharge: {len(found)}")
+        return
     sites_path = output_dir / "sites.json"
     if sites_path.exists():
         sites = json.loads(sites_path.read_text())

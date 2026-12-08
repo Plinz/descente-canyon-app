@@ -111,7 +111,8 @@ PROVIDER = "bafu"
 SOURCE = "BAFU"
 # Yesterday's mean from the hourly means while its daily mean is not published yet.
 HOURLY_SOURCE = "BAFU-H"
-CODES_PER_CALL = 100
+# The live feed gives up to 144 values a station over [LIVE_HOURS]: [MAX_ROWS] must hold a batch.
+CODES_PER_CALL = 50
 MAX_DAYS = 40
 MIN_DAY_HOURS = 18
 LIVE_HOURS = 12

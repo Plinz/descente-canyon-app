@@ -870,7 +870,7 @@ def _entry(context: _Context, inputs: CanyonInputs, today: date, located: W.Loca
     gauge = None
     if context.gauges is not None:
         today_utc = datetime.fromtimestamp(now, timezone.utc).date()
-        gauge = context.gauges.published(inputs.canyon_id, today_utc, now)
+        gauge = context.gauges.published(inputs.canyon_id, today_utc, now, inputs.history)
     return entry_of(
         target=context.catalog[inputs.canyon_id].target,
         timezone_name=located.timezone or "UTC",
@@ -903,11 +903,23 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
         ],
     }
     if gauge is not None:
-        # Apps up to 3.4.12 read "gauge" and credit Hub'Eau, apps up to 3.5.x read "riverGauge" and
-        # credit SAIH Ebro or Hub'Eau: the later sources go under "flowGauge".
-        source = gauge.get("source", "hubeau")
-        entry["gauge" if source == "hubeau" else "riverGauge" if source == "saih" else "flowGauge"] = gauge
+        entry[_gauge_field(gauge)] = gauge
     return entry
+
+
+# The sources app 3.6.0 can credit.
+_SOURCES_OF_3_6 = {"hubeau", "saih", "bafu", "aca", "arpap", "lombardia", "arso", "guadalquivir", "hidrosur"}
+
+
+def _gauge_field(gauge: dict[str, Any]) -> str:
+    """The field of a canyon's gauge, by the apps able to show it rightly: apps up to 3.4.12 read
+    "gauge" and credit Hub'Eau, apps up to 3.5.x also "riverGauge" and credit SAIH Ebro or Hub'Eau,
+    3.6.0 also "flowGauge" and takes any gauge for one of the canyon's own river. A neighbouring
+    river or a later source goes under "nearGauge", which they ignore."""
+    source = gauge.get("source", "hubeau")
+    if gauge.get("kind") == RGS.NEIGHBOUR or source not in _SOURCES_OF_3_6:
+        return "nearGauge"
+    return "gauge" if source == "hubeau" else "riverGauge" if source == "saih" else "flowGauge"
 
 
 # 5. Publication

@@ -1,8 +1,10 @@
 """Discharge of the river gauges linked to canyons: the store and the refresh of every network.
 
 ``modele_statistique/river_gauges.json`` (``scripts/debit_model/export_river_gauges.py``) lists the
-gauges, their climatology and last months of flow and, per canyon, the link and the gauge flow on
-its report days, up to the gauge's ``seriesEnd``. A gauge's ``provider`` (``hubeau`` when not given)
+gauges, their climatology and last months of flow and, per canyon, the model's link and the gauge flow
+on its report days, up to the gauge's ``seriesEnd`` (``canyons``), and what the app shows
+(``display``: gauges of the canyon's stream or of a neighbouring river, in order of preference, the
+first one that measures is published). A gauge's ``provider`` (``hubeau`` when not given)
 says which module reads it at each full run:
 
 * ``hubeau.py``: Hub'Eau hydrometry (France, open licence);
@@ -44,6 +46,10 @@ ASSET = Path("modele_statistique/river_gauges.json")
 REREAD_DAYS = 7
 # Daily means published before today, for the curve of the app.
 HISTORY_DAYS = 13
+# Reports published with their flow for a gauge without zones.
+SHOWN_REPORTS = 3
+LEVELS = ("SEC", "FILET", "CORRECT", "GROS", "TRES_GROS", "CRUE")
+NEIGHBOUR = "neighbour"
 MIN_FLOW_M3S = 0.001
 
 __all__ = ["RiverGauges", "Latest", "epoch_day", "log_flow"]
@@ -68,6 +74,8 @@ class RiverGauges:
         payload = json.loads(asset.read_text(encoding="utf-8")) if asset.exists() else {"stations": {}, "canyons": {}}
         self.stations: dict[str, dict] = payload["stations"]
         self.canyons: dict[str, dict] = payload["canyons"]
+        # None for an asset written before the app could show another gauge than the model's.
+        self.display: dict[str, list[dict]] | None = payload.get("display")
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path)
         self.db.executescript(
@@ -202,11 +210,24 @@ class RiverGauges:
             values.append(None if q is None else round(q, 3))
         return values
 
-    def published(self, canyon_id: int, today_utc: date, now: float) -> dict[str, Any] | None:
-        """What the app shows for the canyon (``gauge`` of its entry), None when not shown."""
+    def shown(self, canyon_id: int) -> list[dict]:
+        """The gauges the app may show for the canyon, preferred first."""
+        if self.display is not None:
+            return self.display.get(str(canyon_id), [])
         link = self.link(canyon_id)
-        if link is None or not link.get("show"):
-            return None
+        return [link] if link is not None and link.get("show") else []
+
+    def published(self, canyon_id: int, today_utc: date, now: float,
+                  reports: list[tuple[int, int]] | tuple = ()) -> dict[str, Any] | None:
+        """What the app shows for the canyon (``gauge`` of its entry): the first of its gauges that
+        measures, None when there is none. [reports]: the canyon's ``(epoch day, rank)``."""
+        for link in self.shown(canyon_id):
+            gauge = self._published_gauge(link, today_utc, now, reports)
+            if gauge is not None:
+                return gauge
+        return None
+
+    def _published_gauge(self, link: dict, today_utc: date, now: float, reports) -> dict[str, Any] | None:
         code = link["code"]
         station = self.stations[code]
         latest = self.latest(code)
@@ -216,14 +237,16 @@ class RiverGauges:
         yesterday = self.daily_m3s(code, epoch_day(today_utc) - 1)
         if latest is None and yesterday is None:
             return None
-        return {
+        kind, canyon_area = link["kind"], link.get("areaKm2")
+        gauge = {
             "code": code,
             "source": station.get("provider", "hubeau"),
             "name": station["label"],
             "river": station["river"],
-            "kind": link["kind"],
-            "km": link.get("pathKm") if link["kind"] == "downstream" else None,
-            "areaRatio": round(link["gaugeAreaKm2"] / link["areaKm2"], 2),
+            "kind": kind,
+            # Along the rivers when downstream, as the crow flies for a neighbouring river.
+            "km": link.get("pathKm") if kind == "downstream" else link.get("distKm") if kind == NEIGHBOUR else None,
+            "areaRatio": round(link["gaugeAreaKm2"] / canyon_area, 2) if canyon_area else None,
             "q": None if latest is None else round(latest.q_m3s, 3),
             "at": None if latest is None else latest.at,
             "q24h": None if latest is None or latest.q_24h_before is None else round(latest.q_24h_before, 3),
@@ -233,3 +256,19 @@ class RiverGauges:
             "historyFrom": epoch_day(today_utc) - HISTORY_DAYS,
             "history": self.history(code, epoch_day(today_utc) - HISTORY_DAYS, HISTORY_DAYS),
         }
+        if not gauge["zones"]:
+            # Without zones: what is usual at the gauge and what it measured on the latest reports.
+            gauge["usual"] = station.get("usual") or []
+            gauge["reports"] = self.reports_with_flow(link, epoch_day(today_utc), reports)
+        return gauge
+
+    def reports_with_flow(self, link: dict, today: int, reports) -> list[list]:
+        """``[epoch day, level, m³/s]`` of the latest reports, oldest first: those of the asset, then
+        the later ones whose day the gauge has since measured."""
+        found = [(int(day), int(rank), float(q)) for day, rank, q in link.get("reports") or []]
+        after = found[-1][0] if found else 0
+        later = sorted({(int(day), int(rank)) for day, rank in reports if after < day < today})
+        if later:
+            values = self.history(link["code"], later[0][0], later[-1][0] - later[0][0] + 1)
+            found += [(day, rank, values[day - later[0][0]]) for day, rank in later if values[day - later[0][0]] is not None]
+        return [[day, LEVELS[rank], q] for day, rank, q in found[-SHOWN_REPORTS:]]

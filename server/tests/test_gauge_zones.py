@@ -61,3 +61,9 @@ def test_no_zone_when_the_latest_reports_stopped_following():
 
     assert Z.zones(old, LEVELS)
     assert Z.zones(old + recent, LEVELS) == []
+
+
+def test_four_reports_make_a_zone_only_where_five_give_none():
+    zones = Z.zones(reports(r1=spread(0.2, 4), r2=spread(2.0, 4)), LEVELS)
+
+    assert [z["low"] for z in zones] == ["FILET", "CORRECT"]

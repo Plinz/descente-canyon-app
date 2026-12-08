@@ -126,7 +126,10 @@ def sources(fake: FakeOpenMeteo, pages: list[str], clock=lambda: NOW, hubeau: Fa
     gauges = hubeau or FakeHubEau()
 
     def fetch_json(url: str, params: dict) -> dict:
-        # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau.
+        # The river gauges of the repository's asset (river_gauges.json) are read from Hub'Eau, and
+        # those of Catalonia, which answer nothing here.
+        if url == J.RGS.ACA.API:
+            return []
         return gauges(url, params) if url.startswith(J.RGS.HUBEAU.API) else fake(url, params)
 
     return J.Sources(fetch_json=fetch_json, open_url=lambda url, if_modified_since=None: None, fetch_text=fetch_text, clock=clock, sleep=lambda s: None)
@@ -645,3 +648,9 @@ def test_gauges_of_other_sources_are_published_apart_from_hubeau_ones():
     # Apps up to 3.4.12 credit Hub'Eau for any "gauge".
     assert hubeau["gauge"]["code"] == "W2335210" and "riverGauge" not in hubeau
     assert saih["riverGauge"]["source"] == "saih" and "gauge" not in saih
+    # What an earlier app would present wrongly goes where it does not look.
+    near = J.entry_of(**common, gauge={"code": "W2335210", "source": "hubeau", "kind": "neighbour"})
+    later = J.entry_of(**common, gauge={"code": "E1", "source": "ehyd", "kind": "downstream"})
+    assert near["nearGauge"]["kind"] == "neighbour" and "gauge" not in near
+    assert later["nearGauge"]["source"] == "ehyd" and "flowGauge" not in later
+
