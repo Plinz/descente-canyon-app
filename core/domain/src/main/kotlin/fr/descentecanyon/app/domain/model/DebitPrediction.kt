@@ -278,7 +278,19 @@ enum class UsualBand { VERY_LOW, LOW, USUAL, HIGH, VERY_HIGH }
 /** A report of the canyon and the flow at the gauge that day. */
 data class GaugeReport(val date: LocalDate, val level: NiveauDebit, val flowM3s: Double)
 
-enum class RiverGaugeSource { HUBEAU, SAIH_EBRO, BAFU, ACA, ARPA_PIEMONTE, ARPA_LOMBARDIA, ARSO, SAIH_GUADALQUIVIR, HIDROSUR }
+enum class RiverGaugeSource {
+    HUBEAU,
+    SAIH_EBRO,
+    BAFU,
+    ACA,
+    ARPA_PIEMONTE,
+    ARPA_LOMBARDIA,
+    ARSO,
+    SAIH_GUADALQUIVIR,
+    HIDROSUR,
+    EHYD,
+    BOLZANO,
+}
 
 /**
  * The flows at the gauge that go with the levels [low] to [high] reported on the canyon (two or

@@ -60,16 +60,26 @@ EXTRA_NETWORKS = {
     "guadalquivir": ("saih-guadalquivir", "SAIHGQ_", "Espagne", "espagne"),
     "hidrosur": ("hidrosur", "HSURQ_", "Espagne", "espagne"),
 }
+# Networks the app shows and the model has never read, same tuples: the linker takes them with
+# ``--display`` only, so a new training does not pick them up untested.
+DISPLAY_NETWORKS = {
+    "ehyd": ("ehyd", "EHYD_", "Autriche", "autriche"),
+    "bolzano": ("bzq", "BZQ_", "Italie", "italie"),
+}
+ALL_NETWORKS = {**EXTRA_NETWORKS, **DISPLAY_NETWORKS}
+# Networks whose history stops at the yearbooks while their gauges still measure (``realtime`` in
+# their ``sites.json``).
+HISTORY_ONLY = ("ehyd",)
 
 
 def series_file(provider: str, code: str) -> str:
     """Name of the series file of a gauge [code] as the links give it (without the network's prefix)."""
-    network = EXTRA_NETWORKS.get(provider)
+    network = ALL_NETWORKS.get(provider)
     return f"{code.removeprefix(network[1]) if network else code}.json"
 
 
 def extra_series_dirs(root: Path = Path("build/debit-model")) -> dict[str, Path]:
-    return {provider: root / network[0] / "series" for provider, network in EXTRA_NETWORKS.items()}
+    return {provider: root / network[0] / "series" for provider, network in ALL_NETWORKS.items()}
 MIN_SERIES_DAYS = 3 * 365
 ACTIVE_SINCE = "2025-10-01"  # last published day of a gauge still in service (series end in October 2026)
 MIN_MONTH_DAYS = 60

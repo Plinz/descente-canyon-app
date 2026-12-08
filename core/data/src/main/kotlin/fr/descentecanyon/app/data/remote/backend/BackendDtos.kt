@@ -234,7 +234,7 @@ data class ServerRiverGaugeDto(
     val code: String,
     /**
      * "hubeau" (default), "saih" (SAIH Ebro), "bafu" (Swiss FOEN), "aca" (Catalan water agency), "arpap" (ARPA Piemonte),
-     * "lombardia", "arso" (Slovenia), "guadalquivir" or "hidrosur".
+     * "lombardia", "arso" (Slovenia), "guadalquivir", "hidrosur", "ehyd" (Austria) or "bolzano" (South Tyrol).
      */
     val source: String? = null,
     val name: String,

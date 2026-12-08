@@ -126,6 +126,8 @@ def main() -> None:
     parser.add_argument("--observations", default="build/debit-pipeline/descente-refresh-2026-10-13/valid_debit_observations.jsonl")
     parser.add_argument("--max-ratio", type=float, default=RG.MAX_AREA_RATIO)
     parser.add_argument("--max-km", type=float, default=RG.MAX_PATH_KM)
+    parser.add_argument("--display", action="store_true",
+                        help="also the networks only the app shows (river_gauges.DISPLAY_NETWORKS)")
     parser.add_argument("--output", default="build/debit-model/river-gauges/links.json")
     args = parser.parse_args()
 
@@ -149,7 +151,8 @@ def main() -> None:
         ("aca", area_sites(Path(args.aca_sites)), Path(args.aca_series_dir), args.saih_waterways,
          lambda c: "Espagne" in country_of(c)),
     ]
-    for provider, (folder, prefix, country, ways) in RG.EXTRA_NETWORKS.items():
+    extra = RG.ALL_NETWORKS if args.display else RG.EXTRA_NETWORKS
+    for provider, (folder, prefix, country, ways) in extra.items():
         sites = area_sites(Path("build/debit-model") / folder / "sites.json")
         networks.append((provider, [{**s, "code": prefix + str(s["code"])} for s in sites], Path("build/debit-model") / folder / "series",
                          f"build/debit-model/osm-rivers/{ways}-waterways.gpkg", lambda c, country=country: country in country_of(c)))
@@ -180,7 +183,7 @@ def main() -> None:
     links: dict[str, list[dict]] = {}
     stats = Counter()
     max_ratio = {"hubeau": args.max_ratio, "saih": args.saih_max_ratio, "bafu": args.bafu_max_ratio, "aca": args.aca_max_ratio,
-                 **{provider: RG.MAX_SAIH_AREA_RATIO for provider in RG.EXTRA_NETWORKS}}
+                 **{provider: RG.MAX_SAIH_AREA_RATIO for provider in RG.ALL_NETWORKS}}
     for provider, sites, _, waterways, linked_here in networks:
         if not sites or not Path(waterways).exists():
             continue

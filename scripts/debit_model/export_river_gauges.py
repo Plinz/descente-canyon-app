@@ -61,7 +61,7 @@ SERVED_PROVIDERS = {"piemonte": "arpap"}
 def extra_station_fields(root: Path = Path("build/debit-model")) -> dict[str, dict]:
     """Code of the links (with its network's prefix) -> what the network's files say of the gauge."""
     fields: dict[str, dict] = {}
-    for folder, prefix, _, _ in RG.EXTRA_NETWORKS.values():
+    for folder, prefix, _, _ in RG.ALL_NETWORKS.values():
         sites, server = root / folder / "sites.json", root / folder / "server.json"
         if sites.exists():
             for site in json.loads(sites.read_text()):
@@ -99,7 +99,8 @@ def display_gauges_of(series_dirs: dict[str, Path], sites: dict[str, list[dict]]
             if not path.exists():
                 continue
             payload = json.loads(path.read_text())
-            if len(payload.get("dates") or []) < D.MIN_SERIES_DAYS or payload["dates"][-1] < RG.ACTIVE_SINCE:
+            dates = payload.get("dates") or []
+            if len(dates) < D.MIN_SERIES_DAYS or (dates[-1] < RG.ACTIVE_SINCE and provider not in RG.HISTORY_ONLY):
                 continue
             gauges[code] = D.Gauge(code, provider, site["label"], site["river"], site["latitude"], site["longitude"],
                                    site["area"], site["influence"], RG.Series(payload["dates"], payload["q"]))
@@ -113,8 +114,12 @@ def sites_by_network(root: Path) -> dict[str, list[dict]]:
              "saih": L.saih_sites(root / "saih/sites.json"),
              "bafu": L.area_sites(root / "bafu/sites.json"),
              "aca": L.area_sites(root / "aca/sites.json")}
-    for provider, (folder, prefix, _, _) in RG.EXTRA_NETWORKS.items():
-        sites[provider] = [{**s, "code": prefix + str(s["code"])} for s in L.area_sites(root / folder / "sites.json")]
+    for provider, (folder, prefix, _, _) in RG.ALL_NETWORKS.items():
+        found = L.area_sites(root / folder / "sites.json")
+        if provider in RG.HISTORY_ONLY and found:
+            measuring = {str(s["code"]) for s in json.loads((root / folder / "sites.json").read_text()) if s.get("realtime")}
+            found = [s for s in found if str(s["code"]) in measuring]
+        sites[provider] = [{**s, "code": prefix + str(s["code"])} for s in found]
     return sites
 
 
@@ -167,7 +172,7 @@ def main() -> None:
     labels = {int(c): list(zip(g["day"], g["rank"])) for c, g in base.groupby("canyonId")}
 
     def provider_fields(code: str, provider: str) -> dict:
-        if provider in RG.EXTRA_NETWORKS:
+        if provider in RG.ALL_NETWORKS:
             return {**extra_fields.get(code, {}), "provider": SERVED_PROVIDERS.get(provider, provider)}
         return {"saih": {"provider": "saih", "signal": saih_signals.get(code)},
                 "bafu": {"provider": "bafu"},
