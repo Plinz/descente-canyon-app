@@ -20,6 +20,8 @@ d'Aoste.
 | 9 | ARSO Slovénie (facultatif) | gp.arso@gov.si | [gov.si](https://www.gov.si/drzavna-uprava/organi-v-sestavi/agencija-za-okolje/) | débits depuis 2025, licence | 52 comptes rendus |
 | 10 | Hydrographie autrichienne (facultatif) | wasserhaushalt@bmluk.gv.at | [bmluk.gv.at](https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/der-weg-zu-den-daten/Datenbestand_Bezug.html) | débits depuis 2024 | 139 comptes rendus |
 | 11 | LREC Madère (facultatif) | lrec@madeira.gov.pt | [lrec.pt](https://www.lrec.pt/) | coordonnées des stations (accord de réutilisation déjà reçu) | positions aujourd'hui déduites de leur carte |
+| 12 | IPMA (courtoisie demandée par leur API) | webmaster@ipma.pt | [api.ipma.pt](https://api.ipma.pt/) | signaler l'usage des observations (utilisées depuis le 08/12) | Portugal et Açores, 85 canyons |
+| 13 | MeteoHub (compte, pas de courriel) | [meteohub.agenziaitaliameteo.it](https://meteohub.agenziaitaliameteo.it/) | — | sans compte, l'archive s'arrête à 7 jours | historique d'Italie centrale et du sud, pour un futur entraînement |
 
 Aussi, sans courriel : clé [AEMET OpenData](https://opendata.aemet.es/centrodedescargas/altaUsuario) (facultatif, remplace un miroir).
 
@@ -261,3 +263,26 @@ Objet : Coordenadas das estações meteorológicas
 >
 > Com os melhores cumprimentos,
 > [Nome]
+
+## 12. IPMA (courtoisie)
+
+Leur page demande de signaler l'usage de l'API. Conditions lues le 08/12 : citer la source (fait dans
+l'app), pas de but lucratif.
+
+Objet : Utilização da API de observações do IPMA
+
+> Exmos. Senhores,
+>
+> Informo que a Descente-Canyon (https://dc-app.fr), uma aplicação Android gratuita e sem publicidade
+> para praticantes de canyoning, utiliza as observações horárias de precipitação da vossa API para
+> estimar o caudal das ribeiras, nomeadamente nos Açores. A fonte « © IPMA » é indicada na aplicação.
+> Os valores são lidos pelo servidor da aplicação algumas vezes por dia.
+>
+> Com os melhores cumprimentos,
+> [Nome]
+
+## 13. MeteoHub (compte)
+
+Créer un compte sur le portail ouvre l'archive des observations (licence CC BY 4.0). Sans lui, les
+estimations fonctionnent (7 derniers jours lus chaque jour) ; il servirait à entraîner le modèle avec
+ces pluviomètres.

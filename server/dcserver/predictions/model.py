@@ -128,6 +128,9 @@ class ModelRunner:
         else:
             self.static = json.loads((assets / "canyon_static_features.json").read_text(encoding="utf-8"))
             self.lookups = json.loads((assets / "runtime_feature_lookups.json").read_text(encoding="utf-8"))
+        serving = assets / "serving_rain_gauges.json"
+        found = json.loads(serving.read_text(encoding="utf-8"))["canyons"] if serving.exists() else {}
+        self.serving_gauges = {int(canyon): [(code, km) for code, km in gauges] for canyon, gauges in found.items()}
         digest = hashlib.sha256()
         for name in sorted(p.name for p in models_dir.iterdir() if p.suffix in {".trees", ".mlp"} or p.name == "thresholds.json"):
             digest.update((models_dir / name).read_bytes())
@@ -161,7 +164,8 @@ class ModelRunner:
         return self.RI.neighbor_inputs(self.lookups, canyon_id)
 
     def rain_stations(self, canyon_id: int) -> list[tuple[str, float]]:
-        return self.RI.rain_inputs(self.lookups, canyon_id)
+        """The model's gauges of the canyon, else those that only serve it (serving_gauges.py)."""
+        return self.RI.rain_inputs(self.lookups, canyon_id) or self.serving_gauges.get(canyon_id, [])
 
     def shipped_history(self, lookup_values: dict[str, float]) -> list[tuple[int, int]]:
         return self.RI.decode_history(lookup_values)

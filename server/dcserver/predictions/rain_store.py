@@ -74,6 +74,9 @@ class RainStore:
         context = NETWORKS.Read(net, stations, max(series_end + 1, today - 1 - KEPT_DAYS), today)
         calls = net.calls
         days = samples = 0
+        for code, day in self.db.execute("SELECT code, day FROM rain WHERE day >= ? AND code LIKE ? ESCAPE '!'",
+                                         (context.first_day, _like(reader.PREFIX))):
+            context.kept.setdefault(int(day), set()).add(code)
         try:
             for item in reader.read(context):
                 if item.code not in stations or item.mm is None or not 0 <= item.mm <= MAX_DAY_MM:

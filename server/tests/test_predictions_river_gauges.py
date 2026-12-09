@@ -333,6 +333,33 @@ def test_saih_days_are_caught_up_a_few_per_run_and_failures_hide_the_key(tmp_pat
     assert gauges.latest(SAIH) is None
 
 
+def test_saih_day_without_a_mean_is_asked_again_and_gaps_are_tolerated(tmp_path):
+    write_saih_asset(tmp_path)
+    gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+
+    class Late(FakeSaih):
+        """1 December: nothing yet at the first run, then one quarter hour in two."""
+
+        arrived = False
+
+        def __call__(self, url, params):
+            answer = super().__call__(url, params)
+            if params.get("inicio") == "2026-12-01T00:00:00":
+                answer["senales"] = answer["senales"][::2] if self.arrived else answer["senales"][:40]
+            return answer
+
+    fake = Late()
+    yesterday = RGS.epoch_day(date(2026, 12, 1))
+    gauges.refresh(fake, NOW, "secret-key")
+    assert gauges.daily_m3s(SAIH, yesterday) is None
+    fake.arrived = True
+    fake.calls.clear()
+    report = gauges.refresh(fake, NOW + 3600, "secret-key")
+    # Only the day still without a mean, besides the latest values and the 24 hours before.
+    assert report["saih"]["askedAgain"] == ["2026-12-01"] and len(fake.calls) == 3
+    assert gauges.daily_m3s(SAIH, yesterday) == 4.0
+
+
 def test_saih_gauges_without_a_key_are_left_alone(tmp_path):
     write_saih_asset(tmp_path)
     gauges = RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")

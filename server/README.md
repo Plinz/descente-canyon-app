@@ -366,6 +366,13 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
     prend une clé (`AEMET_API_KEY`, sans elle les 8 derniers jours seulement).
   - `arpap` (Piémont, données ouvertes, sans clé) : flux temps réel (`/api_realtime/data_pie`, heures
     des 3 derniers jours) puis pluie journalière validée (`ptot`, environ 4 jours de retard).
+  - **Pluviomètres pour les estimations seulement** (`scripts/debit_model/serving_gauges.py`) : pour les
+    canyons que le modèle a appris sans aucun pluviomètre, `modele_statistique/serving_rain_gauges.json`
+    liste les plus proches ; le serveur les lit quand les lookups du modèle n'en donnent pas. `meteohub`
+    (Italie centrale et méridionale, 7 jours ouverts sans compte, environ 300 Mo au premier passage puis
+    quelques Mo), `ipma` (Portugal et Açores, flux de 24 h : l'historique se constitue sur le serveur,
+    les pluviomètres comptent après 5 jours), `dwd` (Allemagne). Les sommes sur 14 et 30 jours
+    apparaissent quand le serveur a gardé assez de jours.
 - **Débits des autres réseaux** (`dcserver/predictions/river_networks/`, même principe).
 - **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
   pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à

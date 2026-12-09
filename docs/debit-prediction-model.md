@@ -252,6 +252,32 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
+### Pluviomètres pour les estimations seulement (08/12/2026) : Italie centrale et du sud, Portugal, Allemagne
+
+207 canyons sans aucun pluviomètre en reçoivent, **sans réentraînement** : leurs sources n'ont pas
+d'historique ouvert, ou trop peu de comptes rendus pour peser (`serving_gauges.py`, MeteoHub, IPMA, DWD).
+Le modèle et ses lookups ne changent pas ; le serveur lit `serving_rain_gauges.json` pour un canyon
+dont les lookups ne donnent aucun pluviomètre.
+
+Vérifié avant de le faire, en cachant à l'entraînement les pluviomètres d'une région couverte (pli
+2025-2026), puis en estimant ses comptes rendus sans et avec eux, avec les seuils réglés sans eux :
+
+| Région cachée | Comptes rendus | RPS avec / sans [95 %] | Gros débits repérés | Fortement sous-estimés |
+| --- | --- | --- | --- | --- |
+| Suisse | 1 246 (164 gros) | −2,9 % [−6,3 ; +0,3] | 57,9 → 69,5 % | 13,4 → 9,1 % |
+| Italie | 1 268 (95 gros) | −1,2 % [−6,2 ; +3,3] | 43,2 → 61,1 % | 12,6 → 7,4 % |
+
+La contrepartie est un peu plus de fausses alertes (précision 55,9 → 54,3 % et 44,1 → 41,1 %).
+Les trois premières semaines d'un réseau, les sommes sur 14 et 30 jours manquent : sur le modèle en
+service (canyons couverts, lignes vues à l'entraînement, seuls les écarts comptent), les gros débits
+repérés valent alors 66,9 %, contre 73,3 % avec toutes les sommes et 55,5 % sans pluviomètre.
+
+Restent sans pluviomètre (340 canyons, 264 comptes rendus depuis 2023) : Grèce continentale (demande à
+l'Observatoire d'Athènes à envoyer), Abruzzes (MeteoNetwork, stations d'amateurs, non retenu sans
+accord), Nouvelle-Zélande (un serveur par région), et les pays sans réseau ouvert (Oman, Turquie,
+Jordanie, Maroc, Dominique, Cap-Vert, Chili, Népal). La NOAA (GHCN-Daily) a une à deux semaines de
+retard : inutilisable.
+
 ### v13 (07/12/2026) : plus de stations (France élargie, La Réunion, Suisse) et la pluie du Piémont
 
 Journal complet du chantier : `docs/extension-stations-2026-12.md`.
@@ -827,8 +853,8 @@ mesures indépendantes des seuils ; sur l'exactitude, il reste dans le bruit des
 ## Limites connues et pistes
 
 * Les orages très locaux d'été restent la principale source de gros débits manqués. Les
-  pluviomètres réduisent ce problème en France et en Suisse, pas encore en Espagne ni en Italie :
-  AEMET demande une clé API, et les réseaux italiens sont régionaux.
+  pluviomètres réduisent ce problème là où il y en a ; la Grèce continentale et plusieurs pays
+  lointains n'en ont toujours pas.
 * Avant la publication du fichier horaire du jour (05:44 UTC en été, 06:44 UTC en hiver, parfois
   bien plus tard), la pluie de la veille aux postes automatiques n'est pas connue. Le modèle s'en
   passe, au prix de +0,0008 de RPS.
