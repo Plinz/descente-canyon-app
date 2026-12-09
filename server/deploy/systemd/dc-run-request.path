@@ -1,0 +1,9 @@
+[Unit]
+Description=Jobs asked for in the admin tool
+
+[Path]
+PathExistsGlob=/srv/dc/data/host/requests/*
+Unit=dc-run-request.service
+
+[Install]
+WantedBy=multi-user.target

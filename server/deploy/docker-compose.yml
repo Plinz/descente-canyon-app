@@ -18,6 +18,8 @@ services:
       - /srv/dc/publish:/srv/publish:ro
       - caddy_data:/data
       - caddy_config:/config
+      # Access log (7 days, truncated addresses): the admin tool reads it to count the use of the app.
+      - /srv/dc/logs:/var/log/caddy
     depends_on:
       - api
 
@@ -56,8 +58,11 @@ services:
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
+      # Also holds what the host writes for the tool (host/status.json) and the jobs it asks for.
       - /srv/dc/data:/srv/dc/data
       - /srv/dc/repo:/srv/dc/repo:ro
+      # Caddy's access log, read only: the tool counts the use of the app from it.
+      - /srv/dc/logs:/srv/dc/logs:ro
     depends_on:
       - api
 

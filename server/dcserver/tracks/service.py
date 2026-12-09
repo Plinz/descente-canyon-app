@@ -192,6 +192,8 @@ class TrackService:
         net_hash = netid.hash_network(self._pepper, ip)
         # Rejected files count too: reading a hostile 2 MB file costs CPU.
         with self._transaction() as connection:
+            if connection.execute("SELECT 1 FROM blocked_authors WHERE author_key = ?", (key_hash,)).fetchone():
+                raise TrackError("BLOCKED", 403)
             if not self._limiter.allow(connection, [("attempt:key", key_hash), ("attempt:net", net_hash)], now=self._clock()):
                 raise TrackError("RATE_LIMITED", 429)
         try:
@@ -270,6 +272,8 @@ class TrackService:
                 raise TrackError("NOT_FOUND", 404)
             if row["author_key"] == key_hash:
                 raise TrackError("OWN_TRACK", 403)
+            if connection.execute("SELECT 1 FROM blocked_authors WHERE author_key = ?", (key_hash,)).fetchone():
+                raise TrackError("BLOCKED", 403)
             if not self._limiter.allow(connection, [("vote:key", key_hash), ("vote:net", net_hash)], now=now):
                 raise TrackError("RATE_LIMITED", 429)
             if value == 0:
