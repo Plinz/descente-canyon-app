@@ -1,0 +1,6 @@
+[Unit]
+Description=Descente-Canyon server: starts the jobs asked for in the admin tool
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/dc/run-request.sh

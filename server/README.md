@@ -183,9 +183,37 @@ effacent).
   manifeste, deux fois par jour). Le contact (compte descente-canyon.com et e-mail) n'y figure que si la
   personne, connectée dans l'app, l'a laissé joint. Un message fait ou non retenu est effacé un an après ;
   « Bloquer l'auteur » vaut aussi pour ses propositions de canyons.
-- **Serveur** : derniers rapports des tâches catalogue et estimations, journal des estimations
+- **Partages** : les liens partagés depuis l'app (sortie, séjour, liste), avec ce qu'ils contiennent ;
+  « Supprimer le lien » (demande de l'auteur ou avis légal, comme `dcserver share delete`).
+- **Auteurs** : une installation de l'app n'est connue que par l'empreinte de sa clé (12 premiers
+  caractères). La fiche réunit ce qu'elle a fait (traces, votes, propositions, messages, liens), ses quotas
+  du jour et les autres auteurs de ses réseaux. « Bloquer » refuse ses prochaines traces, votes,
+  propositions, messages et liens (erreur `BLOCKED`), clôt ses propositions et messages ouverts ; ce qu'elle
+  a déjà envoyé reste en place. Sans auteur choisi, la page montre les quotas de 24 h : le plus actif de
+  chacun, en rouge à 80 % de la limite. On y arrive depuis une trace, une proposition, un retour ou un lien.
+- **Utilisation** : réseaux et requêtes de l'app par jour, versions en service, trafic et erreurs par route.
+  Compté depuis le journal d'accès de Caddy (voir plus bas), sans rien garder d'une personne : seuls des
+  totaux par jour sont conservés. Un « réseau » (IPv4 /24) n'est pas une personne : c'est une tendance.
+- **Recherche** (champ du menu, Ctrl K) : canyons du catalogue et ajoutés, propositions, traces, retours,
+  liens et auteurs, sans tenir compte des accents.
+- **Sources** : chaque alerte dit depuis combien de jours elle dure. Une source qui répond avec des erreurs à
+  trois passages de suite (18 h) lève une alerte « Erreurs » même si ses stations sont à jour (`ERROR_RUNS`
+  dans `predictions/health.py`) ; une seule lecture ratée se répare seule et n'alerte pas.
+- **Serveur** : état de l'hôte (disque, mémoire, charge, conteneurs, alertes), tâches planifiées avec leur
+  dernier passage et un bouton « Lancer », historique des 30 derniers passages du catalogue et des
+  estimations (durée, résultat, chiffres, erreurs), derniers rapports, journal des estimations
   (justesse par horizon et heure de calcul, modèle fantôme contre modèle publié), manifeste signé
   (fonctions, messages), stockage, sessions.
+
+**État de l'hôte et lancement à la main.** L'outil est un conteneur : il ne voit ni systemd ni docker. Deux
+petits scripts de l'hôte, installés par `update.sh` dans `/usr/local/lib/dc/` (copiés, donc propriété de
+root : le dépôt est modifiable par `dc`), font le pont : `host-status.sh` (toutes les 2 minutes,
+`dc-host-status.timer`) écrit `/srv/dc/data/host/status.json` (état des unités `dc-*` et des conteneurs) ;
+« Lancer » dépose un fichier vide `/srv/dc/data/host/requests/<tâche>`, que `dc-run-request.path` voit et
+que `run-request.sh` (root) traduit en `systemctl start dc-<tâche>.service`, pour une liste fixe de noms
+(catalogue, estimations, relevés, canyons ajoutés, fond de carte, sauvegarde), jamais pour autre chose, et
+pas si la tâche tourne déjà. L'outil n'exécute donc rien lui-même, comme il ne signe rien. Sans ces scripts,
+la page « Serveur » le dit (alerte « Hôte ») et les boutons restent grisés.
 
 L'outil ne signe rien : fonctions et messages du manifeste se changent toujours en ligne de commande. Pour
 fermer les propositions sans mise à jour de l'app (vacances, afflux de spam) :
@@ -507,5 +535,7 @@ du nouveau jour. Interrupteur : `manifest feature serverPredictions off`.
   (reconstruire l'image quand même), `--no-jobs` (laisser les tâches attendre leur timer). La toute
   première fois, le script n'est pas encore sur le serveur : `git -C /srv/dc/repo pull` avant.
 - Journaux : Caddy garde 7 jours d'accès, adresses tronquées (IPv4 /24, IPv6 /48), sans la clé
-  d'installation. L'API ne journalise pas les requêtes. La base garde, pour les traces et les votes, un
+  d'installation, dans `/srv/dc/logs` (`access.log` et ses copies compressées ; dossier créé par
+  `update.sh`, monté en lecture seule dans l'outil d'admin, qui en tire les totaux de la page
+  « Utilisation » ; `DC_LOGS_DIR` pour un autre emplacement). L'API ne journalise pas les requêtes. La base garde, pour les traces et les votes, un
   HMAC de la clé d'installation et du réseau (avec `DC_PEPPER`, jamais stocké avec eux).

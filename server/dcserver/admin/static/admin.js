@@ -93,6 +93,10 @@ const ICONS = {
   download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
   external: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3",
   plus: "M12 5v14M5 12h14",
+  link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+  users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  chart: "M3 3v18h18M7 15l4-4 3 3 5-6",
+  play: "M6 4l14 8-14 8z",
   pulse: "M22 12h-4l-3 9L9 3l-3 9H2",
   refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",
@@ -282,8 +286,12 @@ const SECTIONS = [
   { id: "canyons", label: "Canyons ajoutés", short: "Canyons", icon: "mountain" },
   { id: "tracks", label: "Traces", icon: "route", badge: s => s.recentTracks, title: "Traces envoyées ces 7 derniers jours" },
   { id: "feedback", label: "Retours", icon: "message", badge: s => s.newFeedback, hot: true, title: "Retours nouveaux" },
+  { id: "shares", label: "Partages", icon: "link" },
+  { id: "authors", label: "Auteurs", icon: "users" },
+  { id: "usage", label: "Utilisation", icon: "chart" },
   { id: "sources", label: "Sources", icon: "pulse", badge: s => s.sourceAlerts, hot: true, title: "Alertes sur les sources de données" },
-  { id: "server", label: "Serveur", icon: "server" },
+  { id: "server", label: "Serveur", icon: "server", badge: s => s.hostAlerts, hot: true, title: "Alertes sur l'hôte et les tâches" },
+  { id: "search", label: "Recherche", icon: "search", hidden: true },
 ];
 
 function renderShell() {
@@ -292,14 +300,17 @@ function renderShell() {
   const main = h("main", { class: "main" });
   for (const section of SECTIONS) {
     const badge = h("span", { class: "badge", hidden: true, title: section.title || null });
+    if (section.hidden) { section.link = h("span"); section.badgeEl = badge; continue; }
     const link = h("a", { class: "menu-item", href: "#/" + section.id }, icon(section.icon),
       h("span", { class: "label" }, h("span", { class: "long" }, section.label), h("span", { class: "short" }, section.short || section.label)), badge);
     section.link = link;
     section.badgeEl = badge;
     menu.append(link);
   }
-  document.getElementById("app").replaceChildren(h("div", { class: "shell" }, h("aside", { class: "side" }, brand(), menu, foot), main));
-  state.el = { menu, foot, main };
+  const query = h("input", { type: "search", placeholder: "Rechercher (Ctrl K)", "aria-label": "Rechercher dans tout l'admin", autocomplete: "off", spellcheck: "false" });
+  const find = h("form", { class: "side-search", role: "search", onsubmit: event => { event.preventDefault(); const q = query.value.trim(); if (q.length >= 2) go("search", q); else toast("Tapez au moins 2 lettres."); } }, icon("search"), query);
+  document.getElementById("app").replaceChildren(h("div", { class: "shell" }, h("aside", { class: "side" }, brand(), find, menu, foot), main));
+  state.el = { menu, foot, main, query };
   updateBadges();
 }
 
@@ -369,7 +380,7 @@ async function route() {
     // On a phone the menu scrolls sideways: keep the current section in sight.
     if (s.id === section) s.link.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-  const pages = { dashboard: dashboardPage, sources: sourcesPage, server: serverPage };
+  const pages = { dashboard: dashboardPage, sources: sourcesPage, server: serverPage, usage: usagePage, search: searchPage };
   if (pages[section]) {
     state.split = null;
     destroyMaps();
@@ -513,6 +524,11 @@ async function renderDetail(id) {
   if (result.actions && result.actions.length) { add(split.actionbar, result.actions); split.actionbar.hidden = false; }
   if (result.after) result.after();
 }
+
+// Ctrl K (or Cmd K) reaches the search of the whole tool from anywhere.
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && state.el) { event.preventDefault(); state.el.query.focus(); state.el.query.select(); }
+});
 
 // Keyboard: j / k next and previous item, / search, Escape back to the list.
 document.addEventListener("keydown", event => {
@@ -745,7 +761,7 @@ const proposalsView = {
         p.kind === "NEW" ? tag("Nouveau canyon", "blue") : tag(`Modification du canyon #${p.canyonId}`, "violet"), labelled(STATUS, p.status)),
       h("div", { class: "meta-line" },
         h("span", {}, `Envoyée ${ago(p.createdAt)} (${date(p.createdAt)})`),
-        h("span", {}, `Auteur ${p.author}… : ${counts.APPROVED || 0} publiée(s), ${counts.REJECTED || 0} refusée(s), ${counts.PENDING || 0} en attente`),
+        h("span", {}, "Auteur ", h("a", { href: "#/authors/" + p.author }, p.author + "…"), ` : ${counts.APPROVED || 0} publiée(s), ${counts.REJECTED || 0} refusée(s), ${counts.PENDING || 0} en attente`),
         p.authorStats.blocked ? tag("auteur bloqué", "red") : null,
         pending ? h("a", { href: "#", class: "danger-link", onclick: event => {
           event.preventDefault();
@@ -961,7 +977,7 @@ const tracksView = {
               h("dt", {}, "Dernier vote"), h("dd", {}, t.rawVotes.lastAt ? ago(t.rawVotes.lastAt) : "—"),
               h("dt", {}, "Score"), h("dd", {}, String(t.score)))),
           h("div", { class: "card" }, h("h3", {}, "Auteur"),
-            h("p", { class: "meta", style: "margin:0 0 8px" }, h("span", { class: "mono" }, t.author + "…"), ` · ${plural(t.authorTracks.length, "trace envoyée", "traces envoyées")}`,
+            h("p", { class: "meta", style: "margin:0 0 8px" }, h("a", { class: "mono", href: "#/authors/" + t.author }, t.author + "…"), ` · ${plural(t.authorTracks.length, "trace envoyée", "traces envoyées")}`,
               t.authorsOnSameNetwork > 1 ? ` · ${t.authorsOnSameNetwork} auteurs de traces sur son réseau` : ""),
             h("div", { class: "feed" }, t.authorTracks.slice(0, 8).map(o => h("a", { href: "#/tracks/" + encodeURIComponent(o.id) },
               h("div", { class: "txt" }, o.id === t.id ? h("strong", {}, o.canyonName) : o.canyonName, h("small", {}, `${ROLES[o.role] || o.role} · ${km(o.lengthM)}`)),
@@ -978,6 +994,10 @@ const tracksView = {
       button("Télécharger le GPX", () => download(`tracks/${encodeURIComponent(id)}/gpx`, `trace-${id}.gpx`).catch(fail), "btn", "download"),
       h("a", { class: "btn", href: t.publicLink, target: "_blank", rel: "noopener noreferrer" }, icon("external"), "Lien public"),
       h("span", { class: "grow" }),
+      button("Bloquer l'auteur", () => {
+        if (!confirm("Bloquer l'auteur de cette trace ? Ses prochaines traces, votes, propositions, messages et liens seront refusés ; ses propositions et messages ouverts sont clos. Ses traces déjà envoyées restent (à retirer une à une).")) return;
+        act(() => api("POST", `authors/${encodeURIComponent(t.author)}/block`), "Auteur bloqué.", id);
+      }, "btn ghost-danger", "ban"),
       button("Retirer la trace", () => {
         if (!confirm("Retirer définitivement cette trace du serveur ?\n\nLes votes trient les traces sans intervention : ce retrait est réservé aux demandes légales ou aux abus manifestes. L'auteur n'en est pas prévenu.")) return;
         const n = neighbourOf(id);
@@ -1049,7 +1069,7 @@ const feedbackView = {
     const content = [
       h("div", { class: "head" }, h("h2", {}, (FEEDBACK_KINDS[m.kind] || [m.kind])[0]), labelled(FEEDBACK_STATUS, m.status), m.authorStats.blocked ? tag("auteur bloqué", "red") : null),
       h("div", { class: "meta-line" }, h("span", {}, `Envoyé ${ago(m.createdAt)} (${date(m.createdAt)})`),
-        h("span", {}, `Auteur ${m.author}… : ${Object.entries(counts).map(([k, v]) => `${v} ${(FEEDBACK_STATUS[k] || [k])[0].toLowerCase()}`).join(", ")}`), h("span", { class: "mono" }, m.id)),
+        h("span", {}, "Auteur ", h("a", { href: "#/authors/" + m.author }, m.author + "…"), ` : ${Object.entries(counts).map(([k, v]) => `${v} ${(FEEDBACK_STATUS[k] || [k])[0].toLowerCase()}`).join(", ")}`), h("span", { class: "mono" }, m.id)),
       h("div", { class: "message" }, m.text),
       h("div", { class: "cards" },
         h("div", { class: "card" }, h("h3", {}, "Contact"),
@@ -1083,7 +1103,137 @@ const feedbackView = {
   },
 };
 
-const VIEWS = { proposals: proposalsView, canyons: canyonsView, tracks: tracksView, feedback: feedbackView };
+// Shared links
+
+const SHARE_KINDS = { OUTING: ["Sortie", "blue"], STAY: ["Séjour", "violet"], LIST: ["Liste", "green"] };
+
+const sharesView = {
+  title: "Partages",
+  searchHint: "Titre, code, canyon",
+  empty: "Aucun lien partagé.",
+  key: s => s.code,
+  text: s => `${s.title} ${s.detail} ${s.code} ${s.author}`,
+  load: async () => (await api("GET", "shares")).shares,
+  item: s => h("a", { class: s.expired ? "muted" : "" },
+    h("div", { class: "row1" }, h("span", { class: "title" }, s.title), h("span", { class: "when" }, ago(s.createdAt))),
+    h("div", { class: "row2" }, labelled(SHARE_KINDS, s.kind), s.expired ? tag("expiré", "amber") : null, h("span", {}, s.detail))),
+  placeholder: async () => placeholder(state.split.data.length ? "Choisissez un lien." : "Aucun lien partagé."),
+  async detail(code) {
+    const s = await api("GET", "shares/" + encodeURIComponent(code));
+    const content = [
+      h("div", { class: "head" }, h("h2", {}, s.title), labelled(SHARE_KINDS, s.kind), s.authorBlocked ? tag("auteur bloqué", "red") : null),
+      h("div", { class: "meta-line" }, h("span", {}, `Créé ${ago(s.createdAt)} (${date(s.createdAt)})`), h("span", {}, `version ${s.version}`),
+        h("span", {}, "Auteur ", h("a", { href: "#/authors/" + s.author }, s.author + "…")), h("span", { class: "mono" }, s.code)),
+      h("div", { class: "stats" },
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Contenu"), h("div", { class: "v" }, s.detail || "—")),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Dernière modification"), h("div", { class: "v" }, ago(s.updatedAt))),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Expire"), h("div", { class: "v" }, day(s.expiresAt)))),
+      h("h3", {}, "Ce que le lien contient"),
+      h("pre", { class: "cmd" }, JSON.stringify(s.payload, null, 2)),
+      keysHint(),
+    ];
+    const actions = [
+      h("a", { class: "btn", href: s.url, target: "_blank", rel: "noopener noreferrer" }, icon("external"), "Ouvrir le lien"),
+      h("span", { class: "grow" }),
+      s.authorBlocked ? null : button("Bloquer l'auteur", () => {
+        if (!confirm("Bloquer l'auteur de ce lien ? Ses prochaines traces, votes, propositions, messages et liens seront refusés.")) return;
+        act(() => api("POST", `authors/${encodeURIComponent(s.author)}/block`), "Auteur bloqué.", code);
+      }, "btn ghost-danger", "ban"),
+      button("Supprimer le lien", () => {
+        if (!confirm("Supprimer ce lien partagé ? Il ne s'ouvrira plus, ni dans l'app ni dans un navigateur. Son auteur n'en est pas prévenu.")) return;
+        const n = neighbourOf(code);
+        act(() => api("DELETE", "shares/" + encodeURIComponent(code)), "Lien supprimé.", n);
+      }, "btn ghost-danger", "trash"),
+    ];
+    return { content, actions };
+  },
+};
+
+// Authors
+
+function authorCounts(a) {
+  return [a.tracks ? plural(a.tracks, "trace", "traces") : null, a.proposals ? plural(a.proposals, "proposition", "propositions") : null,
+    a.feedback ? plural(a.feedback, "message", "messages") : null, a.shares ? plural(a.shares, "lien", "liens") : null].filter(Boolean).join(" · ") || "aucune contribution";
+}
+
+function quotaTable(quotas) {
+  const rows = quotas.map(q => {
+    const top = q.top[0];
+    return h("tr", {},
+      h("td", {}, q.label),
+      h("td", { class: "num" }, `${q.limit} / ${q.windowH} h`),
+      h("td", { class: "num" }, String(q.events)),
+      h("td", { class: "num" }, String(q.subjects)),
+      h("td", {}, top
+        ? [q.perAuthor ? h("a", { class: "mono", href: "#/authors/" + top.subject }, top.subject) : h("span", { class: "mono" }, top.subject), " ",
+           tag(`${top.count} / ${q.limit}`, top.share >= 0.8 ? "red" : top.share >= 0.5 ? "amber" : "")]
+        : "—"));
+  });
+  return h("div", { class: "table-scroll" }, h("table", {},
+    h("tr", {}, h("th", {}, "Quota"), h("th", { class: "num" }, "Limite"), h("th", { class: "num" }, "Utilisés"), h("th", { class: "num" }, "Sujets"), h("th", {}, "Le plus actif")), rows));
+}
+
+const authorsView = {
+  title: "Auteurs",
+  searchHint: "Début de l'identifiant",
+  empty: "Aucun auteur.",
+  key: a => a.author,
+  text: a => a.author,
+  async load() {
+    const r = await api("GET", "authors" + (state.prefs.authorsBlocked ? "?blocked=1" : ""));
+    state.split.total = r.total;
+    return r.authors;
+  },
+  filters: changed => h("div", { class: "filters-slot" }, segmented([["0", "Tous"], ["1", "Bloqués"]], state.prefs.authorsBlocked ? "1" : "0", value => { state.prefs.authorsBlocked = value === "1"; rerenderFilters(); changed(); })),
+  item: a => h("a", {},
+    h("div", { class: "row1" }, h("span", { class: "title mono" }, a.author), h("span", { class: "when" }, ago(a.lastAt))),
+    h("div", { class: "row2" }, a.blocked ? tag("bloqué", "red") : null, h("span", {}, authorCounts(a)))),
+  async placeholder() {
+    const { quotas } = await api("GET", "quotas");
+    return { content: [
+      h("div", { class: "head" }, h("h2", {}, "Quotas des dernières 24 h")),
+      h("p", { class: "meta" }, "Une installation de l'app n'est connue que par un identifiant haché : tout ce qu'elle a envoyé est relié à lui. Les quotas limitent chaque installation et chaque réseau ; un identifiant proche de sa limite se repère ici (rouge à 80 %)."),
+      quotaTable(quotas),
+      h("p", { class: "meta" }, "Choisissez un auteur dans la liste pour voir ce qu'il a fait, et le bloquer si besoin : bloqué, il ne peut plus envoyer de trace, de vote, de proposition, de message ni de lien."),
+    ] };
+  },
+  async detail(id) {
+    const a = await api("GET", "authors/" + encodeURIComponent(id));
+    const list = (title, items, row) => items.length ? h("div", { class: "card" }, h("h3", {}, `${title} (${items.length})`), h("div", { class: "feed" }, items.slice(0, 15).map(row))) : null;
+    const content = [
+      h("div", { class: "head" }, h("h2", { class: "mono" }, a.author + "…"), a.blocked ? tag("bloqué", "red") : tag("actif", "green")),
+      h("div", { class: "meta-line" },
+        a.blocked ? h("span", {}, `Bloqué ${ago(a.blockedAt)} (${date(a.blockedAt)})`) : null,
+        h("span", {}, plural(a.networks, "réseau utilisé", "réseaux utilisés")),
+        a.otherAuthorsOnSameNetworks ? h("span", {}, `${plural(a.otherAuthorsOnSameNetworks, "autre auteur", "autres auteurs")} sur ces réseaux`) : null),
+      h("div", { class: "stats" },
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Traces"), h("div", { class: "v" }, a.tracks.length)),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Votes"), h("div", { class: "v" }, h("span", { class: "votes" }, h("span", { class: "up" }, `▲ ${a.votes.up}`), h("span", { class: "down" }, `▼ ${a.votes.down}`)))),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Propositions"), h("div", { class: "v" }, a.proposals.length)),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Messages"), h("div", { class: "v" }, a.feedback.length)),
+        h("div", { class: "stat" }, h("div", { class: "k" }, "Liens"), h("div", { class: "v" }, a.shares.length))),
+      a.quotas.length ? h("div", { class: "card" }, h("h3", {}, "Quotas utilisés (24 h)"), h("dl", { class: "kv" }, a.quotas.map(q => [h("dt", {}, q.label), h("dd", {}, `${q.used} sur ${q.limit}`)]))) : null,
+      h("div", { class: "cards" },
+        list("Traces", a.tracks, t => h("a", { href: "#/tracks/" + encodeURIComponent(t.id) }, h("div", { class: "txt" }, t.canyonName, h("small", {}, `${ROLES[t.role] || t.role} · ${km(t.lengthM)}`)), h("span", { class: "when" }, ago(t.createdAt)))),
+        list("Propositions", a.proposals, p => h("a", { href: "#/proposals/" + encodeURIComponent(p.id) }, h("div", { class: "txt" }, p.name || "(sans nom)", h("small", {}, `${p.kind === "NEW" ? "Nouveau" : "Modification"} · ${p.status.toLowerCase()}${p.reason ? " · " + p.reason : ""}`)), h("span", { class: "when" }, ago(p.createdAt)))),
+        list("Messages", a.feedback, m => h("a", { href: "#/feedback/" + encodeURIComponent(m.id) }, h("div", { class: "txt" }, m.excerpt, h("small", {}, `${(FEEDBACK_KINDS[m.kind] || [m.kind])[0]} · ${(FEEDBACK_STATUS[m.status] || [m.status])[0]}`)), h("span", { class: "when" }, ago(m.createdAt)))),
+        list("Liens partagés", a.shares, s => h("a", { href: "#/shares/" + encodeURIComponent(s.code) }, h("div", { class: "txt" }, s.code, h("small", {}, `${(SHARE_KINDS[s.kind] || [s.kind])[0]} · expire ${day(s.expiresAt)}`)), h("span", { class: "when" }, ago(s.createdAt))))),
+      keysHint(),
+    ];
+    const actions = [
+      h("span", { class: "grow" }),
+      a.blocked
+        ? button("Débloquer", () => act(() => api("POST", `authors/${encodeURIComponent(id)}/unblock`), "Auteur débloqué.", id), "btn")
+        : button("Bloquer l'auteur", () => {
+            if (!confirm("Bloquer cet auteur ? Ses propositions et messages ouverts sont clos ; ses prochaines traces, votes, propositions, messages et liens seront refusés. Ce qu'il a déjà envoyé reste en place.")) return;
+            act(() => api("POST", `authors/${encodeURIComponent(id)}/block`), r => `Auteur bloqué (${r.rejected} proposition(s) refusée(s), ${r.declined} message(s) clos).`, id);
+          }, "btn ghost-danger", "ban"),
+    ];
+    return { content, actions };
+  },
+};
+
+const VIEWS = { proposals: proposalsView, canyons: canyonsView, tracks: tracksView, feedback: feedbackView, shares: sharesView, authors: authorsView };
 
 // Dashboard
 
@@ -1114,6 +1264,15 @@ function jobHealth(o) {
   return h("div", { class: "health" }, rows.map(([level, title, text]) => h("div", { class: "health-row" }, h("span", { class: "state " + level }), h("div", { class: "txt" }, title, h("small", {}, text)))));
 }
 
+function usageKpi(use, kpi) {
+  const today = new Date().toISOString().slice(0, 10);
+  const complete = ((use && use.series) || []).filter(row => row.day < today && row.app);
+  if (!complete.length) return kpi("Réseaux de l'app", "—", use && use.log ? "pas encore décompté" : "journal d'accès non lu", "#/usage");
+  const last = complete[complete.length - 1];
+  const week = complete.slice(-7);
+  return kpi("Réseaux de l'app (hier)", last.app.networks, `moyenne ${Math.round(week.reduce((sum, row) => sum + row.app.networks, 0) / week.length)} sur ${week.length} j`, "#/usage");
+}
+
 const ACTIVITY = {
   track: { icon: "route", color: "blue", link: a => "#/tracks/" + encodeURIComponent(a.id), title: a => `Trace ${(ROLES[a.role] || a.role).toLowerCase()} · ${a.canyonName}`, sub: a => km(a.lengthM) },
   proposal: { icon: "inbox", color: "violet", link: a => "#/proposals/" + encodeURIComponent(a.id), title: a => `${a.kind === "NEW" ? "Canyon proposé" : "Modification proposée"} · ${a.name || "(sans nom)"}`, sub: a => a.kind === "EDIT" ? `canyon #${a.canyonId}` : "" },
@@ -1123,7 +1282,8 @@ const ACTIVITY = {
 const SOFT = { blue: "var(--accent-soft);color:var(--accent-text)", violet: "var(--violet-soft);color:var(--violet)", green: "var(--ok-soft);color:var(--ok)", amber: "var(--warn-soft);color:var(--warn)" };
 
 async function dashboardPage() {
-  const [o, pending, open] = await Promise.all([api("GET", "overview"), api("GET", "proposals?status=PENDING"), api("GET", "feedback?status=OPEN")]);
+  const [o, pending, open, use] = await Promise.all([api("GET", "overview"), api("GET", "proposals?status=PENDING"), api("GET", "feedback?status=OPEN"), api("GET", "usage?days=8").catch(() => null)]);
+  await refreshStatus();
   state.status = { ...(state.status || {}), pendingProposals: o.counts.proposals.pending, newFeedback: o.counts.feedback.new, recentTracks: o.tracks.sent.week, publicationUpToDate: o.publication.publicationUpToDate };
   updateBadges();
   const c = o.counts;
@@ -1139,6 +1299,12 @@ async function dashboardPage() {
       h("div", { class: "txt" }, m.excerpt, h("small", {}, `${(FEEDBACK_KINDS[m.kind] || [m.kind])[0]} non lu`)),
       h("span", { class: "when" }, ago(m.createdAt)))),
   ];
+  const alerts = state.status || {};
+  const watch = [
+    alerts.sourceAlerts ? h("a", { href: "#/sources" }, plural(alerts.sourceAlerts, "alerte sur les sources de données", "alertes sur les sources de données")) : null,
+    alerts.sourceAlerts && alerts.hostAlerts ? " · " : null,
+    alerts.hostAlerts ? h("a", { href: "#/server" }, plural(alerts.hostAlerts, "alerte sur l'hôte et les tâches", "alertes sur l'hôte et les tâches")) : null,
+  ].filter(Boolean);
   const feed = o.activity.map(a => {
     const kind = ACTIVITY[a.type];
     return h("a", { href: kind.link(a) },
@@ -1154,7 +1320,9 @@ async function dashboardPage() {
       kpi("Traces (7 j)", t.sent.week, `${t.total} au total · ${t.byStanding.DISCREDITED || 0} écartées`, "#/tracks"),
       kpi("Votes (7 j)", t.votes.week, `${t.votes.day} ces dernières 24 h`, null),
       kpi("Canyons ajoutés", c.appCanyons.published, `${c.appCanyons.hidden} masqué(s)`, "#/canyons"),
-      kpi("Liens partagés actifs", c.shares.active, `${c.shares.week} créés en 7 j`, null)),
+      kpi("Liens partagés actifs", c.shares.active, `${c.shares.week} créés en 7 j`, "#/shares"),
+      usageKpi(use, kpi)),
+    watch.length ? h("div", { class: "notice warn" }, watch) : null,
     h("div", { class: "cards" },
       h("div", { class: "card" }, h("h3", {}, "À traiter"), todo.length ? h("div", { class: "feed" }, todo) : h("p", { class: "meta" }, "Rien en attente.")),
       h("div", { class: "card" }, h("h3", {}, "Activité des 30 derniers jours"), feed.length ? h("div", { class: "feed" }, feed) : h("p", { class: "meta" }, "Aucune contribution.")),
@@ -1193,6 +1361,7 @@ function gaugeStrip(days, today, lag) {
 }
 
 function alertText(a) {
+  if (a.type === "ERRORS") return ["Erreurs", `${a.label} (${KINDS[a.kind]}) : des erreurs à ${a.runs} passages de suite`, a.error || "La source répond avec des erreurs."];
   const since = a.since ? ` depuis le ${shortDay(a.since)}` : "";
   const gauges = plural(a.gauges, "station", "stations");
   if (a.type === "STALE") return ["Panne", `Tâche des estimations : dernier bilan ${ago(a.since)}`, "Les états ci-dessous datent de ce passage."];
@@ -1287,13 +1456,13 @@ async function sourcesPage(selected) {
     return h("button", { type: "button", class: "alert-row", onclick: () => a.source ? open(a.source, true) : go("server") },
       tag(level, a.level === "bad" ? "red" : "amber"),
       h("span", { class: "txt" }, title, h("small", {}, detail || "")),
-      a.canyons ? h("span", { class: "when" }, plural(a.canyons, "canyon concerné", "canyons concernés")) : null);
+      h("span", { class: "when" }, [a.days === null || a.days === undefined ? null : a.days >= 1 ? `depuis ${plural(a.days, "jour", "jours")}` : "depuis aujourd'hui", a.canyons ? plural(a.canyons, "canyon concerné", "canyons concernés") : null].filter(Boolean).join(" · ")));
   });
   const lines = o.sources.map(s => {
     const gauged = s.kind === "rain" || s.kind === "river";
     const row = h("tr", {},
       h("td", {}, h("button", { type: "button", class: "link", onclick: () => open(s.id, true) }, s.label), h("small", { class: "meta" }, " " + KINDS[s.kind])),
-      h("td", {}, labelled(SOURCE_STATES, s.state)),
+      h("td", {}, labelled(SOURCE_STATES, s.state), s.errorRuns ? h("small", { class: "meta", title: `Erreurs depuis le ${shortDay(s.errorSince)}` }, ` ${s.errorRuns} passage${s.errorRuns > 1 ? "s" : ""}`) : null),
       h("td", { class: "num" }, sourceCount(s)),
       h("td", { class: "num" }, gauged ? plural(s.lag, "jour", "jours") : "–"),
       h("td", {}, strip(s.strip, gauged ? isoDay(o.today, -1) : o.today)));
@@ -1391,7 +1560,9 @@ function journalCard(j) {
 }
 
 async function serverPage() {
-  const [o, sessions] = await Promise.all([api("GET", "overview"), api("GET", "sessions")]);
+  const [o, sessions, host] = await Promise.all([api("GET", "overview"), api("GET", "sessions"), api("GET", "host")]);
+  state.status = { ...(state.status || {}), hostAlerts: host.alerts.length };
+  updateBadges();
   const m = o.manifest;
   const p = o.publication;
   const manifestCard = h("div", { class: "card" }, h("h3", {}, "Manifeste lu par les téléphones"),
@@ -1416,6 +1587,7 @@ async function serverPage() {
     h("div", { class: "page-head" }, h("h1", {}, "Serveur"), button("Actualiser", () => route(), "btn small", "refresh")),
     h("div", { class: "cards wide" },
       h("div", { class: "card" }, h("h3", {}, "En bref"), jobHealth(o)),
+      hostCard(host),
       reportCard("Tâche catalogue", o.jobs.catalog, "Chaque nuit à 02:15 UTC, et dans les 10 min après une publication de canyon ajouté."),
       reportCard("Tâche des estimations", o.jobs.predictions, "À 00:20, 06:40, 12:40 et 18:40 UTC."),
       manifestCard,
@@ -1429,6 +1601,8 @@ async function serverPage() {
         h("dl", { class: "kv" },
           h("dt", {}, "Base SQLite"), h("dd", {}, bytes(o.storage.databaseBytes)),
           o.storage.disk ? [h("dt", {}, "Disque libre"), h("dd", {}, `${bytes(o.storage.disk.free)} sur ${bytes(o.storage.disk.total)}`)] : null))),
+    tasksCard(host),
+    await historyCard(),
     journalCard(o.journal),
     h("div", { class: "card" }, h("h3", {}, "Sessions ouvertes"),
       h("table", {}, h("tr", {}, h("th", {}, "Appareil"), h("th", {}, "Ouverte"), h("th", {}, "Dernière utilisation"), h("th", {}, "Expire au plus tard")), sessionRows),
@@ -1438,6 +1612,203 @@ async function serverPage() {
       h("p", { class: "meta", style: "margin:10px 0 0" }, "Changer DC_ADMIN_TOKEN dans /srv/dc/env puis « docker compose up -d admin » ferme toutes les sessions. Après 10 jetons faux en une heure depuis une même adresse, cette adresse seule est bannie pendant une heure (une autre connexion, ou le tunnel SSH, reste possible).")),
     keysHint(),
   ];
+}
+
+// Search
+
+async function searchPage(query) {
+  const q = (query || "").trim();
+  state.el.query.value = q;
+  const head = h("div", { class: "page-head" }, h("h1", {}, "Recherche"), q ? h("span", { class: "meta" }, `« ${q} »`) : null);
+  if (q.length < 2) {
+    return [head, h("div", { class: "card" }, h("p", { class: "meta", style: "margin:0" }, "Tapez au moins 2 lettres dans la recherche du menu (Ctrl K) : un canyon, un début d'identifiant d'auteur, un mot d'un retour, un code de lien…"))];
+  }
+  const found = await api("GET", "search?q=" + encodeURIComponent(q));
+  if (!found.groups.length) return [head, h("div", { class: "card" }, h("p", { class: "meta", style: "margin:0" }, "Aucun résultat."))];
+  const open = link => event => {
+    // The tracks page keeps its canyon filter in the preferences.
+    const canyon = /^#\/tracks\?canyon=(\d+)$/.exec(link || "");
+    if (!canyon) return;
+    event.preventDefault();
+    Object.assign(state.prefs, { trackCanyon: Number(canyon[1]), trackDays: 0, trackStanding: "", trackRole: "" });
+    savePrefs();
+    go("tracks");
+  };
+  return [head, h("div", { class: "cards wide" }, found.groups.map(group => h("div", { class: "card" },
+    h("h3", {}, `${group.label} (${group.total})`),
+    h("div", { class: "feed" }, group.items.map(item => h(item.link ? "a" : "div", { class: item.link ? "" : "feed-row", href: item.link || null, onclick: item.link ? open(item.link) : null },
+      h("div", { class: "txt" }, item.title, h("small", {}, item.sub || ""))))),
+    group.total > group.items.length ? h("p", { class: "meta", style: "margin:8px 0 0" }, `${group.total - group.items.length} de plus : précisez la recherche.`) : null)))];
+}
+
+// Use of the app
+
+function bars(rows, value, labelOf) {
+  const max = Math.max(1, ...rows.map(value));
+  return h("div", { class: "bars", role: "img", "aria-label": `${rows.length} jours, de ${labelOf(rows[0])} à ${labelOf(rows[rows.length - 1])}` },
+    rows.map(row => h("span", { class: "bar", title: `${labelOf(row)} : ${value(row)}`, style: `height:${Math.max(2, Math.round(100 * value(row) / max))}%` })));
+}
+
+async function usagePage() {
+  const days = state.prefs.usageDays || 30;
+  const u = await api("GET", "usage?days=" + days);
+  const today = new Date().toISOString().slice(0, 10);
+  const series = u.series;
+  const complete = series.filter(row => row.day < today);
+  const last = complete[complete.length - 1];
+  const app = row => (row && row.app) || { networks: 0, requests: 0 };
+  const lastWeek = complete.slice(-7);
+  const average = lastWeek.length ? Math.round(lastWeek.reduce((sum, row) => sum + app(row).networks, 0) / lastWeek.length) : 0;
+  const kpi = (label, value, sub) => h("div", { class: "kpi" }, h("div", { class: "k" }, label), h("div", { class: "v" }, value), h("div", { class: "s" }, sub));
+  const head = h("div", { class: "page-head" }, h("h1", {}, "Utilisation de l'app"),
+    segmented([[30, "30 jours"], [90, "90 jours"], [365, "1 an"]], days, value => { state.prefs.usageDays = value; savePrefs(); route(); }),
+    button("Actualiser", () => route(), "btn small", "refresh"));
+  if (!series.length) {
+    return [head, h("div", { class: "card" }, h("p", { class: "meta", style: "margin:0" },
+      u.log ? "Le journal d'accès est là mais ne contient encore rien de décompté : revenez dans quelques minutes."
+        : "Pas de journal d'accès lisible. Il faut lancer update.sh sur le VPS : Caddy écrit son journal dans /srv/dc/logs, que l'admin lit."))];
+  }
+  const versions = new Map();
+  for (const row of complete.slice(-7)) for (const [version, networks] of Object.entries(row.versions)) versions.set(version, Math.max(versions.get(version) || 0, networks));
+  const newest = last ? Object.entries(last.versions).sort((a, b) => b[1] - a[1]) : [];
+  const total = newest.reduce((sum, [, n]) => sum + n, 0) || 1;
+  const routeRows = u.routes.map(r => {
+    const sum = key => Object.values(r.days).reduce((acc, d) => acc + d[key], 0);
+    return h("tr", {}, h("td", {}, r.label), h("td", { class: "num" }, String(sum("requests"))), h("td", { class: "num" }, String(sum("clientErrors"))),
+      h("td", { class: "num" }, sum("serverErrors") ? tag(String(sum("serverErrors")), "red") : "0"));
+  });
+  return [head,
+    h("div", { class: "kpis" },
+      kpi("Réseaux (hier)", last ? app(last).networks : "—", last ? `${day(last.day)}, l'app` : ""),
+      kpi("Moyenne 7 jours", average, "réseaux par jour"),
+      kpi("Requêtes (hier)", last ? app(last).requests : "—", "de l'app"),
+      kpi("Navigateurs et robots (hier)", last && last.web ? last.web.requests : 0, last && last.web ? `${last.web.networks} réseaux` : "")),
+    h("div", { class: "card" }, h("h3", {}, `Réseaux de l'app par jour (${days} jours)`),
+      bars(series, row => app(row).networks, row => `${day(row.day)} · ${app(row).networks} réseaux`),
+      h("div", { class: "bars-axis" }, h("span", {}, day(series[0].day)), h("span", {}, day(series[series.length - 1].day))),
+      h("p", { class: "meta", style: "margin:8px 0 0" }, "Un réseau n'est pas une personne : une box, une borne mobile ou un club sur une même Wi-Fi comptent pour un. Le chiffre donne la tendance. Les téléphones lisent le manifeste deux fois par jour : chaque réseau qui l'a lu a au moins une app en service.")),
+    h("div", { class: "cards wide" },
+      h("div", { class: "card" }, h("h3", {}, `Versions de l'app (${last ? day(last.day) : "—"})`),
+        newest.length ? h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, h("th", {}, "Version"), h("th", { class: "num" }, "Réseaux"), h("th", {}, "Part")),
+          newest.map(([version, n]) => h("tr", {}, h("td", {}, h("span", { class: "mono" }, version)), h("td", { class: "num" }, String(n)),
+            h("td", {}, h("span", { class: "hbar", style: `width:${Math.round(100 * n / total)}%` }), ` ${Math.round(100 * n / total)} %`)))))
+          : h("p", { class: "meta" }, "Aucune version reconnue ce jour-là."),
+        h("p", { class: "meta", style: "margin:8px 0 0" }, "Une même box peut avoir deux versions (deux téléphones) : les parts dépassent un peu 100 %. Pour relever la version minimale du manifeste, regardez d'abord qu'il reste peu de réseaux sous elle.")),
+      h("div", { class: "card" }, h("h3", {}, `Trafic par route (${days} jours)`),
+        h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, h("th", {}, "Route"), h("th", { class: "num" }, "Requêtes"), h("th", { class: "num" }, "4xx"), h("th", { class: "num" }, "5xx")), routeRows)),
+        h("p", { class: "meta", style: "margin:8px 0 0" }, "4xx : refus (quota, requête invalide, robots qui sondent). 5xx : erreurs du serveur, à regarder. Les tuiles de carte ne sont pas journalisées.")),
+    ),
+    h("p", { class: "meta" }, "Compté depuis le journal d'accès de Caddy (7 jours, réseaux tronqués, sans clé d'installation) ; seuls les totaux du jour sont gardés, sans adresse ni identifiant."),
+  ];
+}
+
+// The host and the jobs
+
+const JOB_STATE = {
+  running: ["En cours", "blue"], failed: ["Échec", "red"], ok: ["Terminée", "green"], idle: ["Jamais lancée", ""],
+};
+function jobStateOf(j) { return j.running ? "running" : j.failed ? "failed" : j.finishedAt ? "ok" : "idle"; }
+function duration(seconds) {
+  if (seconds === null || seconds === undefined) return "—";
+  if (seconds < 90) return `${seconds} s`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
+  return `${(seconds / 3600).toFixed(1).replace(".", ",")} h`;
+}
+function usageBar(value, total, warnAt, badAt) {
+  const share = total ? value / total : 0;
+  return h("span", { class: "meter", title: `${Math.round(share * 100)} %` }, h("span", { class: "fill " + (share >= badAt ? "bad" : share >= warnAt ? "warn" : ""), style: `width:${Math.round(share * 100)}%` }));
+}
+
+function hostCard(host) {
+  const sys = host.system || {};
+  const memory = sys.memory;
+  const rows = [
+    host.agent ? [h("dt", {}, "Relevé de l'hôte"), h("dd", {}, host.agent.stale ? tag(`arrêté depuis ${ago(host.agent.at)}`, "red") : `il y a ${host.agent.ageS} s`)] : null,
+    sys.disk ? [h("dt", {}, "Disque"), h("dd", {}, `${bytes(sys.disk.free)} libres sur ${bytes(sys.disk.total)} `, usageBar(sys.disk.total - sys.disk.free, sys.disk.total, 0.85, 0.95))] : null,
+    memory ? [h("dt", {}, "Mémoire"), h("dd", {}, `${bytes(memory.available)} disponibles sur ${bytes(memory.total)} `, usageBar(memory.total - memory.available, memory.total, 0.85, 0.92), memory.swapUsed > 0 ? ` · swap ${bytes(memory.swapUsed)}` : "")] : null,
+    sys.load ? [h("dt", {}, "Charge"), h("dd", {}, `${sys.load.join(" · ")} (${plural(sys.cpus || 1, "cœur", "cœurs")})`)] : null,
+    sys.uptimeS ? [h("dt", {}, "Allumé depuis"), h("dd", {}, `${Math.floor(sys.uptimeS / 86400)} j ${Math.floor((sys.uptimeS % 86400) / 3600)} h`)] : null,
+  ];
+  const containers = (host.containers || []).map(c => h("span", { class: "tag " + (c.state === "running" ? "green" : "red"), title: c.status }, `${c.name} : ${c.state}`));
+  return h("div", { class: "card" }, h("h3", {}, "Hôte"),
+    host.alerts.length ? h("div", { class: "alert-list", style: "margin-bottom:10px" }, host.alerts.map(a => h("div", { class: "alert-row" },
+      tag(a.level === "bad" ? "Panne" : "Alerte", a.level === "bad" ? "red" : "amber"),
+      h("span", { class: "txt" }, a.label, h("small", {}, a.text)),
+      a.since ? h("span", { class: "when" }, ago(a.since)) : null))) : h("div", { class: "notice ok" }, "Rien à signaler."),
+    h("dl", { class: "kv" }, rows),
+    containers.length ? [h("h3", {}, "Conteneurs"), h("div", { class: "filters" }, containers)] : null);
+}
+
+function tasksCard(initial) {
+  const card = h("div", { class: "card" });
+  let timer = null;
+  const render = host => {
+    const rows = host.jobs.map(j => {
+      const kind = jobStateOf(j);
+      return h("tr", {},
+        h("td", {}, h("strong", {}, j.label), h("small", { class: "meta", style: "display:block" }, j.schedule)),
+        h("td", {}, labelled(JOB_STATE, kind), j.finishedAt && !j.running ? h("small", { class: "meta" }, ` ${ago(j.finishedAt)} · ${duration(j.seconds)}`) : null,
+          j.running && j.startedAt ? h("small", { class: "meta" }, ` depuis ${ago(j.startedAt)}`) : null),
+        h("td", {}, j.nextAt ? ago(j.nextAt) : "—"),
+        h("td", {}, j.installed && host.agent && !host.agent.stale
+          ? button(j.running ? "En cours" : "Lancer", () => run(j), "btn small", "play", { disabled: j.running, title: j.help })
+          : h("span", { class: "meta" }, j.installed ? "hôte muet" : "non installée")));
+    });
+    card.replaceChildren(h("h3", {}, "Tâches planifiées"),
+      h("p", { class: "meta", style: "margin:-2px 0 10px" }, "« Lancer » demande à l'hôte de démarrer la tâche tout de suite, comme son minuteur (un fichier de demande, lu par un script de l'hôte : l'admin ne lance rien lui-même). Une tâche déjà en cours ne repart pas."),
+      h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, h("th", {}, "Tâche"), h("th", {}, "Dernier passage"), h("th", {}, "Prochain"), h("th", {}, "")), rows)));
+  };
+  const refresh = async () => {
+    if (!card.isConnected) return;
+    try { render(await api("GET", "host")); } catch (e) { /* the page keeps its last state */ }
+  };
+  const poll = (times) => {
+    clearTimeout(timer);
+    if (times <= 0) return;
+    timer = setTimeout(async () => { await refresh(); poll(times - 1); }, times > 8 ? 3000 : 10000);
+  };
+  const run = async j => {
+    const long = j.job === "tiles" || j.job === "catalog" || j.job === "predictions";
+    if (!confirm(`Lancer « ${j.label} » maintenant ?\n\n${j.help}${long ? "\n\nElle peut durer longtemps et fait des requêtes aux sources (le site, Open-Meteo, les réseaux de stations)." : ""}`)) return;
+    try {
+      await api("POST", `host/jobs/${encodeURIComponent(j.job)}/run`);
+      toast(`« ${j.label} » demandée : elle démarre dans quelques secondes.`);
+      await refresh();
+      poll(12);
+    } catch (e) {
+      fail(e.code === "ALREADY_RUNNING" ? new Error("Cette tâche est déjà en cours.") : e.code === "ALREADY_REQUESTED" ? new Error("Cette tâche est déjà demandée.")
+        : e.code === "HOST_AGENT_MISSING" ? new Error("L'hôte ne répond pas : lancer update.sh sur le VPS (script d'état et de lancement).") : e);
+    }
+  };
+  render(initial);
+  if (initial.jobs.some(j => j.running)) poll(12);
+  return card;
+}
+
+async function historyCard() {
+  const card = h("div", { class: "card" });
+  const draw = async job => {
+    state.prefs.historyJob = job;
+    savePrefs();
+    let runs = [];
+    try { runs = (await api("GET", "jobs/" + job)).runs; } catch (e) { fail(e); }
+    const longest = Math.max(1, ...runs.map(r => r.seconds || 0));
+    const rows = runs.map(r => h("tr", {},
+      h("td", {}, r.startedAt ? h("span", { title: date(r.startedAt) }, ago(r.startedAt)) : h("span", { class: "mono" }, r.file)),
+      h("td", {}, r.outcome === "UNREADABLE" ? tag("illisible", "red") : r.outcome === "ABORTED" ? tag("arrêtée", "red") : r.outcome === "UNCHANGED" ? tag("sans changement", "") : r.outcome === "DRY" ? tag("essai", "") : tag(r.published ? "publiée" : "terminée", "green"),
+        r.aborted ? h("small", { class: "meta" }, " " + r.aborted) : null),
+      h("td", {}, r.seconds === null || r.seconds === undefined ? "—" : [h("span", { class: "hbar", style: `width:${Math.max(2, Math.round(60 * r.seconds / longest))}px` }), " ", duration(r.seconds)]),
+      h("td", {}, [r.estimated !== undefined ? `${r.estimated} estimés` : null, r.canyons !== undefined ? `${r.canyons} fiches` : null,
+        r.catalogChanges ? `${r.catalogChanges} modifiées` : null, r.size ? bytes(r.size) : null].filter(Boolean).join(" · ")),
+      h("td", { class: "mono" }, (r.errors || (r.detail ? [r.detail] : [])).join(" ; ").slice(0, 90))));
+    card.replaceChildren(h("h3", {}, "Historique des tâches"),
+      h("div", { class: "filters", style: "margin-bottom:10px" }, segmented([["predictions", "Estimations"], ["catalog", "Catalogue"]], job, draw)),
+      rows.length ? h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, h("th", {}, "Début"), h("th", {}, "Résultat"), h("th", {}, "Durée"), h("th", {}, "Chiffres"), h("th", {}, "Erreurs")), rows))
+        : h("p", { class: "meta" }, "Aucun rapport pour cette tâche. Les tâches de 10 et 15 minutes ne gardent que le dernier."),
+      h("p", { class: "meta", style: "margin:8px 0 0" }, "Les 30 derniers passages. Une durée qui double, des estimations en baisse ou des erreurs qui reviennent annoncent une panne avant qu'elle se voie."));
+  };
+  await draw(state.prefs.historyJob === "catalog" ? "catalog" : "predictions");
+  return card;
 }
 
 // Start

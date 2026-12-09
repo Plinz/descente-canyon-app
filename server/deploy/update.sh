@@ -53,6 +53,10 @@ changed() { ! git -C "$REPO" diff --quiet "$before" HEAD -- "$@"; }
 cd "$DEPLOY"
 [[ -f .env ]] || { echo "server/deploy/.env is missing (see server/README.md, « Mise en service »)." >&2; exit 1; }
 
+# Folders the containers mount or write to (Caddy's access log, read by the admin tool; the state of the
+# host and the jobs asked for in the tool): created here as dc, else Docker would create them as root.
+mkdir -p "$DATA/host/requests" "$SRV/logs"
+
 # 2. Image and containers. The image is rebuilt whenever it was not built from the server code of
 # the repository (its label), whoever pulled the repository: the estimate and catalog jobs pull it
 # themselves before they run, so "nothing new since the last pull" says nothing about the image.
@@ -78,8 +82,19 @@ fi
 docker image prune -f >/dev/null
 
 # 3. systemd units and timers.
+#    The scripts the admin tool relies on (state of the jobs, jobs asked for in the tool) run as root:
+#    they are copied to a root-owned folder, so that a change in the repository alone never runs as root.
+scripts=()
+for script in host-status.sh run-request.sh; do
+    cmp -s "$script" "/usr/local/lib/dc/$script" || scripts+=("$script")
+done
+if ((${#scripts[@]})); then
+    echo "Scripts: installing ${scripts[*]} to /usr/local/lib/dc"
+    sudo install -d -m 755 /usr/local/lib/dc
+    sudo install -m 755 "${scripts[@]}" /usr/local/lib/dc/
+fi
 units=()
-for unit in systemd/dc-*.service systemd/dc-*.timer; do
+for unit in systemd/dc-*.service systemd/dc-*.timer systemd/dc-*.path; do
     cmp -s "$unit" "$UNITS_DIR/$(basename "$unit")" || units+=("$unit")
 done
 if ((${#units[@]})); then
@@ -90,14 +105,14 @@ if ((${#units[@]})); then
     changed_timers=()
     for unit in "${units[@]}"; do
         name=$(basename "$unit")
-        [[ "$name" == *.timer ]] && systemctl is-active --quiet "$name" && changed_timers+=("$name")
+        [[ "$name" == *.timer || "$name" == *.path ]] && systemctl is-active --quiet "$name" && changed_timers+=("$name")
     done
     if ((${#changed_timers[@]})); then
         echo "systemd: restarting ${changed_timers[*]}"
         sudo systemctl restart "${changed_timers[@]}"
     fi
 fi
-wanted=(dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-tiles.timer)
+wanted=(dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-tiles.timer dc-host-status.timer dc-run-request.path)
 # The backup runs once restic is configured (server/README.md, step 7).
 [[ -f "$SRV/backup.env" ]] && wanted+=(dc-backup.timer)
 to_enable=()
