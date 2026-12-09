@@ -4,13 +4,15 @@ import fr.descentecanyon.app.data.local.user.dao.CanyonNoteDao
 import fr.descentecanyon.app.data.local.user.entity.CanyonNoteEntity
 import fr.descentecanyon.app.domain.model.CanyonNote
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @Singleton
-class CanyonNotesRepositoryImpl @Inject constructor(private val canyonNoteDao: CanyonNoteDao) : CanyonNotesRepository {
+class CanyonNotesRepositoryImpl @Inject constructor(private val canyonNoteDao: CanyonNoteDao, private val clock: Clock) :
+    CanyonNotesRepository {
 
     override fun observeNote(canyonId: Int): Flow<String?> = canyonNoteDao.observe(canyonId)
 
@@ -23,7 +25,7 @@ class CanyonNotesRepositoryImpl @Inject constructor(private val canyonNoteDao: C
         if (note.isEmpty()) {
             canyonNoteDao.delete(canyonId)
         } else {
-            canyonNoteDao.upsert(CanyonNoteEntity(canyonId = canyonId, text = note, updatedAt = System.currentTimeMillis()))
+            canyonNoteDao.upsert(CanyonNoteEntity(canyonId = canyonId, text = note, updatedAt = clock.millis()))
         }
     }
 

@@ -18,6 +18,7 @@ import fr.descentecanyon.app.domain.model.TrackedActivityType
 import fr.descentecanyon.app.domain.model.forumCategoryKey
 import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
 import java.io.IOException
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -32,8 +33,10 @@ import kotlinx.serialization.json.Json
 private val Context.notificationCenterDataStore by preferencesDataStore(name = "notification_center")
 
 @Singleton
-class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationContext private val context: Context) :
-    NotificationCenterRepository {
+class NotificationCenterRepositoryImpl @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val clock: Clock,
+) : NotificationCenterRepository {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -185,7 +188,7 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
             val (updated, syncSummary) = NotificationSyncEngine.applyFetchedUserPosts(
                 state = state,
                 posts = posts,
-                nowEpochMs = System.currentTimeMillis(),
+                nowEpochMs = clock.millis(),
             )
             summary = syncSummary
             updated

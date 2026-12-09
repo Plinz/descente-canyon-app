@@ -13,6 +13,8 @@ import fr.descentecanyon.app.domain.error.appErrorOrNull
 import fr.descentecanyon.app.testutil.FakeSiteHttpClient
 import fr.descentecanyon.app.testutil.SitePages
 import fr.descentecanyon.app.testutil.TestDatabases
+import java.time.Clock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -59,12 +61,14 @@ class CanyonRepositoryDetailTest {
             watershedDao = catalog.watershedDao(),
             canyonChainDao = catalog.canyonChainDao(),
             localStore = localStore,
-            scraper = CanyonScraper(siteClient),
+            scraper = CanyonScraper(siteClient, Dispatchers.Default),
             favoritesRepository = FavoritesRepositoryImpl(user.favoriteDao(), catalog.canyonDao()),
             connectivityObserver = object : ConnectivityObserver {
                 override fun observe(): Flow<Boolean> = flowOf(online)
                 override fun isCurrentlyOnline(): Boolean = online
             },
+            defaultDispatcher = Dispatchers.Default,
+            clock = Clock.systemDefaultZone(),
         )
     }
 

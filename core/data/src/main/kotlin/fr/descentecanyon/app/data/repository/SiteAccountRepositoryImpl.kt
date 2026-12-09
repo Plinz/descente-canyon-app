@@ -11,6 +11,7 @@ import fr.descentecanyon.app.data.remote.scraper.SiteAccountParser
 import fr.descentecanyon.app.data.remote.scraper.SiteObservationsParser
 import fr.descentecanyon.app.data.remote.scraper.failAsAnonymous
 import fr.descentecanyon.app.data.remote.scraper.parsing
+import fr.descentecanyon.app.domain.coroutines.DefaultDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.suspendRunCatching
@@ -19,6 +20,7 @@ import fr.descentecanyon.app.domain.repository.SiteAccountRepository
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** Reads the member pages of the site with the open session; nothing is ever posted. */
 @Singleton
@@ -28,6 +30,7 @@ class SiteAccountRepositoryImpl @Inject constructor(
     private val mySiteReportDao: MySiteReportDao,
     private val keyValueDao: KeyValueDao,
     private val clock: Clock,
+    @param:DefaultDispatcher private val parsingDispatcher: CoroutineDispatcher,
 ) : SiteAccountRepository {
 
     override suspend fun refreshMyObservations(): Result<List<SiteObservation>> = suspendRunCatching {
@@ -38,7 +41,7 @@ class SiteAccountRepositoryImpl @Inject constructor(
             sessionManager.failAsAnonymous()
         }
         if (!SiteObservationsParser.isObservationsPage(page.document)) appError(AppError.UnexpectedResponse)
-        parsing { SiteObservationsParser.parse(page.document) }.also { observations ->
+        parsing(parsingDispatcher) { SiteObservationsParser.parse(page.document) }.also { observations ->
             val now = clock.millis()
             mySiteReportDao.replaceAll(observations.map { it.toEntity(fetchedAt = now) })
             // Kept apart from the reports: an account with none has been read too.
