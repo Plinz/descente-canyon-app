@@ -1,0 +1,7 @@
+[Unit]
+Description=Descente-Canyon server: state of the jobs and containers, read by the admin tool
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/dc/host-status.sh
+Nice=10

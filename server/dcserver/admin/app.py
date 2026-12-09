@@ -43,6 +43,18 @@ catalog within ten minutes.
     POST /admin/api/feedback/{id}                       {"status"?, "reply"?}: the author sees both in the app
     DELETE /admin/api/feedback/{id}
     POST /admin/api/feedback/{id}/block | /unblock      the installation that sent it (its proposals too)
+    GET  /admin/api/authors?blocked=1&q=                installations that contributed, blocked first
+    GET  /admin/api/authors/{author}                    everything one installation did, its quotas
+    POST /admin/api/authors/{author}/block | /unblock   refuses its later contributions of every kind
+    GET  /admin/api/shares                              links shared from the app
+    GET  /admin/api/shares/{code}                       one link with what it carries
+    DELETE /admin/api/shares/{code}                     takedown
+    GET  /admin/api/quotas                              what each quota allows and who uses it most
+    GET  /admin/api/search?q=                           canyons, proposals, tracks, messages, links, authors
+    GET  /admin/api/usage?days=                         use of the app per day, from Caddy's access log
+    GET  /admin/api/host                                state of the jobs, containers, disk, memory
+    POST /admin/api/host/jobs/{job}/run                 asks the host to start a job now
+    GET  /admin/api/jobs/{catalog|predictions}          the last runs of a scheduled job
 """
 from __future__ import annotations
 
@@ -69,7 +81,8 @@ from ..tracks.gpx import write_gpx
 from ..tracks.service import ROLES, TrackError, TrackService
 from ..tracks.standing import DISCREDITED, DISPUTED, ENDORSED, NEW
 from ..web.links import canyon_path, slug
-from . import overview
+from . import host, moderation, overview, usage
+from . import search as global_search
 from . import sources as data_sources
 from .auth import SESSION_S, AdminAuth, client_label
 
@@ -177,9 +190,12 @@ def create_admin_app(
         holder["auth"] = auth or AdminAuth(settings.database_path, settings.pepper, settings.admin_token)
         holder["db"] = db.connect(settings.database_path)
         holder["db_lock"] = threading.Lock()
+        holder["usage"] = {}
+        collector = asyncio.create_task(collect_usage())
         try:
             yield
         finally:
+            collector.cancel()
             for name, given in (("service", service), ("feedback", feedback_service), ("tracks", track_service), ("auth", auth)):
                 if given is None:
                     holder[name].close()
@@ -187,6 +203,19 @@ def create_admin_app(
 
     app = FastAPI(title="Descente-Canyon admin tool", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     allowed_hosts = set(settings.admin_hosts)
+
+    async def collect_usage() -> None:
+        """Counts Caddy's log into the daily tables now and then, so that no day is lost with the log."""
+        while True:
+            try:
+                await run_in_threadpool(count_usage)
+            except Exception:  # noqa: BLE001 - a bad line or a busy database must not stop the loop
+                pass
+            await asyncio.sleep(usage.INGEST_EVERY_S)
+
+    def count_usage(force: bool = False) -> None:
+        with holder["db_lock"]:
+            usage.ingest(settings, holder["db"], holder["usage"], force=force)
 
     def canyons() -> CanyonService:
         return holder["service"]
@@ -258,6 +287,14 @@ def create_admin_app(
         if exc.field:
             body["field"] = exc.field
         return JSONResponse(body, status_code=exc.status)
+
+    @app.exception_handler(moderation.ModerationError)
+    async def moderation_error(_: Request, exc: moderation.ModerationError) -> JSONResponse:
+        return JSONResponse({"error": exc.code}, status_code=exc.status)
+
+    @app.exception_handler(host.HostError)
+    async def host_error(_: Request, exc: host.HostError) -> JSONResponse:
+        return JSONResponse({"error": exc.code}, status_code=exc.status)
 
     @app.exception_handler(TrackError)
     async def track_error(_: Request, exc: TrackError) -> JSONResponse:
@@ -367,6 +404,7 @@ def create_admin_app(
                 "newFeedback": feedback().new_count(),
                 "recentTracks": count("SELECT COUNT(*) FROM tracks WHERE created_at >= ?", week),
                 "sourceAlerts": data_sources.alert_count(settings),
+                "hostAlerts": host.alert_count(settings),
                 **publication_state(),
                 "lastCatalogJob": overview.latest_report(settings, "catalog"),
                 "rejectionReasons": list(REJECTION_REASONS[:-1]),
@@ -582,5 +620,94 @@ def create_admin_app(
     @app.post(API + "/feedback/{feedback_id}/unblock")
     async def feedback_unblock(feedback_id: str) -> Response:
         return ok({"unblocked": await run_in_threadpool(feedback().unblock_author, feedback_id)})
+
+    # Authors, shared links, quotas
+
+    def known_name(canyon_id: int) -> str:
+        return canyon_of(canyon_id)["name"]
+
+    def locked(function, *args):
+        def run():
+            with holder["db_lock"]:
+                return function(holder["db"], *args)
+
+        return run
+
+    @app.get(API + "/authors")
+    async def author_list(blocked: bool = False, q: str = "") -> Response:
+        return ok(await run_in_threadpool(locked(moderation.authors, blocked, q)))
+
+    @app.get(API + "/authors/{author}")
+    async def author_one(author: str) -> Response:
+        return ok(await run_in_threadpool(locked(moderation.author_detail, author, known_name)))
+
+    @app.post(API + "/authors/{author}/block")
+    async def author_block(author: str) -> Response:
+        return ok(await run_in_threadpool(locked(moderation.block, author)))
+
+    @app.post(API + "/authors/{author}/unblock")
+    async def author_unblock(author: str) -> Response:
+        return ok({"unblocked": await run_in_threadpool(locked(moderation.unblock, author))})
+
+    @app.get(API + "/shares")
+    async def share_list() -> Response:
+        return ok(await run_in_threadpool(locked(moderation.shares, known_name)))
+
+    @app.get(API + "/shares/{code}")
+    async def share_one(code: str) -> Response:
+        def compute() -> dict:
+            found = locked(moderation.share_detail, code, known_name)()
+            found["url"] = f"{settings.public_url}/s/{code}"
+            return found
+
+        return ok(await run_in_threadpool(compute))
+
+    @app.delete(API + "/shares/{code}")
+    async def share_takedown(code: str) -> Response:
+        if not await run_in_threadpool(locked(moderation.delete_share, code)):
+            raise moderation.ModerationError("NOT_FOUND", 404)
+        return Response(status_code=204)
+
+    @app.get(API + "/quotas")
+    async def quota_list() -> Response:
+        return ok({"quotas": await run_in_threadpool(locked(moderation.quotas))})
+
+    # Search
+
+    @app.get(API + "/search")
+    async def find(q: str = "") -> Response:
+        def compute() -> dict:
+            return locked(global_search.search, q[:100], catalog().entries(), canyons().canyons(), known_name)()
+
+        return ok(await run_in_threadpool(compute))
+
+    # Use of the app, state of the host, jobs
+
+    @app.get(API + "/usage")
+    async def use(days: int = 30) -> Response:
+        days = max(1, min(days, 365))
+
+        def compute() -> dict:
+            count_usage()
+            with holder["db_lock"]:
+                result = usage.report(holder["db"], days)
+            result["log"] = any(settings.logs_dir.glob("access*.log*")) if settings.logs_dir.is_dir() else False
+            return result
+
+        return ok(await run_in_threadpool(compute))
+
+    @app.get(API + "/host")
+    async def host_state() -> Response:
+        return ok(await run_in_threadpool(host.status, settings))
+
+    @app.post(API + "/host/jobs/{job}/run")
+    async def host_run(job: str) -> Response:
+        return ok(await run_in_threadpool(host.request_job, settings, job), status=202)
+
+    @app.get(API + "/jobs/{job}")
+    async def job_runs(job: str, limit: int = overview.HISTORY_LIMIT) -> Response:
+        if job not in overview.HISTORY_JOBS:
+            raise moderation.ModerationError("NOT_FOUND", 404)
+        return ok({"job": job, "runs": await run_in_threadpool(overview.job_history, settings, job, max(1, min(limit, 100)))})
 
     return app

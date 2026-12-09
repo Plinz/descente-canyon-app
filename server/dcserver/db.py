@@ -1,6 +1,6 @@
 """SQLite storage of the community tracks, their votes, the canyons added in the app and their
-proposals, the messages of the idea box, the links shared from the app, the rate-limit events and the
-sessions of the admin tool."""
+proposals, the messages of the idea box, the links shared from the app, the rate-limit events, the
+sessions of the admin tool and the daily counts of the use of the app."""
 from __future__ import annotations
 
 import sqlite3
@@ -132,6 +132,25 @@ MIGRATIONS: list[str] = [
         client TEXT NOT NULL
     );
     CREATE INDEX tracks_by_date ON tracks(created_at)
+    """,
+    # 6: use of the app, counted per day from Caddy's access log (admin/usage.py): distinct networks
+    # and requests per scope (app, web, one app version), requests per kind of route. No address, no key.
+    """
+    CREATE TABLE usage_daily (
+        day TEXT NOT NULL,
+        scope TEXT NOT NULL,
+        networks INTEGER NOT NULL,
+        requests INTEGER NOT NULL,
+        PRIMARY KEY (day, scope)
+    );
+    CREATE TABLE usage_routes (
+        day TEXT NOT NULL,
+        route TEXT NOT NULL,
+        requests INTEGER NOT NULL,
+        client_errors INTEGER NOT NULL,
+        server_errors INTEGER NOT NULL,
+        PRIMARY KEY (day, route)
+    )
     """,
 ]
 
