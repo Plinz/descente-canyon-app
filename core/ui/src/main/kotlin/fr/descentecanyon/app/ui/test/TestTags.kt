@@ -30,6 +30,8 @@ object TestTags {
     const val DETAIL_SEASON = "detail_season"
     const val PREDICTION_INFO_LIST = "prediction_info_list"
     const val PREDICTION_INFO_LIVE = "prediction_info_live"
+    const val RIVER_INFO_CTA = "river_info_cta"
+    const val RIVER_INFO_LIST = "river_info_list"
     const val DETAIL_PLAN_OUTING = "detail_plan_outing"
     const val DETAIL_HERO_MAP = "detail_hero_map"
     const val DETAIL_TOPO_MAP = "detail_topo_map"

@@ -337,7 +337,13 @@ private fun SeasonRow(seasonality: CanyonSeasonality, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ConditionsDetailSheet(sheet: ConditionsSheet, data: ConditionsData, onOpenPredictionInfo: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConditionsDetailSheet(
+    sheet: ConditionsSheet,
+    data: ConditionsData,
+    onOpenPredictionInfo: () -> Unit,
+    onOpenRiverInfo: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -360,7 +366,7 @@ internal fun ConditionsDetailSheet(sheet: ConditionsSheet, data: ConditionsData,
                     weather = data.weather,
                 )
 
-                ConditionsSheet.RIVER -> data.river?.let { CanyonRiverDetails(it) }
+                ConditionsSheet.RIVER -> data.river?.let { CanyonRiverDetails(it, onInfoClick = onOpenRiverInfo) }
 
                 ConditionsSheet.WEATHER -> CanyonWeatherDetails(
                     weather = data.weather,

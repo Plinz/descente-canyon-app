@@ -356,7 +356,7 @@ private fun LiveCheckContent(check: DebitLiveCheck) {
 }
 
 @Composable
-private fun InfoCard(title: String, highlighted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun InfoCard(title: String, highlighted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (highlighted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -375,8 +375,13 @@ private fun InfoCard(title: String, highlighted: Boolean = false, content: @Comp
 
 /** A title that opens and closes its text: the details stay out of the way until asked for. */
 @Composable
-private fun FoldedSection(title: String, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+internal fun FoldedSection(
+    title: String,
+    tag: String? = null,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(16.dp),
@@ -415,7 +420,7 @@ private fun FoldedSection(title: String, tag: String? = null, content: @Composab
 }
 
 @Composable
-private fun Paragraph(text: String) {
+internal fun Paragraph(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium)
 }
 

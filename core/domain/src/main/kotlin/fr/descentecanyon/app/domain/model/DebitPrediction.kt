@@ -245,15 +245,7 @@ data class MeasuredRiverFlow(
 
     /** Where [shownFlowM3s] falls among [zones], null without zones. */
     val position: ZonePosition?
-        get() {
-            val flow = shownFlowM3s ?: return null
-            if (zones.isEmpty()) return null
-            val first = zones.first()
-            if (flow < first.fromM3s) return ZonePosition.Below(first)
-            val last = zones.last()
-            if (last.toM3s != null && flow > last.toM3s) return ZonePosition.Above(last)
-            return ZonePosition.Within(zones.last { flow >= it.fromM3s })
-        }
+        get() = shownFlowM3s?.let { zones.positionOf(it) }
 
     companion object {
         const val TREND_RATIO = 1.15
@@ -298,6 +290,15 @@ enum class RiverGaugeSource {
  * more when the gauge does not tell them apart): [fromM3s] to [toM3s], without end when null.
  */
 data class FlowZone(val low: NiveauDebit, val high: NiveauDebit, val fromM3s: Double, val toM3s: Double?)
+
+/** Where [flowM3s] falls among these zones (increasing, contiguous), null without zones. */
+fun List<FlowZone>.positionOf(flowM3s: Double): ZonePosition? {
+    val first = firstOrNull() ?: return null
+    if (flowM3s < first.fromM3s) return ZonePosition.Below(first)
+    val last = last()
+    if (last.toM3s != null && flowM3s > last.toM3s) return ZonePosition.Above(last)
+    return ZonePosition.Within(last { flowM3s >= it.fromM3s })
+}
 
 /** Where a flow falls: within a zone, or beyond the flows of every report. */
 sealed interface ZonePosition {

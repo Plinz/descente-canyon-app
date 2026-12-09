@@ -36,6 +36,7 @@ import fr.descentecanyon.app.ui.canyon.CanyonDetailScreen
 import fr.descentecanyon.app.ui.canyon.CanyonPointsMapScreen
 import fr.descentecanyon.app.ui.canyon.DebitPredictionInfoScreen
 import fr.descentecanyon.app.ui.canyon.PhotoGalleryScreen
+import fr.descentecanyon.app.ui.canyon.RiverInfoScreen
 import fr.descentecanyon.app.ui.debit.DebitFormScreen
 import fr.descentecanyon.app.ui.design.LocalDcMotion
 import fr.descentecanyon.app.ui.favorites.FavoritesScreen
@@ -185,6 +186,9 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
                 onShowMapClick = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonPointsMap(detail.canyonId)) },
                 onOpenPredictionInfo = dropUnlessResumed {
                     navController.navigateSingleTop(Screen.DebitPredictionInfo(detail.canyonId))
+                },
+                onOpenRiverInfo = dropUnlessResumed {
+                    navController.navigateSingleTop(Screen.RiverInfo(detail.canyonId))
                 },
                 onOpenPhotoGallery = dropUnlessResumedWith { photoId: Long ->
                     navController.navigateSingleTop(Screen.PhotoGallery(detail.canyonId, photoId))
@@ -505,6 +509,13 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
 
         composable<Screen.DebitPredictionInfo> {
             DebitPredictionInfoScreen(
+                onBackClick = dropUnlessResumed { navController.popBackStack() },
+                contentPadding = topLevelContentPadding,
+            )
+        }
+
+        composable<Screen.RiverInfo> {
+            RiverInfoScreen(
                 onBackClick = dropUnlessResumed { navController.popBackStack() },
                 contentPadding = topLevelContentPadding,
             )
