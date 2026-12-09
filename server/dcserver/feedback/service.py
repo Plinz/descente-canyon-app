@@ -17,12 +17,12 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .. import db, netid
 from ..ratelimit import RateLimiter
+from ..util import iso_utc
 
 KINDS = ("BUG", "IDEA", "CHANGE")
 STATUSES = ("NEW", "READ", "PLANNED", "DONE", "DECLINED")
@@ -50,10 +50,6 @@ class FeedbackError(Exception):
         self.code = code
         self.status = status
         self.field = field
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def clean_text(value: Any, field: str, maximum: int, minimum: int = 0) -> str:
@@ -129,16 +125,8 @@ class FeedbackService:
         with self._lock:
             self._connection.close()
 
-    @contextlib.contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
-            self._connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield self._connection
-            except BaseException:
-                self._connection.execute("ROLLBACK")
-                raise
-            self._connection.execute("COMMIT")
+    def _transaction(self) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        return db.locked_transaction(self._connection, self._lock)
 
     @contextlib.contextmanager
     def _read(self) -> Iterator[sqlite3.Connection]:
@@ -190,8 +178,8 @@ class FeedbackService:
                     json.dumps(technical, ensure_ascii=False, sort_keys=True) if technical else None,
                     username,
                     email,
-                    _iso(now),
-                    _iso(now),
+                    iso_utc(now),
+                    iso_utc(now),
                     key_hash,
                     net_hash,
                 ),
@@ -301,14 +289,14 @@ class FeedbackService:
             if reply is not None:
                 text = clean_text(reply, "reply", REPLY_MAX)
                 if text != (row["reply"] or ""):
-                    new_reply, replied_at = (text, _iso(now)) if text else (None, None)
+                    new_reply, replied_at = (text, iso_utc(now)) if text else (None, None)
             # A reply is an answer: the message was read at least.
             if new_status == "NEW" and new_reply:
                 new_status = "READ"
             if (new_status, new_reply) != (row["status"], row["reply"]):
                 connection.execute(
                     "UPDATE feedback SET status = ?, reply = ?, replied_at = ?, updated_at = ? WHERE id = ?",
-                    (new_status, new_reply, replied_at, _iso(now), feedback_id),
+                    (new_status, new_reply, replied_at, iso_utc(now), feedback_id),
                 )
             return self._full(connection, connection.execute("SELECT * FROM feedback WHERE id = ?", (feedback_id,)).fetchone())
 
@@ -319,7 +307,7 @@ class FeedbackService:
 
     def block_author(self, feedback_id: str) -> int:
         """Blocks the installation that sent [feedback_id] (its proposals too); its open messages are declined."""
-        now = _iso(self._clock())
+        now = iso_utc(self._clock())
         with self._transaction() as connection:
             row = connection.execute("SELECT author_key FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
             if row is None:
@@ -348,7 +336,7 @@ class FeedbackService:
     @staticmethod
     def _purge(connection: sqlite3.Connection, now: float) -> int:
         """Deletes the messages closed for longer than [RETENTION_S]."""
-        limit = _iso(now - RETENTION_S)
+        limit = iso_utc(now - RETENTION_S)
         return connection.execute(
             f"DELETE FROM feedback WHERE status IN ({','.join('?' * len(CLOSED_STATUSES))}) AND updated_at < ?",
             (*CLOSED_STATUSES, limit),

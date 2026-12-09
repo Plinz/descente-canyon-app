@@ -30,13 +30,13 @@ from __future__ import annotations
 import base64
 import json
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from . import signing
 from .config import Settings
 from .publish import atomic_write_bytes
+from .util import iso_utc
 
 SCHEMA = 1
 ENVELOPE_FORMAT = 1
@@ -52,7 +52,7 @@ DEFAULT_FEATURES = {
 
 
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return iso_utc(time.time())
 
 
 def default_state() -> dict[str, Any]:

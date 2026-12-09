@@ -23,8 +23,6 @@ The app only shows these estimates (lists, map, canyon page, outings): it comput
 """
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import gzip
 import json
 import math
@@ -47,6 +45,7 @@ from .. import manifest
 from ..canyons.content import FIRST_APP_CANYON_ID
 from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
+from ..util import exclusive_file_lock, iso_utc
 from . import bafu as BAFU
 from . import catch_up as CU
 from . import gauges as G
@@ -155,24 +154,15 @@ def load_catalog(path: Path) -> dict[int, CatalogCanyon]:
         connection.close()
 
 
-@contextlib.contextmanager
 def _job_lock(path: Path, wait_s: float = 0.0, sleep: Callable[[float], None] = time.sleep):
     """The lock of the estimates jobs; [wait_s] seconds to wait for the other job to finish."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+") as handle:
-        deadline = time.monotonic() + wait_s
-        while True:
-            try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError as exc:
-                if time.monotonic() >= deadline:
-                    raise JobAborted("ALREADY_RUNNING", "another predictions job holds the lock") from exc
-                sleep(LOCK_POLL_S)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    return exclusive_file_lock(
+        path,
+        lambda: JobAborted("ALREADY_RUNNING", "another predictions job holds the lock"),
+        wait_s=wait_s,
+        poll_s=LOCK_POLL_S,
+        sleep=sleep,
+    )
 
 
 def run(settings: Settings, *, publish: bool = True, ids: list[int] | None = None, sources: Sources | None = None) -> dict[str, Any]:
@@ -972,7 +962,7 @@ def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], l
 
 
 def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) -> None:
-    generated = _iso(now)
+    generated = iso_utc(now)
     with tempfile.TemporaryDirectory(prefix="dc-predictions-", dir=settings.data_dir) as tmp:
         source = Path(tmp) / "predictions.json.gz"
         source.write_bytes(data)
@@ -996,7 +986,7 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
     """The published file (ServerPredictionsDto in the app), gzipped."""
     payload = {
         "schema": SCHEMA,
-        "generatedAt": _iso(now),
+        "generatedAt": iso_utc(now),
         "computedAt": int(now),
         "modelVersion": runner.version,
         "policy": runner.policy.upper(),
@@ -1009,13 +999,9 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
 
 def _payload_bytes(published: dict[str, Any], canyons: dict[str, Any], now: float) -> bytes:
     """[published] with [canyons]: its computedAt, model and live check kept."""
-    return _gzipped({**published, "generatedAt": _iso(now), "canyons": canyons})
+    return _gzipped({**published, "generatedAt": iso_utc(now), "canyons": canyons})
 
 
 def _gzipped(payload: dict[str, Any]) -> bytes:
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     return gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
