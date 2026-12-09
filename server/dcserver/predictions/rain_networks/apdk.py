@@ -28,6 +28,10 @@ HEAD_BYTES = 2000
 BYTES_A_DAY = 48 * 100
 # Stations failing in a row before the portal is given up for this run.
 MAX_FAILURES = 3
+# The portal answers an empty file for a while when it rewrites one (seen on a daily run of the
+# Sources page): its first line is asked again, then the station waits for the next run.
+HEAD_TRIES = 3
+HEAD_WAIT_S = 5.0
 
 
 def read(ctx: Read) -> Iterator[Day]:
@@ -39,7 +43,12 @@ def read(ctx: Read) -> Iterator[Day]:
         if not url:
             continue
         try:
-            column = _rain_column(ctx.net.get_text(url, encoding="utf-8-sig", headers={"Range": f"bytes=0-{HEAD_BYTES - 1}"}))
+            head = _head(ctx, url)
+            if not head:
+                # Not an error: the days are read at the next run (the runs repeat during the day), and a
+                # station left without rain for good turns late on the Sources page.
+                continue
+            column = _rain_column(head)
             days = _days(ctx.net.get_text(url, headers={"Range": f"bytes=-{tail}"}), column)
             failures = 0
         except Exception as error:  # noqa: BLE001 - one station never stops the others
@@ -53,8 +62,18 @@ def read(ctx: Read) -> Iterator[Day]:
                 yield Day(code, day, mm)
 
 
+def _head(ctx: Read, url: str) -> str:
+    """The first bytes of the file; empty when the portal still rewrites it after [HEAD_TRIES] tries."""
+    for attempt in range(HEAD_TRIES):
+        head = ctx.net.get_text(url, encoding="utf-8-sig", headers={"Range": f"bytes=0-{HEAD_BYTES - 1}"})
+        if head.strip():
+            return head
+        if attempt < HEAD_TRIES - 1:
+            ctx.net.sleep(HEAD_WAIT_S)
+    return ""
+
+
 def _rain_column(head: str) -> int:
-    # Empty while the portal rewrites the file: the next run reads it.
     header = next(csv.reader(head.splitlines()[:1]), [])
     columns = [i for i, name in enumerate(header) if ("Precip" in name or "Rain" in name) and "Duration" not in name]
     if len(columns) != 1:

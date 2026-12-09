@@ -22,7 +22,10 @@ def _asset(repo):
 
 class FakeNet:
     def __init__(self, answer):
-        self.answer, self.calls = answer, 0
+        self.answer, self.calls, self.slept = answer, 0, []
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
 
     def get_text(self, url, params=None, encoding="utf-8", headers=None):
         self.calls += 1
@@ -56,9 +59,26 @@ def test_the_complete_days_of_the_end_of_the_file(tmp_path):
     rain.close()
 
 
-def test_a_file_being_rewritten_is_reported(tmp_path):
+def test_a_file_being_rewritten_is_asked_again_then_left_for_the_next_run(tmp_path):
     _asset(tmp_path)
     rain = RS.RainStore(tmp_path, tmp_path / "rain.sqlite3", {APDK.PREFIX: APDK})
-    report = rain.refresh(FakeNet(lambda url, asked: ""), NOW)["apdk"]
-    assert report["days"] == 0 and "rain column not found" in report["errors"][0]
+    net = FakeNet(lambda url, asked: "")
+    report = rain.refresh(net, NOW)["apdk"]
+    # Three tries of the first line, no error to show: only a station silent for days is a problem.
+    assert report["days"] == 0 and not report["errors"] and net.calls == APDK.HEAD_TRIES
+    assert net.slept == [APDK.HEAD_WAIT_S] * (APDK.HEAD_TRIES - 1)
+    rain.close()
+
+
+def test_the_first_line_comes_back_at_the_second_try(tmp_path):
+    _asset(tmp_path)
+    heads = iter(["", HEADER + _rows("01-01-2015", 3)])
+
+    def fake(url, asked):
+        return next(heads) if asked.startswith("bytes=0-") else "0,9.0,3.0,30.0\n" + _rows("03-12-2026", 46) + _rows("04/12/2026", 48)
+
+    rain = RS.RainStore(tmp_path, tmp_path / "rain.sqlite3", {APDK.PREFIX: APDK})
+    net = FakeNet(fake)
+    report = rain.refresh(net, NOW)["apdk"]
+    assert report["days"] == 1 and not report["errors"] and net.slept == [APDK.HEAD_WAIT_S]
     rain.close()

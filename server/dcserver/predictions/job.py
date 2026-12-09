@@ -59,7 +59,7 @@ from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
-from .net import Net
+from .net import Net, retrying
 
 SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
@@ -102,8 +102,12 @@ def default_sources(settings: Settings) -> Sources:
 
     def fetch_text(url: str) -> str:
         request = urllib.request.Request(url, headers={"User-Agent": settings.user_agent})
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return response.read().decode("utf-8", errors="replace")
+
+        def once() -> str:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read().decode("utf-8", errors="replace")
+
+        return retrying(once)
 
     def post_json(url: str, body: dict) -> dict:
         return BAFU.http_post_json(url, body, settings.user_agent)

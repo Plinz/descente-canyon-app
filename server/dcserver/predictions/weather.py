@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -29,6 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .days import EPOCH, epoch_day
+from .net import retrying
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -67,15 +67,12 @@ def http_fetch_json(url: str, params: dict, user_agent: str, timeout: int = 120)
     """GET with a few retries on rate limiting and server errors."""
     full = f"{url}?{urllib.parse.urlencode(params)}"
     request = urllib.request.Request(full, headers={"User-Agent": user_agent})
-    for attempt in range(4):
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
-                raise
-            time.sleep(65 if error.code == 429 else 5 * (attempt + 1))
-    raise RuntimeError("unreachable")
+
+    def once() -> dict:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    return retrying(once)
 
 
 @dataclass
