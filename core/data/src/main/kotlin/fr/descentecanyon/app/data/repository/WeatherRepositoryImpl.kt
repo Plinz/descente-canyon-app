@@ -7,6 +7,7 @@ import fr.descentecanyon.app.data.remote.weather.DailyForecastDto
 import fr.descentecanyon.app.data.remote.weather.HourlyForecastDto
 import fr.descentecanyon.app.data.remote.weather.OpenMeteoForecastDto
 import fr.descentecanyon.app.data.remote.weather.OpenMeteoRemoteSource
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
@@ -31,7 +32,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Singleton
 class WeatherRepositoryImpl @Inject constructor(
@@ -174,7 +174,7 @@ class WeatherRepositoryImpl @Inject constructor(
         /** The hourly forecast covers 48 hours and the daily one 6 days: older copies are of no use. */
         val MAX_CACHE_AGE: Duration = Duration.ofDays(3)
 
-        val json = Json { ignoreUnknownKeys = true }
+        val json = StoredJson.tolerant
 
         fun cacheKey(canyonId: Int): String = "$CACHE_KEY_PREFIX$canyonId"
 

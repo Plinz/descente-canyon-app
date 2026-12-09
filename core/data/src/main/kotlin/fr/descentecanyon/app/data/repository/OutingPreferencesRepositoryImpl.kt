@@ -2,6 +2,7 @@ package fr.descentecanyon.app.data.repository
 
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.GearGroup
 import fr.descentecanyon.app.domain.model.GearItem
 import fr.descentecanyon.app.domain.model.GearKey
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** Outing preferences kept as JSON values in the user database, so they follow its backup. */
 @Singleton
@@ -150,9 +150,6 @@ class OutingPreferencesRepositoryImpl @Inject constructor(private val keyValueDa
 
         /** Every outing preference, as kept: the export file carries them as they are. */
         val KEYS = listOf(KEY_SETTINGS, KEY_MESSAGE_SECTIONS, KEY_GEAR)
-        val json = Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
+        val json = StoredJson.withDefaults
     }
 }

@@ -2,6 +2,7 @@ package fr.descentecanyon.app.data.repository
 
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.AccidentCircumstance
 import fr.descentecanyon.app.domain.model.AccidentReport
 import fr.descentecanyon.app.domain.model.BreathingTrouble
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The accident report as one JSON value of the user database. Health details of a third person:
@@ -131,9 +131,6 @@ class AccidentReportRepositoryImpl @Inject constructor(private val keyValueDao: 
 
     private companion object {
         const val KEY = "emergency.accident_report"
-        val json = Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
+        val json = StoredJson.withDefaults
     }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.ForumActiveTopic
 import fr.descentecanyon.app.domain.model.ForumUser
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 private val Context.notificationCenterDataStore by preferencesDataStore(name = "notification_center")
 
@@ -38,10 +38,7 @@ class NotificationCenterRepositoryImpl @Inject constructor(
     private val clock: Clock,
 ) : NotificationCenterRepository {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = StoredJson.withDefaults
 
     override fun observeState(): Flow<NotificationCenterState> = context.notificationCenterDataStore.data
         .catch { throwable ->

@@ -13,6 +13,7 @@ import fr.descentecanyon.app.data.remote.dto.ScrapedCanyonDetail
 import fr.descentecanyon.app.data.remote.dto.ScrapedDebit
 import fr.descentecanyon.app.data.remote.dto.ScrapedGeoPoint
 import fr.descentecanyon.app.data.remote.dto.ScrapedPhoto
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.BibliographyEntry
 import fr.descentecanyon.app.domain.model.BibliographyKind
 import fr.descentecanyon.app.domain.model.Canyon
@@ -39,11 +40,10 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 // --- Entity -> Domain ---
 
-private val mapperJson = Json { ignoreUnknownKeys = true }
+private val mapperJson = StoredJson.tolerant
 
 @Serializable
 private data class RegulationAttachmentPayload(val label: String, val url: String)
