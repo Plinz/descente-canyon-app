@@ -29,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,14 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Place
-import fr.descentecanyon.app.domain.repository.PlaceRepository
-import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcEmptyState
@@ -54,20 +48,16 @@ import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.map.MapCameraState
 import fr.descentecanyon.app.ui.test.TestTags
-import java.util.Locale
-import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 @Composable
 fun PlacesScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewModel: PlacesViewModel = hiltViewModel()) {
     val places by viewModel.places.collectAsStateWithLifecycle()
     val contentWidth = rememberDcContentWidth(maxWidth = 720.dp)
-    var editing by remember { mutableStateOf<Place?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Place?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = places?.firstOrNull { it.id == editingId }
+    val deleting = places?.firstOrNull { it.id == deletingId }
     if (adding || editing != null) {
         PlaceEditor(
             initial = editing,
@@ -76,25 +66,25 @@ fun PlacesScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMod
             onSave = { place ->
                 viewModel.save(place)
                 adding = false
-                editing = null
+                editingId = null
             },
             onDismiss = {
                 adding = false
-                editing = null
+                editingId = null
             },
         )
     }
     deleting?.let { place ->
         AlertDialog(
-            onDismissRequest = { deleting = null },
+            onDismissRequest = { deletingId = null },
             text = { Text(stringResource(R.string.places_delete_confirm, place.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(place.id)
-                    deleting = null
+                    deletingId = null
                 }) { Text(stringResource(R.string.places_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     Scaffold(
@@ -130,8 +120,8 @@ fun PlacesScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMod
                 items(places.orEmpty(), key = { it.id }) { place ->
                     PlaceRow(
                         place = place,
-                        onEdit = { editing = place },
-                        onDelete = { deleting = place },
+                        onEdit = { editingId = place.id },
+                        onDelete = { deletingId = place.id },
                     )
                 }
                 item {
@@ -163,5 +153,3 @@ private fun PlaceRow(place: Place, onEdit: () -> Unit, onDelete: () -> Unit) {
         }
     }
 }
-
-internal fun coordinatesText(latitude: Double, longitude: Double): String = String.format(Locale.ROOT, "%.5f, %.5f", latitude, longitude)

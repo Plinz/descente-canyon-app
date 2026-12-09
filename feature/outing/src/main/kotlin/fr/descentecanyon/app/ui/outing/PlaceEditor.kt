@@ -63,15 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.FoundPlace
 import fr.descentecanyon.app.domain.model.FoundPlaceKind
 import fr.descentecanyon.app.domain.model.Place
-import fr.descentecanyon.app.domain.repository.PlaceSearchRepository
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.location.hasLocationPermission
@@ -80,16 +76,6 @@ import fr.descentecanyon.app.ui.map.MapCameraState
 import fr.descentecanyon.app.ui.map.MapFocusRequest
 import fr.descentecanyon.app.ui.map.MapLibreView
 import fr.descentecanyon.app.ui.test.TestTags
-import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -115,8 +101,8 @@ internal fun PlaceEditor(
     var position by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var locationRequest by remember { mutableIntStateOf(0) }
     var focus by remember { mutableStateOf<MapFocusRequest?>(null) }
-    var resultsShown by remember { mutableStateOf(false) }
-    var locationUnavailable by remember { mutableStateOf(false) }
+    var resultsShown by rememberSaveable { mutableStateOf(false) }
+    var locationUnavailable by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(searchViewModel) { onDispose { searchViewModel.clear() } }
 
     fun locate() {

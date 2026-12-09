@@ -38,38 +38,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
-import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.Stay
 import fr.descentecanyon.app.domain.model.overlapping
-import fr.descentecanyon.app.domain.repository.OutingRepository
-import fr.descentecanyon.app.domain.repository.PlaceRepository
-import fr.descentecanyon.app.domain.repository.PreferencesRepository
-import fr.descentecanyon.app.domain.repository.StayRepository
-import fr.descentecanyon.app.domain.usecase.SaveStayUseCase
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcDateRangePickerDialog
 import fr.descentecanyon.app.ui.design.LocalDcColors
-import fr.descentecanyon.app.ui.map.MapCameraState
 import fr.descentecanyon.app.ui.test.TestTags
-import java.time.Clock
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 @Composable
 fun StayEditScreen(onClose: () -> Unit, onSaved: (stayId: Long, isNew: Boolean) -> Unit, viewModel: StayEditViewModel = hiltViewModel()) {

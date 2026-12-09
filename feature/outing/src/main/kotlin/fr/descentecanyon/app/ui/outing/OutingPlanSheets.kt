@@ -3,77 +3,44 @@ package fr.descentecanyon.app.ui.outing
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.StickyNote2
-import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Directions
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EventBusy
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,42 +48,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import fr.descentecanyon.app.core.ui.R
-import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.DriveTime
 import fr.descentecanyon.app.domain.model.DriveTimeSource
 import fr.descentecanyon.app.domain.model.GroupLevel
-import fr.descentecanyon.app.domain.model.Hint
-import fr.descentecanyon.app.domain.model.OutingAnchor
-import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.OutingSettings
-import fr.descentecanyon.app.domain.model.SeasonCheck
-import fr.descentecanyon.app.domain.model.TimeWindow
-import fr.descentecanyon.app.domain.model.WeatherCondition
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.common.startActivitySafely
-import fr.descentecanyon.app.ui.components.EmergencyIconButton
-import fr.descentecanyon.app.ui.components.debitLevelLabel
-import fr.descentecanyon.app.ui.components.debitRangeLabel
-import fr.descentecanyon.app.ui.components.relativeDayPhrase
-import fr.descentecanyon.app.ui.components.seasonPeriodsText
-import fr.descentecanyon.app.ui.design.DcCard
-import fr.descentecanyon.app.ui.design.DcCardVariant
-import fr.descentecanyon.app.ui.design.DcDropdownMenu
-import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.DcTimePickerDialog
 import fr.descentecanyon.app.ui.design.LocalDcColors
-import fr.descentecanyon.app.ui.onboarding.DcHint
 import fr.descentecanyon.app.ui.test.TestTags
-import java.time.LocalDateTime
-import java.time.Month
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import kotlin.math.roundToInt
 
 /** Where the day starts from and when: the place (or none), the time and the drive to the parking. */
 @Composable
@@ -132,7 +75,7 @@ internal fun DepartureSheet(
 ) {
     val context = LocalContext.current
     val colors = LocalDcColors.current
-    var showTimePicker by remember { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val place = state.place
     val timeLabel = if (place != null) {
         stringResource(R.string.outing_anchor_leave_place, place.name)
@@ -200,7 +143,7 @@ internal fun PlaceOption(label: String, selected: Boolean, onClick: () -> Unit) 
 internal fun DriveLine(state: OutingPlanUiState, onSetManualDrive: ((Int?) -> Unit)?) {
     val context = LocalContext.current
     val colors = LocalDcColors.current
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val drive = state.drive
     if (editing && onSetManualDrive != null) {
         ManualDriveDialog(
