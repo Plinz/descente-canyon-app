@@ -26,7 +26,9 @@ API = "https://meteohub.agenziaitaliameteo.it/api/observations"
 RAIN = "B13011"
 OPEN_DAYS = 7
 ENOUGH = 0.8
-MIN_SECONDS = 22 * 3600
+# A day needs 18 hours of the 24 (75 %): the Tuscan network (SIR) has kept only about 85 % of its
+# quarter hours since 2026-12-05, whatever the day asked for. The sum of such a day can miss some rain.
+MIN_SECONDS = 18 * 3600
 # Around the outermost gauges of a request.
 MARGIN_DEG = 0.01
 
