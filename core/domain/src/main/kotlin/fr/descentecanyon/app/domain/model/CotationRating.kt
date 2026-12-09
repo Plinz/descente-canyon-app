@@ -48,22 +48,3 @@ fun CotationRating.matches(criteria: SearchCriteria): Boolean {
         criteria.aquaticRange.matches(aquatic) &&
         criteria.engagementRange.matches(engagement)
 }
-
-fun compareByDifficulty(left: CotationRating, right: CotationRating): Int {
-    val leftProfile = left.difficultyProfileDescending()
-    val rightProfile = right.difficultyProfileDescending()
-
-    return when {
-        leftProfile == null && rightProfile == null -> 0
-
-        leftProfile == null -> 1
-
-        rightProfile == null -> -1
-
-        else -> {
-            leftProfile.zip(rightProfile).firstOrNull { it.first != it.second }
-                ?.let { (leftValue, rightValue) -> rightValue.compareTo(leftValue) }
-                ?: 0
-        }
-    }
-}

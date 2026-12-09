@@ -42,7 +42,6 @@ data class EdfReservoirTrend(
     val changeHours: Double,
     val redReachedAt: Instant?,
 ) {
-    val metersPerHour: Double get() = changeMeters / changeHours
     val isRising: Boolean get() = changeMeters >= MOVE_METERS
     val isFalling: Boolean get() = changeMeters <= -MOVE_METERS
 

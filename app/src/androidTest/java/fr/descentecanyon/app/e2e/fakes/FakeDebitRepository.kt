@@ -15,10 +15,6 @@ class FakeDebitRepository @Inject constructor() : DebitRepository {
         Result.success(details[canyonId]?.debits.orEmpty())
     }
 
-    override fun getLatestDebits(limit: Int): Flow<Result<List<Debit>>> = E2eFixtureState.latestDebits.map {
-        Result.success(it.take(limit))
-    }
-
     override suspend fun getCachedLatestDebits(limit: Int): CachedItems<Debit> =
         CachedItems(items = E2eFixtureState.latestDebits.value.take(limit))
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -144,6 +145,9 @@ fun HomeScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val debitKeys = remember(homeState.debitFeed.items) {
+                uniqueItemKeys(homeState.debitFeed.items, ::latestDebitItemKey)
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -294,10 +298,10 @@ fun HomeScreen(
 
                 when (selectedFeed) {
                     HomeFeedType.DEBITS -> {
-                        items(
+                        itemsIndexed(
                             items = homeState.debitFeed.items,
-                            key = { latestDebitItemKey(it) },
-                        ) { debit ->
+                            key = { index, _ -> debitKeys[index] },
+                        ) { _, debit ->
                             val isExternalOnly = homeState.isLocalCanyonCatalogLoaded &&
                                 debit.canyonId !in homeState.localCanyonIds
                             DebitCard(
@@ -361,6 +365,19 @@ internal fun latestDebitItemKey(debit: Debit): String = buildString {
     append(debit.date)
     append('-')
     append(debit.auteur.orEmpty())
+}
+
+/**
+ * Lazy-list keys must be unique or composition throws. Two reports of one canyon, same day, same author (or two
+ * anonymous ones) share a [latestDebitItemKey]: the repeats get an occurrence suffix.
+ */
+internal fun <T> uniqueItemKeys(items: List<T>, keyOf: (T) -> String): List<String> {
+    val seen = HashMap<String, Int>()
+    return items.map { item ->
+        val key = keyOf(item)
+        val occurrence = seen.merge(key, 1, Int::plus) ?: 1
+        if (occurrence == 1) key else "$key#$occurrence"
+    }
 }
 
 internal fun forumTopicItemKey(topic: ForumActiveTopic): String = buildString {

@@ -333,10 +333,6 @@ def normalize(content: Any) -> dict[str, Any]:
     return {field: sheet[field] for field in FIELD_ORDER if field in sheet}
 
 
-def licence_of(sheet: dict[str, Any] | None) -> str:
-    return (sheet or {}).get(LICENCE_FIELD) or DEFAULT_LICENCE
-
-
 def with_attribution(sheet: dict[str, Any], earlier: dict[str, Any] | None) -> dict[str, Any]:
     """[sheet] keeping the licence and the sources of [earlier] (the sheet it changes): a change made
     in the app or in the review tool, which do not carry them, never drops what the licence asks."""

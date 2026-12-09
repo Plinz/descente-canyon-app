@@ -153,6 +153,11 @@ def migrate(connection: sqlite3.Connection) -> None:
         # executescript() would commit on its own: run the statements one by one in one transaction.
         connection.execute("BEGIN IMMEDIATE")
         try:
+            # The api and the admin start together: read the version again under the write lock, the other
+            # process may have applied this migration while this one waited for it.
+            if connection.execute("PRAGMA user_version").fetchone()[0] >= version:
+                connection.execute("COMMIT")
+                continue
             for statement in [part.strip() for part in script.split(";") if part.strip()]:
                 connection.execute(statement)
             connection.execute(f"PRAGMA user_version={version}")

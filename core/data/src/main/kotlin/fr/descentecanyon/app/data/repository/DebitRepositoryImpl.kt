@@ -29,10 +29,6 @@ class DebitRepositoryImpl @Inject constructor(
         Result.success(entities.map { it.toDomain() })
     }
 
-    override fun getLatestDebits(limit: Int): Flow<Result<List<Debit>>> = flow {
-        emit(refreshLatestDebits(limit).map { it.items })
-    }
-
     override suspend fun getCachedLatestDebits(limit: Int): CachedItems<Debit> = snapshotStore.readLatestDebits(limit)
 
     override fun observeLatestKnownDebits(canyonIds: Set<Int>): Flow<Map<Int, Debit>> {

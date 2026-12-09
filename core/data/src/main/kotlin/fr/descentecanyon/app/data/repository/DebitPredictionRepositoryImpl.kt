@@ -58,7 +58,9 @@ class DebitPredictionRepositoryImpl @Inject constructor(
 
     override fun observeServerEstimates(canyonIds: List<Int>, date: LocalDate): Flow<Map<Int, DailyDebitPrediction>> = flow {
         val ids = canyonIds.distinct().filterNot(AppCanyons::isAppCanyon)
-        suspend fun read() = withContext(ioDispatcher) { runCatching { serverPredictions.dailyFor(ids, date) }.getOrDefault(emptyMap()) }
+        suspend fun read() = withContext(ioDispatcher) {
+            suspendRunCatching { serverPredictions.dailyFor(ids, date) }.getOrDefault(emptyMap())
+        }
         val kept = read()
         emit(kept)
         refreshServerEstimates(SERVER_CHECK_AFTER)
@@ -86,7 +88,7 @@ class DebitPredictionRepositoryImpl @Inject constructor(
      * check, the dam or intake from its hand-read list).
      */
     private suspend fun server(canyonId: Int): CanyonDebitPredictions? = withContext(ioDispatcher) {
-        runCatching {
+        suspendRunCatching {
             serverPredictions.predictions(canyonId, modelInfo.getReliability(canyonId))
                 ?.copy(flowRegulation = modelInfo.getFlowRegulation(canyonId))
         }.getOrNull()
