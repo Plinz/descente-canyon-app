@@ -36,8 +36,6 @@ object DateParser {
         """(?:\w+\.?\s+)?(\d{1,2})\s+(\p{L}+\.?)(?:\s+(\d{2,4}))""",
     )
 
-    private val DAY_MONTH_REGEX = Regex("""(\d{1,2})/(\d{1,2})""")
-
     private val FRENCH_DAY_MONTH_REGEX = Regex("""(?:\p{L}+\.?\s+)?(\d{1,2})/(\d{1,2})""")
 
     private val DMY_SLASH_REGEX = Regex("""(?:\p{L}+\.?\s+)?(\d{1,2})/(\d{1,2})/(\d{2,4})""")
@@ -56,7 +54,6 @@ object DateParser {
             ?: tryParseFrenchLong(trimmed)
             ?: tryParseDmySlash(trimmed)
             ?: tryParseFrenchDayMonth(trimmed, today)
-            ?: tryParseDayMonthSlash(trimmed, today)
             ?: tryParseDmyDash(trimmed)
     }
 
@@ -126,16 +123,6 @@ object DateParser {
      */
     private fun tryParseFrenchDayMonth(value: String, today: LocalDate): String? {
         val match = FRENCH_DAY_MONTH_REGEX.matchEntire(value.trim()) ?: return null
-        val day = match.groupValues[1].toIntOrNull() ?: return null
-        val month = match.groupValues[2].toIntOrNull() ?: return null
-        return recentDate(day, month, today)?.format(DateTimeFormatter.ISO_LOCAL_DATE)
-    }
-
-    /**
-     * "22/03" -> see [recentDate] for the year.
-     */
-    private fun tryParseDayMonthSlash(value: String, today: LocalDate): String? {
-        val match = DAY_MONTH_REGEX.matchEntire(value.trim()) ?: return null
         val day = match.groupValues[1].toIntOrNull() ?: return null
         val month = match.groupValues[2].toIntOrNull() ?: return null
         return recentDate(day, month, today)?.format(DateTimeFormatter.ISO_LOCAL_DATE)

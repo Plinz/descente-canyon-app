@@ -111,6 +111,9 @@ class StayEditViewModel @Inject constructor(
     private val kept = MutableStateFlow<Stay?>(null)
     private val savedId = MutableStateFlow<Long?>(null)
 
+    /** A second tap while the first save runs would pass the overlap check too, and write the stay twice. */
+    private var isSaving = false
+
     /** The last area seen on the map, for a new place. */
     val initialCamera: MapCameraState = PlacesViewModel.newPlaceCamera(preferencesRepository)
 
@@ -180,9 +183,15 @@ class StayEditViewModel @Inject constructor(
     fun save() {
         val form = form.value ?: return
         val placeId = form.placeId ?: return
+        if (isSaving) return
+        isSaving = true
         viewModelScope.launch {
-            // Null: another stay took these days meanwhile, the form says so.
-            saveStayUseCase(Stay(placeId, form.start, minOf(form.end, lastDay(form.start)), id = stayId))?.let { savedId.value = it }
+            try {
+                // Null: another stay took these days meanwhile, the form says so.
+                saveStayUseCase(Stay(placeId, form.start, minOf(form.end, lastDay(form.start)), id = stayId))?.let { savedId.value = it }
+            } finally {
+                isSaving = false
+            }
         }
     }
 

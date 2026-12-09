@@ -55,17 +55,6 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
         .map { state -> state.followedCanyons.any { it.canyonId == canyonId } }
         .distinctUntilChanged()
 
-    override fun observeIsForumCategoryFollowed(forumId: Int?, forumName: String): Flow<Boolean> {
-        val key = forumCategoryKey(forumId, forumName)
-        return observeState()
-            .map { state -> state.followedForumCategories.any { it.key == key } }
-            .distinctUntilChanged()
-    }
-
-    override fun observeIsForumThreadFollowed(topicId: Int): Flow<Boolean> = observeState()
-        .map { state -> state.followedForumThreads.any { it.topicId == topicId } }
-        .distinctUntilChanged()
-
     override fun observeIsUserFollowed(username: String): Flow<Boolean> = observeState()
         .map { state -> state.followedUsers.any { it.hasUsername(username) } }
         .distinctUntilChanged()
@@ -163,19 +152,6 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
 
     override suspend fun clearRecentActivity() {
         updateState { state -> state.copy(recentEvents = emptyList()) }
-    }
-
-    override suspend fun getOrCreateInstallOffsetMinutes(): Int {
-        var resolved = 0
-        updateState { state ->
-            resolved = state.installOffsetMinutes ?: Random.nextInt(0, 30)
-            if (state.installOffsetMinutes == resolved) {
-                state
-            } else {
-                state.copy(installOffsetMinutes = resolved)
-            }
-        }
-        return resolved
     }
 
     override suspend fun syncFetchedContent(

@@ -413,7 +413,11 @@ def _read_pages(settings: Settings, sources: Sources, store: RP.ReportStore, to_
         try:
             html = sources.fetch_text(RP.DEBIT_PAGE_URL.format(id=canyon_id))
             read_at = datetime.fromtimestamp(sources.clock(), timezone.utc).isoformat()
-            store.save_page(canyon_id, RP.parse_debit_page(*modules, canyon_id, html), read_at)
+            reports = RP.parse_debit_page(*modules, canyon_id, html)
+            if not reports and store.page(canyon_id):
+                # A maintenance page or a changed format also parses to nothing: keep what was read before.
+                raise ValueError("no report on the page, the stored page is kept")
+            store.save_page(canyon_id, reports, read_at)
             read += 1
         except Exception as error:  # noqa: BLE001 - one page never stops the run
             failures.append({"id": canyon_id, "error": repr(error)[:200]})

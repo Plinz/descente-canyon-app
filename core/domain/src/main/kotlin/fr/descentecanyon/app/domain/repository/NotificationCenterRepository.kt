@@ -16,10 +16,6 @@ interface NotificationCenterRepository {
 
     fun observeIsCanyonFollowed(canyonId: Int): Flow<Boolean>
 
-    fun observeIsForumCategoryFollowed(forumId: Int?, forumName: String): Flow<Boolean>
-
-    fun observeIsForumThreadFollowed(topicId: Int): Flow<Boolean>
-
     fun observeIsUserFollowed(username: String): Flow<Boolean>
 
     suspend fun toggleCanyonFollow(canyonId: Int, canyonName: String, baselineDebits: List<Debit>)
@@ -39,8 +35,6 @@ interface NotificationCenterRepository {
     suspend fun removeUserFollow(username: String)
 
     suspend fun clearRecentActivity()
-
-    suspend fun getOrCreateInstallOffsetMinutes(): Int
 
     suspend fun syncFetchedContent(
         latestDebits: List<Debit>,

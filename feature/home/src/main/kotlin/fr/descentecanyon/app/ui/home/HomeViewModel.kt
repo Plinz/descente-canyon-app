@@ -64,7 +64,6 @@ data class HomeDebitGeoFilterState(
     /** The countries of the latest reports, each with its subdivisions, in alphabetical order. */
     val countries: List<ZoneCountry> = emptyList(),
     val totalCount: Int = 0,
-    val displayedCount: Int = 0,
     val filteredCount: Int = 0,
     val canLoadMore: Boolean = false,
 ) {
@@ -637,7 +636,6 @@ class HomeViewModel @Inject constructor(
             debitGeoFilter = debitGeoFilter.copy(
                 countries = presentation.countries,
                 totalCount = allLatestDebits.size,
-                displayedCount = presentation.visibleItems.size,
                 filteredCount = presentation.filteredCount,
                 canLoadMore = presentation.canLoadMore,
             ),

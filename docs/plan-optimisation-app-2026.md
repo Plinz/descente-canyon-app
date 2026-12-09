@@ -92,8 +92,8 @@ Validations:
 ```
 
 ```powershell
-bundletool build-apks --bundle=app\build\outputs\bundle\release\app-release.aab --output=C:\Users\antoi\AppData\Local\Temp\opencode\descente-canyon.apks --mode=default
-bundletool get-size total --apks=C:\Users\antoi\AppData\Local\Temp\opencode\descente-canyon.apks --dimensions=ABI,LANGUAGE,SCREEN_DENSITY
+bundletool build-apks --bundle=app\build\outputs\bundle\release\app-release.aab --output=descente-canyon.apks --mode=default
+bundletool get-size total --apks=descente-canyon.apks --dimensions=ABI,LANGUAGE,SCREEN_DENSITY
 ```
 
 ```powershell
