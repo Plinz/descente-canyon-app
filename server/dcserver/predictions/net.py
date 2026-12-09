@@ -1,6 +1,7 @@
 """HTTP of the network readers (``rain_networks``, ``river_networks``), replaced by a fake in the tests."""
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -10,6 +11,21 @@ from typing import Any, Callable, Mapping
 
 RETRIED = (429, 500, 502, 503, 504)
 ATTEMPTS = 4
+# A connection that fails (handshake or read timeout, reset, cut answer) is tried once more only: a
+# provider that is really down must not hold the run for [ATTEMPTS] timeouts of 2 minutes a request.
+NETWORK_ATTEMPTS = 2
+
+
+def retry_delay(error: Exception, attempt: int) -> float | None:
+    """Seconds to wait before the next attempt after [error] on the attempt [attempt] (from 0); None
+    to give up. Shared by every HTTP loop of the server's readers."""
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code not in RETRIED or attempt >= ATTEMPTS - 1:
+            return None
+        return 65.0 if error.code == 429 else 5.0 * (attempt + 1)
+    if isinstance(error, (OSError, http.client.HTTPException)) and attempt < NETWORK_ATTEMPTS - 1:
+        return 5.0 * (attempt + 1)
+    return None
 
 
 class Net:
@@ -38,10 +54,11 @@ class Net:
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     return response.read()
-            except urllib.error.HTTPError as error:
-                if error.code not in RETRIED or attempt == ATTEMPTS - 1:
+            except (OSError, http.client.HTTPException) as error:
+                delay = retry_delay(error, attempt)
+                if delay is None:
                     raise
-                self.sleep(65 if error.code == 429 else 5 * (attempt + 1))
+                self.sleep(delay)
         raise RuntimeError("unreachable")
 
     def get_text(self, url: str, params: dict | None = None, encoding: str = "utf-8", **request: Any) -> str:

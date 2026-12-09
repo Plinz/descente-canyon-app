@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import urllib.error
 import zipfile
 from datetime import date, datetime
 
@@ -37,11 +38,17 @@ def _sheet(rows: list[list[str]]) -> bytes:
 
 
 class ReportNet:
-    def __init__(self, content):
-        self.content, self.calls = content, 0
+    def __init__(self, content, failures=0):
+        self.content, self.calls, self.failures, self.slept = content, 0, failures, []
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
 
     def get_text(self, url):
         self.calls += 1
+        if self.failures:
+            self.failures -= 1
+            raise urllib.error.HTTPError(url, 404, "No Encontrado", {}, None)
         return HIDDEN.format("a&amp;b")
 
     def get_bytes(self, url, form=None):
@@ -74,6 +81,19 @@ def test_a_page_instead_of_the_spreadsheet_is_reported(tmp_path):
     rain = _rain(tmp_path, ["SAIHG_E01"])
     report = rain.refresh(ReportNet(b"<html></html>"), NOW)["saihg"]
     assert len(report["errors"]) == 1 and report["days"] == 0
+    rain.close()
+
+
+def test_a_404_is_asked_again_once_then_names_its_step(tmp_path):
+    rain = _rain(tmp_path, ["SAIHG_E01"])
+    sheet = _sheet([["PLUVIÓMETRO"], ["", "Día actual", "07/12/26"], ["E01 El Tranco (JA)", "5", "2"]])
+    net = ReportNet(sheet, failures=1)
+    report = rain.refresh(net, NOW)["saihg"]
+    assert not report["errors"] and report["days"] > 0 and net.slept == [SG.RETRY_WAIT_S]
+    rain.close()
+    rain = _rain(tmp_path / "again", ["SAIHG_E01"])
+    report = rain.refresh(ReportNet(b"", failures=2), NOW)["saihg"]
+    assert "HTTP 404 on the page of the reports" in report["errors"][0] and report["days"] == 0
     rain.close()
 
 

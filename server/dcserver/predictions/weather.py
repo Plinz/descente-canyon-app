@@ -17,10 +17,10 @@ several), paced under the hourly limit and stopped at the daily budget.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import sqlite3
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .days import EPOCH, epoch_day
+from .net import retry_delay
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -71,10 +72,11 @@ def http_fetch_json(url: str, params: dict, user_agent: str, timeout: int = 120)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+        except (OSError, http.client.HTTPException) as error:
+            delay = retry_delay(error, attempt)
+            if delay is None:
                 raise
-            time.sleep(65 if error.code == 429 else 5 * (attempt + 1))
+            time.sleep(delay)
     raise RuntimeError("unreachable")
 
 
