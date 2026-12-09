@@ -68,6 +68,29 @@ def test_a_source_without_any_up_to_date_gauge_is_down_with_its_error():
     assert never["state"] == "NO_DATA" and alerts[0]["since"] is None
 
 
+def test_a_feed_of_the_last_24_hours_is_starting_not_down_until_its_first_day_is_built():
+    waiting = [gauge(f"P{i}", None, canyons=[i]) for i in range(3)]
+    for g in waiting:
+        g.collecting = True
+    summary, _, alerts = H.judge(source(*waiting, source_id="rain:IPMA_"), DAY, {}, [])
+    assert (summary["level"], summary["state"], alerts) == ("ok", "STARTING", [])
+    # Without any hour kept it is still the failure it was.
+    silent, _, alerts = H.judge(source(gauge("Q", None), source_id="rain:IPMA_"), DAY, {}, [])
+    assert silent["state"] == "NO_DATA" and alerts
+
+
+def test_the_rain_store_tells_which_gauges_keep_hours(tmp_path):
+    from dcserver.predictions import rain_store as RS
+
+    store = RS.RainStore(tmp_path, tmp_path / "rain.sqlite3", {})
+    store.db.execute("INSERT INTO sample VALUES ('IPMA_1', 1000, 0.2)")
+    store.stations = {"IPMA_": {"IPMA_1": {"label": "A"}, "IPMA_2": {"label": "B"}}}
+    found = H.rain_sources({}, store, None, tmp_path)
+    assert [(g.code, g.collecting) for g in found[0].gauges.values()] == [("IPMA_1", True), ("IPMA_2", False)]
+    assert H.judge(found[0], DAY, {}, [])[0]["state"] == "STARTING"
+    store.close()
+
+
 def test_many_late_gauges_apart_from_each_other_are_a_delay_and_the_usual_delay_depends_on_the_network():
     late = [gauge(f"L{i}", 6, (40.0 + i * 2, 3.0)) for i in range(5)]
     summary, _, alerts = H.judge(source(*alps(5), *late), DAY, {}, [])

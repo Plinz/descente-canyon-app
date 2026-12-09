@@ -10,6 +10,8 @@ Réunion), so every gauge is judged on its own:
 
 * late: no value for [LAG_DAYS] days (the usual publication delay of its network, with a margin);
 * zone: [ZONE_MIN] late gauges of a source near each other, stopped the same day;
+* starting: a source whose hours are kept but whose first complete day is not built yet (IPMA, which
+  gives the last 24 hours only) is not down;
 * source down: none of its gauges of the last [ACTIVE_DAYS] days is up to date.
 
 The last day seen of each gauge is carried from one file to the next: the rain stores only keep a
@@ -82,6 +84,8 @@ class Gauge:
     relay: str | None = None
     # Météo-France only: whether the gauge was ever in an hourly file (None: another network).
     hourly: bool | None = None
+    # Hours kept but no complete day yet: a feed of the last 24 hours only (IPMA) starts like this.
+    collecting: bool = False
 
     def seen(self, day: int) -> None:
         self.days.add(day)
@@ -177,6 +181,7 @@ def rain_sources(canyon_codes: dict[int, list[str]], networks: Any, saih: Any, g
     sources.extend(source for source in (french, swiss) if source.gauges)
 
     stores = []
+    sampled = networks.sampled_codes() if networks is not None and hasattr(networks, "sampled_codes") else set()
     if networks is not None:
         stores += [(prefix, stations, networks.values) for prefix, stations in sorted(networks.stations.items())]
     if saih is not None and saih.stations:
@@ -187,6 +192,7 @@ def rain_sources(canyon_codes: dict[int, list[str]], networks: Any, saih: Any, g
             gauge = Gauge(code, station.get("label") or code, position=_position(station), canyons=canyons.get(code, set()))
             for day in values(code):
                 gauge.seen(day)
+            gauge.collecting = code in sampled
             source.gauges[code] = gauge
         sources.append(source)
     return sources
@@ -297,7 +303,10 @@ def judge(source: Source, today: int, regions: dict[int, str], errors: list[str]
 
     seen = [g.last for g in source.gauges.values() if g.last is not None]
     # The monthly gauges alone do not show that a source still publishes.
-    if not any(g.last >= today - source.lag for g in fresh):
+    if not seen and any(g.collecting for g in source.gauges.values()):
+        # Not a failure: the first complete day of a feed that keeps 24 hours only is built tomorrow.
+        level, state = "ok", "STARTING"
+    elif not any(g.last >= today - source.lag for g in fresh):
         level, state = "bad", "DOWN" if seen else "NO_DATA"
         alert(level, state, source.gauges.values(), since=_iso(max(seen)) if seen else None, error=errors[0] if errors else None)
     else:
