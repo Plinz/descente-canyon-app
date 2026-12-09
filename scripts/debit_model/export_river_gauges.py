@@ -110,7 +110,8 @@ def display_gauges_of(series_dirs: dict[str, Path], sites: dict[str, list[dict]]
 def sites_by_network(root: Path) -> dict[str, list[dict]]:
     """Provider -> its gauges with a position and a basin area, as the linker reads them."""
     hubeau = root / "hubeau/sites.json"
-    sites = {"hubeau": L.hubeau_sites(hubeau) + L.hubeau_sites(hubeau, (L.REUNION_REGION,)),
+    sites = {"hubeau": L.hubeau_sites(hubeau) + L.hubeau_sites(hubeau, (L.REUNION_REGION,))
+             + L.hubeau_sites(hubeau, L.ANTILLES_REGIONS),
              "saih": L.saih_sites(root / "saih/sites.json"),
              "bafu": L.area_sites(root / "bafu/sites.json"),
              "aca": L.area_sites(root / "aca/sites.json")}
@@ -245,7 +246,7 @@ def main() -> None:
                                skip=model["code"] if model and first is None else None)
         near = None
         if not entries:
-            entries = D.neighbours(position, area, everywhere, reports)
+            entries = D.neighbours(position, area, everywhere, reports) or D.regional(position, area, everywhere, reports)
         else:
             # A gauge linked to the canyon's stream is no neighbour, shown or not.
             stream = {candidate["code"] for candidate in display_links.get(str(canyon_id), [])}

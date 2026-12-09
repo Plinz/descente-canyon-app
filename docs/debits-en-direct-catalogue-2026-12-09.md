@@ -144,3 +144,22 @@ Afficher un niveau demande un changement d'appli et d'accumuler un historique c�
 
 Un nouveau réseau = un module serveur + un fournisseur dans `RiverGaugeSource` de l'appli : toute nouvelle source exige une
 version de l'appli. Rien de tout cela n'est fait ni poussé sur main.
+
+## 8. Mise en œuvre (9 décembre, décisions de l'utilisateur : B et Antilles)
+
+- **B, « tendance des rivières voisines »** : `display_gauges.regional`. Pour un canyon qui a moins de 15 comptes rendus
+  (donc dont aucune voisine ne peut être jugée) et aucune jauge sur son cours d'eau : les 3 jauges non régulées les plus
+  proches à moins de 30 km, à condition d'en avoir une à moins de 15 km ou trois à moins de 30 km. L'appli les affiche déjà
+  comme « Rivière voisine mesurée, à X km : pas la rivière du canyon. Elle donne seulement une tendance » avec le verdict « plutôt
+  haut/bas pour cette rivière » : aucun changement d'appli, le fichier `river_gauges.json` suffit (lu par le serveur à chaque
+  passage après `git pull`). Un canyon à 15 comptes rendus ou plus dont aucune voisine ne concorde n'en reçoit pas (les sorties
+  contredisent les jauges proches).
+- **Antilles** : cause = Hub'Eau 971/972 exclus du lieur (`OVERSEAS_REGIONS`) et pas de réseau OSM pour ces îles. Ajout d'un
+  réseau Antilles (extraits Geofabrik Guadeloupe et Martinique, `antilles-waterways.gpkg` et `antilles-water.gpkg` selon la recette de
+  `osm_waterways.py`), comme La Réunion. Résultat : 5 canyons sur leur cours d'eau, 10 canyons antillais en tout avec une jauge.
+  Le chiffre de 23 canyons du §2 était une borne à vol d'oiseau ; il reste limité par les coordonnées (35 des 46 canyons de la
+  Martinique n'en ont pas) et par les jauges avec plus d'un an d'historique (39 sur 46).
+- **Effet sur le fichier** : +755 canyons affichés (750 en tendance voisine, 5 sur leur cours d'eau : France 433, Italie 90, Suisse
+  81, Espagne 69, Autriche 50, Allemagne 26, Andorre 4), +102 stations, 4,46 → 5,07 Mo. Rien d'existant n'est modifié (0 entrée
+  changée, 0 retirée). 311 tests serveur passent. L'estimation de 1 059 canyons du §2 est une borne haute : la règle ne
+  s'applique qu'aux canyons de moins de 15 comptes rendus, et il faut des jauges avec plus d'un an d'historique.

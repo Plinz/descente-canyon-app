@@ -39,6 +39,8 @@ EXIT_POINTS = ("SORTIE", "PARKING_AVAL", "ENTREE")
 OVERSEAS_REGIONS = ("01", "02", "03", "04", "06")
 REUNION_REGION = "04"
 REUNION = "La Réunion"
+ANTILLES_REGIONS = ("01", "02")  # Guadeloupe, Martinique
+ANTILLES = ("Guadeloupe", "Martinique")
 
 
 def country_of(c: dict) -> set[str]:
@@ -116,6 +118,7 @@ def main() -> None:
     parser.add_argument("--saih-waterways", default="build/debit-model/osm-rivers/espagne-waterways.gpkg")
     parser.add_argument("--saih-max-ratio", type=float, default=RG.MAX_SAIH_AREA_RATIO)
     parser.add_argument("--reunion-waterways", default="build/debit-model/osm-rivers/reunion-waterways.gpkg")
+    parser.add_argument("--antilles-waterways", default="build/debit-model/osm-rivers/antilles-waterways.gpkg")
     parser.add_argument("--bafu-sites", default="build/debit-model/bafu/sites.json")
     parser.add_argument("--bafu-series-dir", default="build/debit-model/bafu/series")
     parser.add_argument("--bafu-waterways", default="build/debit-model/osm-rivers/suisse-waterways.gpkg")
@@ -139,11 +142,15 @@ def main() -> None:
             points.setdefault(p["canyonId"], {})[p["type"]] = (p["latitude"], p["longitude"])
     def in_reunion(c):
         return REUNION in (c.get("departement") or "")
+
+    def in_antilles(c):
+        return "France" in country_of(c) and (c.get("departement") or "") in ANTILLES
     # (provider, sites, series directory, waterways, canyons linked on this network)
     networks = [
         ("hubeau", hubeau_sites(Path(args.sites)), Path(args.series_dir), args.waterways,
-         lambda c: "France" in country_of(c) and not in_reunion(c)),
+         lambda c: "France" in country_of(c) and not in_reunion(c) and not in_antilles(c)),
         ("hubeau", hubeau_sites(Path(args.sites), (REUNION_REGION,)), Path(args.series_dir), args.reunion_waterways, in_reunion),
+        ("hubeau", hubeau_sites(Path(args.sites), ANTILLES_REGIONS), Path(args.series_dir), args.antilles_waterways, in_antilles),
         ("saih", saih_sites(Path(args.saih_sites)), Path(args.saih_series_dir), args.saih_waterways,
          lambda c: "Espagne" in country_of(c)),
         ("bafu", area_sites(Path(args.bafu_sites)), Path(args.bafu_series_dir), args.bafu_waterways,

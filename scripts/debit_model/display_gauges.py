@@ -55,6 +55,9 @@ HIDDEN_RHO = 0.15
 ZONES_RHO = 0.3
 MIN_RANGE_REPORTS = 3
 NEIGHBOUR_KM = 30.0
+# [regional]: a trend from the nearest rivers when the reports are too few to check one.
+REGIONAL_NEAR_KM = 15.0
+REGIONAL_MIN_FAR = 3
 # Hub'Eau sites without real time there that the server reads from Vigicrues Réunion
 # (server/dcserver/predictions/river_networks/vigicrues_reunion.py): fit to be shown all the same.
 LIVE_ELSEWHERE = frozenset({
@@ -225,6 +228,34 @@ def neighbours(position: tuple[float, float], area_km2: float, gauges: list[Gaug
         found.append((not zones, -same_month, distance, entry(link, gauge.code, gauge.area_km2, rows, zones, ranges)))
     found.sort(key=lambda item: item[:3])
     return [item[3] for item in found[:MAX_ENTRIES]]
+
+
+def regional(position: tuple[float, float], area_km2: float, gauges: list[Gauge], reports: list[tuple[int, int]]) -> list[dict]:
+    """The rivers around [position] for a canyon whose reports are too few to check any of them
+    ([neighbours]): the nearest ones, unregulated, within ``NEIGHBOUR_KM``, when at least one is within
+    ``REGIONAL_NEAR_KM`` or ``REGIONAL_MIN_FAR`` are within ``NEIGHBOUR_KM``. They tell a trend (what is
+    usual at the gauge), never a flow of the canyon: the app words them so (no zones, "elle donne
+    seulement une tendance"). Checked in December 2026 on canyons with 30 reports or more, which this
+    rule does not look at: the nearest gauge ranks their reports between the same month at 0.77
+    (median; 0.79 for their own stream's gauge, 0.62 for a gauge 100 to 200 km away); 0.73 beyond 20 km.
+    A canyon with enough reports to be checked keeps what [neighbours] found, even nothing."""
+    if len(reports) >= MIN_NEIGHBOUR_REPORTS:
+        return []
+    found = []
+    for gauge in gauges:
+        if gauge.regulated or abs(gauge.latitude - position[0]) > 0.5 or abs(gauge.longitude - position[1]) > 0.8:
+            continue
+        distance = haversine_km(position[0], position[1], gauge.latitude, gauge.longitude)
+        if distance <= NEIGHBOUR_KM:
+            found.append((distance, gauge))
+    if not (any(d <= REGIONAL_NEAR_KM for d, _ in found) or len(found) >= REGIONAL_MIN_FAR):
+        return []
+    found.sort(key=lambda item: (item[0], item[1].code))
+    out = []
+    for distance, gauge in found[:MAX_ENTRIES]:
+        link = {"kind": NEIGHBOUR, "areaKm2": area_km2, "pathKm": None, "distKm": round(distance, 2)}
+        out.append(entry(link, gauge.code, gauge.area_km2, reports_at(gauge, reports), [], {}))
+    return out
 
 
 def stand_ins(entries: list[dict], around: list[dict], near: dict | None) -> list[dict]:
