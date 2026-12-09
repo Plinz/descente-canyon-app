@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from .days import epoch_day
+from .net import retrying
 
 METEO_FRANCE_DAILY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_{dept}_latest-{first}-{last}_RR-T-Vent.csv.gz"
 METEO_FRANCE_HOURLY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/H_{dept}_latest-{first}-{last}.csv.gz"
@@ -86,14 +87,18 @@ def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since
     if if_modified_since:
         headers["If-Modified-Since"] = if_modified_since
     request = urllib.request.Request(url, headers=headers)
-    try:
-        return urllib.request.urlopen(request, timeout=timeout)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        if error.code == 304:
-            return NOT_MODIFIED
-        raise
+
+    def once():
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            if error.code == 304:
+                return NOT_MODIFIED
+            raise
+
+    return retrying(once)
 
 
 def last_modified(response) -> str | None:

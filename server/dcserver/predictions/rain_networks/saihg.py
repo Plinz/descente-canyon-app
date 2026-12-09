@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import io
 import re
+import urllib.error
 import zipfile
 from collections import defaultdict
 from datetime import datetime
@@ -28,13 +29,15 @@ REPORTS = "https://www.chguadalquivir.es/saih/Informes.aspx"
 BUTTON = "ctl00$ContentPlaceHolder1$But_Llu7dxls"
 MAX_DAY_MM = 400.0
 MAX_SHEET_BYTES = 5_000_000
+# The site sometimes answers a 404 (seen once on a daily run, fine minutes later; the ASP.NET state
+# of the page may have been lost between its two requests): the page and the form are asked again.
+ATTEMPTS = 2
+RETRY_WAIT_S = 10.0
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
 def read(ctx: Read) -> Iterator[Day]:
-    page = ctx.net.get_text(REPORTS)
-    # The button is an image: the form is sent with the place clicked.
-    content = ctx.net.get_bytes(REPORTS, form={**hidden_fields(page), f"{BUTTON}.x": "1", f"{BUTTON}.y": "1"})
+    content = _spreadsheet(ctx)
     if not content.startswith(b"PK"):
         raise RuntimeError("no spreadsheet behind the report button")
     series: dict[str, dict[int, float]] = defaultdict(dict)
@@ -49,6 +52,22 @@ def read(ctx: Read) -> Iterator[Day]:
         for day, mm in sorted(values.items()):
             if (code, month_of(day)) not in silent:
                 yield Day(code, day, mm)
+
+
+def _spreadsheet(ctx: Read) -> bytes:
+    """The report: the page, then its form sent back. An HTTP error names the step that failed."""
+    for attempt in range(ATTEMPTS):
+        step = "page"
+        try:
+            page = ctx.net.get_text(REPORTS)
+            step = "report button"
+            # The button is an image: the form is sent with the place clicked.
+            return ctx.net.get_bytes(REPORTS, form={**hidden_fields(page), f"{BUTTON}.x": "1", f"{BUTTON}.y": "1"})
+        except urllib.error.HTTPError as error:
+            if attempt == ATTEMPTS - 1:
+                raise RuntimeError(f"HTTP {error.code} on the {step} of the reports") from error
+            ctx.net.sleep(RETRY_WAIT_S)
+    raise RuntimeError("unreachable")
 
 
 def hidden_fields(page: str) -> dict[str, str]:
