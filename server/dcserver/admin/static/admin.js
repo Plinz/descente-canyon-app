@@ -1167,7 +1167,7 @@ async function dashboardPage() {
 const KINDS = { rain: "pluie", river: "rivière", weather: "météo", site: "débits signalés", job: "serveur" };
 const SOURCE_STATES = {
   OK: ["Normal", "green"], ERRORS: ["Erreurs", "amber"], ZONE: ["Zone muette", "amber"], PARTIAL: ["En retard", "amber"],
-  DOWN: ["En panne", "red"], NO_DATA: ["Aucune valeur", "red"],
+  DOWN: ["En panne", "red"], NO_DATA: ["Aucune valeur", "red"], STARTING: ["Démarrage", "green"],
 };
 const GAUGE_STATES = { late: ["Muette", "amber"], none: ["Sans valeur depuis 90 j", ""], ok: ["À jour", "green"] };
 

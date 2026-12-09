@@ -86,12 +86,25 @@ def test_meteohub_leaves_an_incomplete_day_and_an_unreliable_value(tmp_path):
     store = _store(tmp_path, MH, {code: _station()})
 
     def answer(url, params):
-        quarters = _values(datetime(2026, 12, 6, 23, 15), timedelta(minutes=15), 80, 0.1)
+        quarters = _values(datetime(2026, 12, 6, 23, 15), timedelta(minutes=15), 68, 0.1)  # 17 hours
         quarters += _values(datetime(2026, 12, 7, 19, 15), timedelta(minutes=15), 16, 0.1, rel=0)
         return {"data": [{"stat": {"lat": 43.0, "lon": 12.5}, "prod": [{"var": "B13011", "trange": "1,0,900", "val": quarters}]}]}
 
     store.refresh(FakeNet(answer), NOW)
     assert store.daily([code]) == {}
+    store.close()
+
+
+def test_meteohub_keeps_a_day_with_18_hours_of_its_24(tmp_path):
+    code = MH.code_of("dpcn-umbria", 43.0, 12.5)
+    store = _store(tmp_path, MH, {code: _station()})
+
+    def answer(url, params):
+        quarters = _values(datetime(2026, 12, 6, 23, 15), timedelta(minutes=15), 72, 0.1)  # exactly 18 hours
+        return {"data": [{"stat": {"lat": 43.0, "lon": 12.5}, "prod": [{"var": "B13011", "trange": "1,0,900", "val": quarters}]}]}
+
+    store.refresh(FakeNet(answer), NOW)
+    assert store.daily([code])[code] == {YESTERDAY: 7.2}
     store.close()
 
 

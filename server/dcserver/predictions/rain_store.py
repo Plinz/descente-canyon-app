@@ -54,6 +54,10 @@ class RainStore:
     def close(self) -> None:
         self.db.close()
 
+    def sampled_codes(self) -> set[str]:
+        """The gauges with hours kept (``sample``), whatever their days."""
+        return {code for (code,) in self.db.execute("SELECT DISTINCT code FROM sample")}
+
     def prefix_of(self, code: str) -> str | None:
         return next((prefix for prefix in self.stations if code.startswith(prefix)), None)
 
