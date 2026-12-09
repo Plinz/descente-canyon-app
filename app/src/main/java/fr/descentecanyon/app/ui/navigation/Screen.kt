@@ -71,6 +71,10 @@ sealed interface Screen {
     @Serializable
     data class DebitPredictionInfo(val canyonId: Int = 0) : Screen
 
+    /** How to read the river flow measured near the canyon [canyonId], and what that one stands on. */
+    @Serializable
+    data class RiverInfo(val canyonId: Int = 0) : Screen
+
     @Serializable
     data object PendingDebits : Screen
 

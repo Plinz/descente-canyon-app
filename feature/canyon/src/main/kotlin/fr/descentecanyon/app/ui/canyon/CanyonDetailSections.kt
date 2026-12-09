@@ -97,6 +97,7 @@ internal fun CanyonDetailContent(
     isLoadingPredictions: Boolean,
     predictionError: String?,
     onOpenPredictionInfo: () -> Unit,
+    onOpenRiverInfo: () -> Unit,
     downloadingPhotoIds: Set<Long>,
     onOpenPhotoGallery: (Long) -> Unit,
     memberAuthors: Set<String>,
@@ -177,6 +178,10 @@ internal fun CanyonDetailContent(
             onOpenPredictionInfo = {
                 openSheet = null
                 onOpenPredictionInfo()
+            },
+            onOpenRiverInfo = {
+                openSheet = null
+                onOpenRiverInfo()
             },
             onDismiss = { openSheet = null },
         )
