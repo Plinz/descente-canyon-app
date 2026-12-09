@@ -4,13 +4,13 @@ import android.database.sqlite.SQLiteDatabase
 import fr.descentecanyon.app.data.BackendConfig
 import fr.descentecanyon.app.data.remote.backend.BackendClient
 import fr.descentecanyon.app.data.remote.backend.ManifestCatalogDto
+import fr.descentecanyon.app.data.util.gunzipLimited
 import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import java.io.File
 import java.time.Instant
-import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -69,18 +69,8 @@ class CatalogDownloader @Inject constructor(
     }
 
     private fun unpack(packed: File, target: File, expectedSize: Long) {
-        var written = 0L
-        GZIPInputStream(packed.inputStream().buffered()).use { input ->
-            target.outputStream().use { output ->
-                val buffer = ByteArray(BUFFER_BYTES)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    written += read
-                    if (written > expectedSize) appError(AppError.UnexpectedResponse)
-                    output.write(buffer, 0, read)
-                }
-            }
+        val written = target.outputStream().use { output ->
+            gunzipLimited(packed.inputStream().buffered(), output, expectedSize)
         }
         if (written != expectedSize) appError(AppError.UnexpectedResponse)
     }
@@ -93,9 +83,5 @@ class CatalogDownloader @Inject constructor(
             val canyons = database.rawQuery("SELECT COUNT(*) FROM canyons", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
             if (canyons == 0 || canyons != entry.canyonCount) appError(AppError.UnexpectedResponse)
         }
-    }
-
-    private companion object {
-        const val BUFFER_BYTES = 64 * 1024
     }
 }
