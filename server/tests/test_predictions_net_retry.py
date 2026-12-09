@@ -72,3 +72,23 @@ def test_weather_and_swiss_calls_use_the_same_rule(monkeypatch):
     assert W.http_fetch_json("https://x.example", {}, "agent") == {"a": 1} and len(calls) == 2
     calls = _opener(monkeypatch, [cut, b'{"b": 2}'])
     assert BAFU.http_post_json("https://x.example", {}, "agent") == {"b": 2} and len(calls) == 2
+
+
+def test_the_gauge_files_and_the_site_pages_retry_too(monkeypatch):
+    from types import SimpleNamespace
+
+    from dcserver.predictions import gauges as G
+    from dcserver.predictions import job as J
+
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    cut = urllib.error.URLError(TimeoutError("timed out"))
+    calls = _opener(monkeypatch, [cut, b"file"])
+    assert G.http_stream("https://x.example/f.csv", "agent").read() == b"file" and len(calls) == 2
+    # The statuses the gauge tables read keep their meaning, without a retry.
+    calls = _opener(monkeypatch, [_http(404)])
+    assert G.http_stream("https://x.example/f.csv", "agent") is None and len(calls) == 1
+    calls = _opener(monkeypatch, [_http(304)])
+    assert G.http_stream("https://x.example/f.csv", "agent", if_modified_since="x") is G.NOT_MODIFIED and len(calls) == 1
+    calls = _opener(monkeypatch, [_http(503), b"page"])
+    sources = J.default_sources(SimpleNamespace(user_agent="agent"))
+    assert sources.fetch_text("https://x.example/grid") == "page" and len(calls) == 2

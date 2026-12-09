@@ -7,16 +7,14 @@ minutes late). A query answers at most 10 000 rows (refused beyond, never cut).
 """
 from __future__ import annotations
 
-import http.client
 import json
-import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Callable
 from zoneinfo import ZoneInfo
 
 from .days import epoch_day, midnight
-from .net import retry_delay
+from .net import retrying
 
 if TYPE_CHECKING:
     from .river_gauges import RiverGauges
@@ -33,16 +31,12 @@ def http_post_json(url: str, body: dict, user_agent: str, timeout: int = 120) ->
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
                                      headers={"User-Agent": user_agent, "Content-Type": "application/json"})
-    for attempt in range(4):
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except (OSError, http.client.HTTPException) as error:
-            delay = retry_delay(error, attempt)
-            if delay is None:
-                raise
-            time.sleep(delay)
-    raise RuntimeError("unreachable")
+
+    def once() -> dict:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    return retrying(once)
 
 
 def utc_stamp(moment: datetime) -> str:
