@@ -11,7 +11,7 @@ Writes, in ``modele_statistique/``:
 * ``serving_rain_gauges.json``: canyon -> its nearest gauges, read by the server for a canyon
   without gauges in the lookups (``dcserver/predictions/model.py``); the model's own files do not
   change, and a canyon the next training gives gauges to drops out of this list;
-* ``mh_rain.json``, ``ipma_rain.json``, ``dwd_rain.json``: those gauges, for their readers of
+* ``mh_rain.json``, ``ipma_rain.json``, ``dwd_rain.json``, ``oh_rain.json``: those gauges, for their readers of
   ``dcserver/predictions/rain_networks``.
 
 Run again after the canyons or the model's lookups change (the targets are those of
@@ -40,15 +40,18 @@ KEPT_GAUGES = 10
 METEOHUB = "https://meteohub.agenziaitaliameteo.it/api/observations"
 METEOHUB_NETWORKS = ("dpcn-calabria", "dpcn-campania", "dpcn-lazio", "dpcn-marche", "dpcn-molise", "dpcn-sicilia",
                      "dpcn-umbria", "sir-toscana")
+# Amateur stations of MeteoNetwork: only for a canyon without any gauge of the official networks.
+FALLBACK_NETWORKS = ("mnw",)
+OPENHI = "https://system.openhi.net/api/stations/"
 IPMA = "https://api.ipma.pt/open-data/observation/meteorology/stations/"
 DWD = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_precip/recent/"
 # How many days before the export the server starts to read: what each source can still give.
-HISTORY_DAYS = {"MH_": 9, "IPMA_": 2, "DWD_": 45}
-COUNTRY = {"MH_": "Italie", "IPMA_": "Portugal", "DWD_": "Allemagne"}
+HISTORY_DAYS = {"MH_": 9, "IPMA_": 2, "DWD_": 45, "OH_": 9}
+COUNTRY = {"MH_": "Italie", "IPMA_": "Portugal", "DWD_": "Allemagne", "OH_": "Grèce"}
 
 
 def _get(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "descente-canyon-debit-model"})
+    request = urllib.request.Request(url, headers={"User-Agent": "rain-gauge-client"})
     with urllib.request.urlopen(request, timeout=300) as response:
         return response.read()
 
@@ -56,7 +59,7 @@ def _get(url: str) -> bytes:
 def meteohub_stations(today: date) -> dict[str, dict]:
     day = today - timedelta(days=1)
     found = {}
-    for network in METEOHUB_NETWORKS:
+    for network in METEOHUB_NETWORKS + FALLBACK_NETWORKS:
         query = {"q": f"reftime: >={day} 12:00,<={day} 12:59;product:B13011;license:CCBY_COMPLIANT", "networks": network}
         answer = json.loads(_get(f"{METEOHUB}?{urllib.parse.urlencode(query)}"))
         for entry in answer["data"]:
@@ -95,7 +98,42 @@ def dwd_stations(today: date) -> dict[str, dict]:
     return found
 
 
-SOURCES = {"MH_": meteohub_stations, "IPMA_": ipma_stations, "DWD_": dwd_stations}
+def _step_minutes(series: str, today: date) -> int | None:
+    """10 or 15: the gap between the values of the last days, None for another or no step."""
+    start = (today - timedelta(days=3)).isoformat() + "T00:00"
+    stamps = [datetime.strptime(line.split(",")[0], "%Y-%m-%d %H:%M")
+              for line in _get(f"{series}/data/?start_date={start}&timezone=UTC").decode().splitlines()[:20] if line.strip()]
+    gaps = {int((b - a).total_seconds() // 60) for a, b in zip(stamps, stamps[1:])}
+    return gaps.pop() if len(gaps) == 1 and gaps <= {10, 15} else None
+
+
+def openhi_stations(today: date) -> dict[str, dict]:
+    """The stations updated this week with a rain group (variable 1, mm) and a public series."""
+    recent = (today - timedelta(days=7)).isoformat()
+    found, url = {}, OPENHI + "?page_size=100"
+    while url:
+        page = json.loads(_get(url))
+        for station in page["results"]:
+            if (station["last_update"] or "") < recent or not station.get("geom"):
+                continue
+            groups = json.loads(_get(f"{OPENHI}{station['id']}/timeseriesgroups/"))["results"]
+            rain = next((g for g in groups if g["variable"] == 1 and g["unit_of_measurement"] == 9), None)
+            if rain is None:
+                continue
+            series = json.loads(_get(f"{OPENHI}{station['id']}/timeseriesgroups/{rain['id']}/timeseries/"))["results"]
+            series = [s for s in series if s["publicly_available"] and s["time_step"] in ("10min", "15min", "")]
+            minutes = _step_minutes(f"{OPENHI}{station['id']}/timeseriesgroups/{rain['id']}/timeseries/{series[0]['id']}", today) if series else None
+            if minutes is None:
+                continue
+            longitude, latitude = station["geom"].split("(")[1].rstrip(")").split()
+            found[f"OH_{station['id']}"] = {"label": station["name"], "latitude": float(latitude), "longitude": float(longitude),
+                                            "station": station["id"], "group": rain["id"], "series": series[0]["id"], "minutes": minutes}
+        url = page["next"]
+    print(f"OpenHi: {len(found)} gauges", flush=True)
+    return found
+
+
+SOURCES = {"MH_": meteohub_stations, "IPMA_": ipma_stations, "DWD_": dwd_stations, "OH_": openhi_stations}
 
 
 def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -133,7 +171,10 @@ def main() -> None:
     canyons: dict[int, list[list]] = {}
     for prefix, source in SOURCES.items():
         stations = source(today)
-        chosen = choose({c: p for c, p in bare.items() if COUNTRY[prefix] in countries[c]}, stations)
+        wanted = {c: p for c, p in bare.items() if COUNTRY[prefix] in countries[c]}
+        official = {code: s for code, s in stations.items() if s.get("network") not in FALLBACK_NETWORKS}
+        chosen = choose(wanted, official)
+        chosen.update(choose({c: p for c, p in wanted.items() if c not in chosen}, stations))
         canyons.update(chosen)
         used = sorted({code for gauges in chosen.values() for code, _ in gauges})
         end = (today - timedelta(days=HISTORY_DAYS[prefix])).isoformat()

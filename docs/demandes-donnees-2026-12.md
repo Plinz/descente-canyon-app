@@ -5,7 +5,8 @@ Remplace `[Nom]` (ou équivalent) par ta signature. Rien n'a été envoyé.
 ## Ordre conseillé
 
 Déjà réglés, rien à envoyer : accord du LREC (Madère), accord d'ARPA FVG et historique de la Vallée
-d'Aoste.
+d'Aoste, accord de l'Observatoire d'Athènes (09/12, tant que l'app reste gratuite et sert la sécurité ;
+il reste à lui demander **comment lire** les données, meteo.gr refusant les scripts).
 
 | # | Destinataire | Adresse | Adresse vérifiée sur | Pourquoi | Enjeu |
 |---|---|---|---|---|---|

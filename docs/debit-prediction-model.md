@@ -252,10 +252,13 @@ observations antérieures à cette période, comme l'app le premier jour).
 Données : 166 802 observations Descente-Canyon (1988 → 07/10/2026), dont 8 canyons interdits
 restaurés depuis le scraping de juin. Météo ERA5 pour 3 330 cibles.
 
-### Pluviomètres pour les estimations seulement (08/12/2026) : Italie centrale et du sud, Portugal, Allemagne
+### Pluviomètres pour les estimations seulement (08-09/12/2026) : Italie centrale et du sud, Portugal, Allemagne, Épire
 
-207 canyons sans aucun pluviomètre en reçoivent, **sans réentraînement** : leurs sources n'ont pas
-d'historique ouvert, ou trop peu de comptes rendus pour peser (`serving_gauges.py`, MeteoHub, IPMA, DWD).
+217 canyons sans aucun pluviomètre en reçoivent, **sans réentraînement** : leurs sources n'ont pas
+d'historique ouvert, ou trop peu de comptes rendus pour peser (`serving_gauges.py` : MeteoHub, IPMA, DWD,
+OpenHi). MeteoNetwork (stations d'amateurs, via MeteoHub) ne sert qu'aux canyons sans aucune station
+officielle à 25 km (7 canyons des Abruzzes) ; OpenHi.net (CC BY-SA 4.0) donne 5 pluviomètres à 3 canyons
+d'Épire.
 Le modèle et ses lookups ne changent pas ; le serveur lit `serving_rain_gauges.json` pour un canyon
 dont les lookups ne donnent aucun pluviomètre.
 
@@ -272,11 +275,13 @@ Les trois premières semaines d'un réseau, les sommes sur 14 et 30 jours manque
 service (canyons couverts, lignes vues à l'entraînement, seuls les écarts comptent), les gros débits
 repérés valent alors 66,9 %, contre 73,3 % avec toutes les sommes et 55,5 % sans pluviomètre.
 
-Restent sans pluviomètre (340 canyons, 264 comptes rendus depuis 2023) : Grèce continentale (demande à
-l'Observatoire d'Athènes à envoyer), Abruzzes (MeteoNetwork, stations d'amateurs, non retenu sans
-accord), Nouvelle-Zélande (un serveur par région), et les pays sans réseau ouvert (Oman, Turquie,
-Jordanie, Maroc, Dominique, Cap-Vert, Chili, Népal). La NOAA (GHCN-Daily) a une à deux semaines de
-retard : inutilisable.
+Restent sans pluviomètre (environ 330 canyons) : Grèce continentale (l'Observatoire d'Athènes a donné
+son accord le 09/12 tant que l'app reste gratuite et sert la sécurité ; il reste à obtenir un accès
+technique : meteo.gr répond 403 aux scripts et son application web n'a pas d'API documentée),
+Nouvelle-Zélande (sondée le 09/12 : seuls 6 serveurs Hilltop de conseils régionaux répondent ; Otago
+s'arrête en 2024, Marlborough n'a qu'un pluviomètre vivant près de 2 canyons, Canterbury et la côte
+ouest refusent l'accès ; rien branché), et les pays sans réseau ouvert (Oman, Turquie, Jordanie, Maroc,
+Dominique, Cap-Vert, Chili, Népal). La NOAA (GHCN-Daily) a une à deux semaines de retard : inutilisable.
 
 ### v13 (07/12/2026) : plus de stations (France élargie, La Réunion, Suisse) et la pluie du Piémont
 

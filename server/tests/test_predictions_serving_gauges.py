@@ -13,6 +13,7 @@ from dcserver.predictions.days import epoch_day
 from dcserver.predictions.rain_networks import dwd as DWD
 from dcserver.predictions.rain_networks import ipma as IPMA
 from dcserver.predictions.rain_networks import meteohub as MH
+from dcserver.predictions.rain_networks import openhi as OH
 
 REPO = Path(__file__).resolve().parents[2]
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc).timestamp()
@@ -38,6 +39,11 @@ class FakeNet:
     def get_bytes(self, url, params=None):
         self.calls += 1
         self.asked.append(url)
+        return self.answer(url, params)
+
+    def get_text(self, url, params=None):
+        self.calls += 1
+        self.asked.append((url, params))
         return self.answer(url, params)
 
 
@@ -103,6 +109,29 @@ def test_ipma_adds_up_the_hours_of_the_runs(tmp_path):
     store.close()
 
 
+def test_openhi_sums_complete_hours_of_a_gauge_and_ignores_flagged_values(tmp_path):
+    asset = {"label": "A", "latitude": 39.7, "longitude": 20.8, "seriesEnd": "2026-12-06", "station": 7, "group": 8, "series": 9}
+    store = _store(tmp_path, OH, {"OH_15": {**asset, "minutes": 15}, "OH_10": {**asset, "minutes": 10, "series": 10}})
+
+    def answer(url, params):
+        assert params["timezone"] == "UTC"
+        # The Athens day of 7 December runs from 22:00 UTC on the 6th; each value ends its period.
+        first, step = datetime(2026, 12, 6, 22, 0), (15 if url.endswith("/9/data/") else 10)
+        rows = [(first + timedelta(minutes=step * k), 0.1) for k in range(1, 24 * 60 // step + 1)]
+        if step == 10:
+            rows = [(at, mm) for at, mm in rows if at != datetime(2026, 12, 7, 5, 0)]
+        return "\n".join(f"{at:%Y-%m-%d %H:%M},{mm},{'' if at.hour != 8 or step == 10 else 'MISSING'}" for at, mm in rows) + "\n"
+
+    net = FakeNet(answer)
+    store.refresh(net, NOW)
+    # 15 minutes: a flagged value spoils the hours ending at 08:00 and 09:00 UTC, the 22 others give 0.4 each;
+    # 10 minutes: the missing value of 05:00 spoils one hour, the 23 others give 0.6 each.
+    assert store.daily(["OH_15"])["OH_15"] == {YESTERDAY: 8.8}
+    assert store.daily(["OH_10"])["OH_10"] == {YESTERDAY: 13.8}
+    assert net.calls == 2
+    store.close()
+
+
 def _zip(rows: list[str]) -> bytes:
     content = io.BytesIO()
     with zipfile.ZipFile(content, "w") as archive:
@@ -131,7 +160,7 @@ def test_the_serving_list_only_holds_canyons_without_gauges_of_the_model():
     assets = REPO / "modele_statistique"
     serving = json.loads((assets / "serving_rain_gauges.json").read_text())["canyons"]
     lookups = json.loads((assets / "runtime_feature_lookups.json").read_text())["canyons"]
-    known = {code for prefix in ("mh", "ipma", "dwd") for code in json.loads((assets / f"{prefix}_rain.json").read_text())["stations"]}
+    known = {code for prefix in ("mh", "ipma", "dwd", "oh") for code in json.loads((assets / f"{prefix}_rain.json").read_text())["stations"]}
     assert serving
     for canyon, gauges in serving.items():
         assert not any(key.startswith("mf") for key in lookups.get(canyon, {})), canyon
