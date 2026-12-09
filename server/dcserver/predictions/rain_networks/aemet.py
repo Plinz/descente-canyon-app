@@ -16,6 +16,7 @@ import io
 import json
 import re
 import tarfile
+import urllib.error
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Iterator
@@ -99,10 +100,15 @@ def _climate(ctx: Read, key: str) -> Iterator[Day]:
     for start in range(ctx.first_day, ctx.today, API_DAYS):
         end = min(start + API_DAYS, ctx.today) - 1
         try:
-            answer = _decoded(ctx.net.get_bytes(
-                f"{API}/fechaini/{day_of(start)}T00%3A00%3A00UTC/fechafin/{day_of(end)}T23%3A59%3A59UTC/todasestaciones",
-                headers={"api_key": key}))
-            if answer.get("estado") == 404:  # nothing published for these days yet
+            try:
+                answer = _decoded(ctx.net.get_bytes(
+                    f"{API}/fechaini/{day_of(start)}T00%3A00%3A00UTC/fechafin/{day_of(end)}T23%3A59%3A59UTC/todasestaciones",
+                    headers={"api_key": key}))
+            except urllib.error.HTTPError as error:
+                if error.code == 404:  # "No hay datos que satisfagan esos criterios": nothing published yet
+                    continue
+                raise
+            if answer.get("estado") == 404:  # the same answer in the body of a 200
                 continue
             if answer.get("estado") != 200 or not str(answer.get("datos", "")).startswith(OPENDATA):
                 raise RuntimeError(f"{answer.get('estado')} {answer.get('descripcion')}")
