@@ -2,9 +2,11 @@ package fr.descentecanyon.app.ui.outing
 
 import fr.descentecanyon.app.domain.model.FoundPlace
 import fr.descentecanyon.app.domain.model.FoundPlaceKind
+import fr.descentecanyon.app.domain.repository.PlaceSearchRepository
 import fr.descentecanyon.app.testutil.FakePlaceSearchRepository
 import fr.descentecanyon.app.testutil.MainDispatcherRule
 import fr.descentecanyon.app.ui.map.MapCameraState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -67,6 +69,28 @@ class PlaceSearchTest {
         assertEquals(2, repository.queries.size)
 
         viewModel.clear()
+        assertEquals(PlaceSearchUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a search still in flight when the editor is cleared does not write its result`() = runTest {
+        val answer = CompletableDeferred<Result<List<FoundPlace>>>()
+        val started = mutableListOf<String>()
+        val repository = object : PlaceSearchRepository {
+            override suspend fun search(query: String, nearLatitude: Double?, nearLongitude: Double?, language: String?) =
+                answer.await().also { started += query }
+        }
+        val viewModel = PlaceSearchViewModel(repository)
+
+        viewModel.updateQuery("camping", near, "fr")
+        advanceTimeBy(600)
+        assertTrue(viewModel.uiState.value.isSearching)
+
+        viewModel.clear()
+        answer.complete(Result.success(listOf(campsite)))
+        advanceUntilIdle()
+
+        assertEquals(listOf("camping"), started)
         assertEquals(PlaceSearchUiState(), viewModel.uiState.value)
     }
 }
