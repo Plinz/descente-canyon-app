@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import db, netid
+from ..errors import ServiceError
 from ..ratelimit import RateLimiter
 from ..util import iso_utc
 from . import content as sheets
@@ -34,12 +35,8 @@ REJECTION_REASONS = ("DUPLICATE", "EXISTS_ON_SITE", "FORBIDDEN", "INCOMPLETE", "
 NOTE_MAX = 500
 
 
-class ProposalError(Exception):
-    def __init__(self, code: str, status: int, field: str | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.status = status
-        self.field = field
+class ProposalError(ServiceError):
+    pass
 
 
 def _note(value: Any) -> str | None:

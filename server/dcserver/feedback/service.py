@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import db, netid
+from ..errors import ServiceError
 from ..ratelimit import RateLimiter
 from ..util import iso_utc
 
@@ -44,12 +45,8 @@ PURGE_EVERY_S = 6 * 3600.0
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
-class FeedbackError(Exception):
-    def __init__(self, code: str, status: int, field: str | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.status = status
-        self.field = field
+class FeedbackError(ServiceError):
+    pass
 
 
 def clean_text(value: Any, field: str, maximum: int, minimum: int = 0) -> str:

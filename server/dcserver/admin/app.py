@@ -75,7 +75,8 @@ from ..canyons import content as sheets
 from ..canyons import publication
 from ..canyons.service import REJECTION_REASONS, CanyonService, ProposalError
 from ..config import Settings
-from ..feedback.service import FeedbackError, FeedbackService
+from ..errors import ServiceError, service_error_handler
+from ..feedback.service import FeedbackService
 from ..tracks.canyons import CanyonReference
 from ..tracks.gpx import write_gpx
 from ..tracks.service import ROLES, TrackError, TrackService
@@ -275,19 +276,7 @@ def create_admin_app(
             response.headers.setdefault(name, value)
         return response
 
-    @app.exception_handler(ProposalError)
-    async def proposal_error(_: Request, exc: ProposalError) -> JSONResponse:
-        body = {"error": exc.code}
-        if exc.field:
-            body["field"] = exc.field
-        return JSONResponse(body, status_code=exc.status)
-
-    @app.exception_handler(FeedbackError)
-    async def feedback_error(_: Request, exc: FeedbackError) -> JSONResponse:
-        body = {"error": exc.code}
-        if exc.field:
-            body["field"] = exc.field
-        return JSONResponse(body, status_code=exc.status)
+    app.add_exception_handler(ServiceError, service_error_handler())
 
     @app.exception_handler(moderation.ModerationError)
     async def moderation_error(_: Request, exc: moderation.ModerationError) -> JSONResponse:

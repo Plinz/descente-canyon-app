@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import db, netid
+from ..errors import ServiceError
 from ..ratelimit import RateLimiter
 from . import content
 
@@ -34,12 +35,8 @@ MAX_KEEP = timedelta(days=400)
 PRUNE_EVERY_S = 6 * 3600.0
 
 
-class ShareError(Exception):
-    def __init__(self, code: str, status: int, field: str | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.status = status
-        self.field = field
+class ShareError(ServiceError):
+    pass
 
 
 def _iso(moment: datetime) -> str:
