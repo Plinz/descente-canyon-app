@@ -42,6 +42,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonDetail
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -185,7 +186,7 @@ private fun CollapsibleSection(title: String, content: String, modifier: Modifie
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .expandToggle(expanded) { expanded = !expanded }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,

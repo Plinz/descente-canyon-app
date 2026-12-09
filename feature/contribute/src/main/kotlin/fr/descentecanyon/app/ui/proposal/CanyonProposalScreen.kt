@@ -60,6 +60,7 @@ import fr.descentecanyon.app.domain.model.SheetPoint
 import fr.descentecanyon.app.domain.model.SheetProblem
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CompactAppBar
+import fr.descentecanyon.app.ui.components.DcCheckRow
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
@@ -291,10 +292,10 @@ private fun ProposalForm(
                 SheetTextField(draft, SheetField.GEOLOGIE, R.string.proposal_field_geologie, viewModel)
                 SheetTextField(draft, SheetField.HISTORIQUE, R.string.proposal_field_historique, viewModel)
                 SheetTextField(draft, SheetField.REMARQUES, R.string.proposal_field_remarques, viewModel)
-                CheckRow(
+                DcCheckRow(
                     checked = draft.isForbidden,
-                    onChecked = viewModel::setForbidden,
-                    text = stringResource(R.string.proposal_field_forbidden),
+                    onChange = viewModel::setForbidden,
+                    title = stringResource(R.string.proposal_field_forbidden),
                 )
             }
         }
@@ -309,10 +310,10 @@ private fun ProposalForm(
                     DcCardVariant.Surface
                 },
             ) {
-                CheckRow(
+                DcCheckRow(
                     checked = state.licenceAccepted,
-                    onChecked = viewModel::acceptLicence,
-                    text = stringResource(R.string.proposal_licence),
+                    onChange = viewModel::acceptLicence,
+                    title = stringResource(R.string.proposal_licence),
                     modifier = Modifier.testTag(TestTags.PROPOSAL_LICENCE),
                 )
                 Text(
@@ -576,17 +577,6 @@ private fun CotationPicker(label: String, value: String?, options: List<Pair<Int
                 })
             }
         }
-    }
-}
-
-@Composable
-private fun CheckRow(checked: Boolean, onChecked: (Boolean) -> Unit, text: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().clickable { onChecked(!checked) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChecked)
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
 

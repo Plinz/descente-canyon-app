@@ -2,6 +2,16 @@
 # Values come from ./.env (copy .env.example) and /srv/dc/env (copy env.example).
 name: dcserver
 
+# Shared by the three services built from the app's image: no privilege gain, no Linux capability (they run
+# as an unprivileged user and listen on ports above 1024), and a secret only the service that uses it holds.
+# The env file /srv/dc/env is shared, so a secret a service does not need is blanked here (the settings read
+# an empty value as "not set").
+x-app-service: &app-service
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 services:
   caddy:
     image: caddy:2.10-alpine
@@ -20,10 +30,19 @@ services:
       - caddy_config:/config
       # Access log (7 days, truncated addresses): the admin tool reads it to count the use of the app.
       - /srv/dc/logs:/var/log/caddy
+    security_opt:
+      - no-new-privileges:true
+    # Only what binding ports 80 and 443 needs.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 256m
     depends_on:
       - api
 
   api:
+    <<: *app-service
     build:
       context: ..
       # Fingerprint of the server code (set by update.sh, read back from the image's label).
@@ -36,6 +55,11 @@ services:
     environment:
       # The links the app shares are https://<domain>/... (DC_PUBLIC_URL in /srv/dc/env overrides it).
       DC_DOMAIN: ${DC_DOMAIN:?set DC_DOMAIN in .env}
+      # Neither the operator's sign-in nor the data sources' keys are the API's business.
+      DC_ADMIN_TOKEN: ""
+      DC_SAIH_API_KEY: ""
+      AEMET_API_KEY: ""
+    mem_limit: 768m
     # The API never signs anything: the manifest key stays out of its container.
     volumes:
       - /srv/dc/data:/srv/dc/data
@@ -47,6 +71,7 @@ services:
   # it stays on the VPS's loopback for an SSH tunnel (server/README.md, « Outil d'admin »). It signs
   # nothing either.
   admin:
+    <<: *app-service
     image: dcserver:local
     restart: unless-stopped
     user: "${DC_UID:-1000}:${DC_GID:-1000}"
@@ -54,6 +79,9 @@ services:
     environment:
       # The tool answers to this host name (and to localhost for the tunnel).
       DC_DOMAIN: ${DC_DOMAIN:?set DC_DOMAIN in .env}
+      DC_SAIH_API_KEY: ""
+      AEMET_API_KEY: ""
+    mem_limit: 384m
     command: ["admin", "--host", "0.0.0.0", "--port", "8090"]
     ports:
       - "127.0.0.1:8090:8090"
@@ -67,10 +95,16 @@ services:
       - api
 
   jobs:
+    <<: *app-service
     image: dcserver:local
     profiles: ["jobs"]
     user: "${DC_UID:-1000}:${DC_GID:-1000}"
     env_file: /srv/dc/env
+    environment:
+      DC_ADMIN_TOKEN: ""
+    # The catalog job peaks around 1 GB: capped so that the kernel never picks the API to kill instead
+    # (DC_JOBS_MEMORY in .env raises it on a larger server).
+    mem_limit: ${DC_JOBS_MEMORY:-1800m}
     volumes:
       - /srv/dc/data:/srv/dc/data
       - /srv/dc/publish:/srv/dc/publish

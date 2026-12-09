@@ -27,13 +27,16 @@ import fr.descentecanyon.app.domain.repository.PlaceRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
+import fr.descentecanyon.app.domain.usecase.ObserveCanyonZonesUseCase
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.channels.UnresolvedAddressException
 import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +44,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -106,6 +111,8 @@ data class HomeUiState(
     val upcomingOutings: List<PlannedOuting> = emptyList(),
     /** The stay under way, else the next one within a week. */
     val stay: HomeStay? = null,
+    /** The zone of each canyon of the outings shown, where their hours are told. */
+    val canyonZones: Map<Int, ZoneId> = emptyMap(),
 )
 
 /** A stay on the home screen: where, and what is planned today and tomorrow while it lasts. */
@@ -123,6 +130,7 @@ data class HomeStay(
 /** The titles of the outings planned on [date]. */
 data class HomeStayDay(val date: LocalDate, val outings: List<String>)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val debitRepository: DebitRepository,
@@ -161,13 +169,31 @@ class HomeViewModel @Inject constructor(
         restoreHomeState()
     }
 
-    /** The outing under way, the stay and the next outings; those of the stay shown are in its card, not listed again. */
+    private data class HomeOutings(
+        val underway: PlannedOuting?,
+        val upcoming: List<PlannedOuting>,
+        val stay: HomeStay?,
+        val zones: Map<Int, ZoneId>,
+    )
+
+/** The outing under way, the stay and the next outings; those of the stay shown are in its card, not listed again. */
     private fun observeOutings() {
         viewModelScope.launch {
-            combine(outingRepository.observeAll().agenda(clock), homeStay()) { agenda, stay ->
-                Triple(agenda.underway, agenda.upcoming.filterNot { stay?.stay?.includes(it) == true }, stay)
-            }.collect { (underway, upcoming, stay) ->
-                _uiState.update { it.copy(activeOuting = underway, upcomingOutings = upcoming.take(UPCOMING_OUTINGS_SHOWN), stay = stay) }
+            val zones = outingRepository.observeAll()
+                .map { outings -> outings.flatMap { it.canyonIds }.toSet() }
+                .distinctUntilChanged()
+                .flatMapLatest { ids -> ObserveCanyonZonesUseCase(canyonRepository)(ids) }
+            combine(outingRepository.observeAll().agenda(clock), homeStay(), zones) { agenda, stay, zones ->
+                HomeOutings(agenda.underway, agenda.upcoming.filterNot { stay?.stay?.includes(it) == true }, stay, zones)
+            }.collect { (underway, upcoming, stay, zones) ->
+                _uiState.update {
+                    it.copy(
+                        activeOuting = underway,
+                        upcomingOutings = upcoming.take(UPCOMING_OUTINGS_SHOWN),
+                        stay = stay,
+                        canyonZones = zones,
+                    )
+                }
             }
         }
     }

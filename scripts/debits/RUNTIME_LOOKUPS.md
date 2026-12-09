@@ -1,6 +1,6 @@
 # Runtime Feature Lookups
 
-`export_runtime_lookups.py` converts `training_features.jsonl` into a compact lookup bundle that can be embedded in the Android app.
+`export_runtime_lookups.py` converts `training_features.jsonl` into a compact lookup bundle (`modele_statistique/runtime_feature_lookups.json`) that the server reads to build the features of an estimate.
 
 ## Output
 

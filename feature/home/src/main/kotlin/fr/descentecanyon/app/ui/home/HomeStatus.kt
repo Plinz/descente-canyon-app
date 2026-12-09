@@ -42,6 +42,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.ForumCategory
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.PlannedOuting
+import fr.descentecanyon.app.domain.model.zoneIn
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -332,13 +333,13 @@ internal fun PendingDebitsBanner(count: Int, onClick: () -> Unit, modifier: Modi
 @Composable
 internal fun ActiveOutingCard(
     outing: PlannedOuting,
+    zone: ZoneId,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onEmergency: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val back = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(outing.expectedBack.atZone(zone))
     DcCard(
         variant = DcCardVariant.Condition,
@@ -413,12 +414,12 @@ internal fun HomeStayCard(stay: HomeStay, onOpen: () -> Unit, modifier: Modifier
 @Composable
 internal fun UpcomingOutingsCard(
     outings: List<PlannedOuting>,
+    zones: Map<Int, ZoneId>,
     onOpen: (PlannedOuting) -> Unit,
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val dayFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
     val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     DcCard(modifier = modifier.fillMaxWidth().testTag(TestTags.HOME_UPCOMING_OUTINGS)) {
@@ -434,6 +435,7 @@ internal fun UpcomingOutingsCard(
             }
             outings.forEach { outing ->
                 // As in the Sorties tab: the time says what it is (leaving the place, or setting off on foot).
+                val zone = outing.zoneIn(zones)
                 val leaving = (outing.departure ?: outing.start).atZone(zone)
                 val times = if (outing.departure != null) R.string.outings_row_times else R.string.outings_row_times_walk
                 Row(

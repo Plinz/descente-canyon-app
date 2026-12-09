@@ -96,6 +96,7 @@ import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.domain.usecase.GetPersonalPaceUseCase
 import fr.descentecanyon.app.domain.usecase.GetPlaceWeatherUseCase
+import fr.descentecanyon.app.domain.usecase.ObserveCanyonZonesUseCase
 import fr.descentecanyon.app.ui.common.shareText
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.debitLevelColor
@@ -148,6 +149,8 @@ data class StayOutingSignals(
     /** At worst back at the car after the sunset, or too close to it. */
     val endsAtNight: Boolean = false,
     val lastReport: Debit? = null,
+    /** The canyon's zone, where the hours of the outing are told; null: not known, the phone's. */
+    val zone: ZoneId? = null,
 )
 
 /** Why the days the forecast covers show no weather. */
@@ -230,12 +233,14 @@ class StayViewModel @Inject constructor(
     private val reports = canyonIds.flatMapLatest { ids ->
         if (ids.isEmpty()) flowOf(emptyMap()) else debitRepository.observeLatestKnownDebits(ids)
     }
-    private val signals = combine(outings, positions, reports) { outings, positions, reports ->
+    private val zones = canyonIds.flatMapLatest { ids -> ObserveCanyonZonesUseCase(canyonRepository)(ids) }
+    private val signals = combine(outings, positions, reports, zones) { outings, positions, reports, zones ->
         outings.associate { outing ->
             // The group ends in the last canyon of a chain: its sunset counts.
             outing.id to StayOutingSignals(
                 endsAtNight = endsAtNight(outing, positions[outing.canyonIds.last()] ?: positions[outing.canyonId]),
                 lastReport = reports[outing.canyonId],
+                zone = zones[outing.canyonId],
             )
         }
     }
@@ -716,7 +721,7 @@ private fun StayOutingRow(
 ) {
     val colors = LocalDcColors.current
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
+    val zone = signals.zone ?: ZoneId.systemDefault()
     val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     val departure = (outing.departure ?: outing.start).atZone(zone).toLocalTime().format(time)
     val back = outing.expectedBack.atZone(zone).toLocalTime().format(time)

@@ -65,6 +65,8 @@ import fr.descentecanyon.app.domain.model.FollowedUser
 import fr.descentecanyon.app.domain.model.TrackedActivityEvent
 import fr.descentecanyon.app.domain.model.TrackedActivityType
 import fr.descentecanyon.app.ui.common.openUrl
+import fr.descentecanyon.app.ui.common.rememberNotificationPermissionRequest
+import fr.descentecanyon.app.ui.common.rememberNotificationsGranted
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.design.DcEmptyState
 import fr.descentecanyon.app.ui.design.DcSectionHeader
@@ -88,10 +90,8 @@ fun NotificationCenterScreen(
     val context = LocalContext.current
     val contentWidth = rememberDcContentWidth()
     val screenHorizontalPadding = rememberDcScreenHorizontalPadding()
-    var notificationsGranted by remember(context) { mutableStateOf(areNotificationsGranted(context)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notificationsGranted = areNotificationsGranted(context)
-    }
+    val notificationsGranted by rememberNotificationsGranted()
+    val requestNotifications = rememberNotificationPermissionRequest()
 
     Scaffold(
         containerColor = LocalDcColors.current.backgroundBase,
@@ -129,11 +129,7 @@ fun NotificationCenterScreen(
                 if (!notificationsGranted) {
                     item {
                         NotificationPermissionCard(
-                            onRequestPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
+                            onRequestPermission = requestNotifications,
                         )
                     }
                 }
@@ -493,9 +489,6 @@ private fun FollowRowCard(
         }
     }
 }
-
-private fun areNotificationsGranted(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 private fun openExternalUrl(context: Context, url: String) {
     context.openUrl(url)

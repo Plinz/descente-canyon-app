@@ -62,8 +62,10 @@ import fr.descentecanyon.app.domain.model.FeedbackLimits
 import fr.descentecanyon.app.domain.model.FeedbackMessage
 import fr.descentecanyon.app.domain.model.FeedbackStatus
 import fr.descentecanyon.app.ui.common.asString
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.common.labelRes
 import fr.descentecanyon.app.ui.components.CompactAppBar
+import fr.descentecanyon.app.ui.components.DcCheckRow
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
@@ -210,7 +212,7 @@ private fun FeedbackForm(
                     }
                 },
             )
-            CheckRow(
+            DcCheckRow(
                 checked = state.attachTechnical,
                 onChange = onAttachTechnical,
                 title = stringResource(R.string.feedback_attach_technical),
@@ -223,7 +225,7 @@ private fun FeedbackForm(
             when {
                 state.isLoadingContact -> Unit
 
-                contact != null -> CheckRow(
+                contact != null -> DcCheckRow(
                     checked = state.attachContact,
                     onChange = onAttachContact,
                     title = stringResource(R.string.feedback_attach_contact),
@@ -278,23 +280,6 @@ private fun FeedbackForm(
     }
 }
 
-/** A box ticked by default, its line explaining what goes with the message. */
-@Composable
-private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, title: String, detail: String?, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onChange(!checked) },
-        verticalAlignment = Alignment.Top,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 6.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            detail?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = LocalDcColors.current.textSecondary)
-            }
-        }
-    }
-}
-
 @Composable
 private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit) {
     val colors = LocalDcColors.current
@@ -323,7 +308,7 @@ private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit)
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.DeleteOutline,
                         contentDescription = stringResource(R.string.feedback_delete),
@@ -336,7 +321,7 @@ private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit)
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth().expandToggle(expanded) { expanded = !expanded },
             )
             feedback.reply?.let { reply ->
                 Surface(

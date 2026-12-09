@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +47,10 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -208,7 +213,11 @@ fun DebitFormScreen(
                 }
             }
 
-            DatePickerField(date = uiState.observationDate, onDateSelected = viewModel::onObservationDateSelected)
+            DatePickerField(
+                date = uiState.observationDate,
+                maxDate = uiState.canyonToday,
+                onDateSelected = viewModel::onObservationDateSelected,
+            )
 
             FormChoiceSection(
                 title = stringResource(R.string.debit_observation_type),
@@ -512,7 +521,7 @@ private fun DebitLevelChoiceCard(option: FormOption<NiveauDebit>, selected: Bool
     Surface(
         modifier = modifier
             .heightIn(min = 104.dp)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = shapes.lg,
         color = if (selected) accent.copy(alpha = 0.16f) else colors.surfaceBase,
         border = BorderStroke(
@@ -637,7 +646,7 @@ private fun CompactChoiceChip(title: String, selected: Boolean, onClick: () -> U
     Surface(
         modifier = modifier
             .height(52.dp)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = shapes.pill,
         color = if (selected) colors.primaryAction.copy(alpha = 0.18f) else colors.surfaceBase,
         contentColor = if (selected) colors.primaryAction else colors.textPrimary,
@@ -662,27 +671,31 @@ private fun CompactChoiceChip(title: String, selected: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun DatePickerField(date: LocalDate, onDateSelected: (LocalDate) -> Unit) {
+private fun DatePickerField(date: LocalDate, maxDate: LocalDate, onDateSelected: (LocalDate) -> Unit) {
     val locale = LocalLocale.current.platformLocale
     var showDatePicker by remember { mutableStateOf(false) }
     if (showDatePicker) {
         DcDatePickerDialog(initialDate = date, onDateSelected = onDateSelected, onDismiss = {
             showDatePicker = false
-        }, maxDate = LocalDate.now())
+        }, maxDate = maxDate)
     }
+    val label = stringResource(R.string.debit_observation_date)
+    val text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
     Box(modifier = Modifier.fillMaxWidth()) {
+        // Drawn only: the transparent button above is the one node a screen reader reaches, with label and value.
         OutlinedTextField(
-            value = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            value = text,
             onValueChange = {},
-            label = { Text(stringResource(R.string.debit_observation_date)) },
-            modifier = Modifier.fillMaxWidth(),
+            label = { Text(label) },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
             readOnly = true,
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .testTag(TestTags.DEBIT_OBSERVATION_DATE_FIELD)
-                .clickable { showDatePicker = true },
+                .semantics { contentDescription = "$label, $text" }
+                .clickable(role = Role.Button) { showDatePicker = true },
         )
     }
 }
@@ -808,7 +821,7 @@ private fun <T> FormChoiceRow(option: FormOption<T>, selected: Boolean, onClick:
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = if (selected) colorScheme.primaryContainer else colorScheme.surface,
         border = BorderStroke(
@@ -823,9 +836,10 @@ private fun <T> FormChoiceRow(option: FormOption<T>, selected: Boolean, onClick:
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The row is the selectable node: the button only draws the state.
             RadioButton(
                 selected = selected,
-                onClick = onClick,
+                onClick = null,
             )
             option.indicatorColor?.let { indicatorColor ->
                 Surface(

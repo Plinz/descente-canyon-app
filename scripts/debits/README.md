@@ -4,6 +4,12 @@ This pipeline prepares a hydrology-safe training dataset from descente-canyon.co
 
 It assumes every observation is attached to the local day at `08:00`.
 
+> **State.** Only the observation dataset (`build_observation_dataset.py`, `merge_observation_sources.py`,
+> `observation_overrides.json`), `pipeline_lib.py` (used by the server and by `scripts/debit_model/`) and
+> `export_runtime_lookups.py` are still used. The mobile model stages below (embedded model, ONNX export,
+> ordinal thresholds, high-risk overlay) belong to the phone model that was removed: the estimates are computed
+> by the server with the models of `scripts/debit_model/` (`docs/debit-prediction-model.md`).
+
 ## Outputs
 
 The pipeline is split into these stages:

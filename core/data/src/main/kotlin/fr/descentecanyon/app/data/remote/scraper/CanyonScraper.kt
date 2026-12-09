@@ -32,12 +32,12 @@ class CanyonScraper @Inject constructor(private val siteClient: SiteHttpClient) 
     suspend fun scrapeCanyonDebits(canyonId: Int, timeoutMs: Long = SiteHttpClient.DEFAULT_TIMEOUT_MS): Result<List<ScrapedDebit>> =
         suspendRunCatching {
             val document = siteClient.get(SiteUrls.canyonDebits(canyonId), timeoutMs).document
-            parsing { DebitParser.parseCanyonDebits(document, canyonId) }
+            parsing { DebitParser.parseCanyonDebitsChecked(document, canyonId) }
         }
 
     suspend fun scrapeLatestDebits(): Result<List<ScrapedDebit>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.LATEST_DEBITS).document
-        parsing { DebitParser.parseLatestDebits(document) }
+        parsing { DebitParser.parseLatestDebitsChecked(document) }
     }
 
     suspend fun scrapeActiveForumTopics(): Result<List<ScrapedForumActiveTopic>> = suspendRunCatching {

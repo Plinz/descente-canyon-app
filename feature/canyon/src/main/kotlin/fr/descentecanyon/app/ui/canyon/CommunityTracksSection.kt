@@ -72,6 +72,7 @@ import fr.descentecanyon.app.domain.model.toGpx
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.common.UiText
 import fr.descentecanyon.app.ui.common.asString
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.common.shareText
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
@@ -165,7 +166,7 @@ internal fun CommunityTracksSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .expandToggle(expanded) { expanded = !expanded }
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -46,6 +46,7 @@ import fr.descentecanyon.app.domain.model.ForumCategory
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.forumCategoryKey
+import fr.descentecanyon.app.domain.model.zoneIn
 import fr.descentecanyon.app.ui.common.rememberFollowWithNotificationPermission
 import fr.descentecanyon.app.ui.common.shareOutingBackMessage
 import fr.descentecanyon.app.ui.components.CompactAppBar
@@ -163,6 +164,7 @@ fun HomeScreen(
                     item {
                         ActiveOutingCard(
                             outing = outing,
+                            zone = outing.zoneIn(homeState.canyonZones),
                             onOpen = { onOutingClick(outing.canyonId, outing.id) },
                             onBack = {
                                 homeViewModel.endOuting()
@@ -183,6 +185,7 @@ fun HomeScreen(
                     item {
                         UpcomingOutingsCard(
                             outings = homeState.upcomingOutings,
+                            zones = homeState.canyonZones,
                             onOpen = { outing -> onOutingClick(outing.canyonId, outing.id) },
                             onSeeAll = onOutingsClick,
                         )

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.components.DebitBadge
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -53,7 +54,7 @@ internal fun DebitListItem(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { expanded = !expanded },
+            .expandToggle(expanded) { expanded = !expanded },
         colors = CardDefaults.cardColors(
             containerColor = when {
                 isCrue -> bgColor

@@ -73,12 +73,15 @@ import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.Stay
 import fr.descentecanyon.app.domain.model.agenda
+import fr.descentecanyon.app.domain.model.zoneIn
+import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
 import fr.descentecanyon.app.domain.repository.LogbookRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.domain.repository.PlaceRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
+import fr.descentecanyon.app.domain.usecase.ObserveCanyonZonesUseCase
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.rememberLogbookDateFormatter
 import fr.descentecanyon.app.ui.design.DcCard
@@ -99,9 +102,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -134,6 +141,8 @@ data class OutingsUiState(
     /** The logbook: what was done, the last outings first. */
     val logbookStats: LogbookStats = LogbookStats(0, 0, 0),
     val recentEntries: List<LogbookEntry> = emptyList(),
+    /** The zone of each canyon of the outings, where their hours are told. */
+    val zones: Map<Int, ZoneId> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = underway == null && upcoming.isEmpty() && stays.isEmpty()
 }
@@ -142,6 +151,7 @@ data class OutingsUiState(
 data class OutingSuggestions(val canyons: List<CanyonSummary> = emptyList(), val fromFavorites: Boolean = false)
 
 /** The outing under way first, the outings to come, the stays with theirs, then the stays over. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class OutingsViewModel @Inject constructor(
     outingRepository: OutingRepository,
@@ -150,8 +160,14 @@ class OutingsViewModel @Inject constructor(
     logbookRepository: LogbookRepository,
     favoritesRepository: FavoritesRepository,
     recentCanyonsRepository: RecentCanyonsRepository,
+    canyonRepository: CanyonRepository,
     clock: Clock,
 ) : ViewModel() {
+
+    private val zones = outingRepository.observeAll()
+        .map { outings -> outings.flatMap { it.canyonIds }.toSet() }
+        .distinctUntilChanged()
+        .flatMapLatest { ids -> ObserveCanyonZonesUseCase(canyonRepository)(ids) }
 
     /** Outings move from planned to under way with the time. */
     val uiState: StateFlow<OutingsUiState> = combine(
@@ -159,7 +175,8 @@ class OutingsViewModel @Inject constructor(
         stayRepository.observeAll(),
         placeRepository.observeAll(),
         logbookRepository.observeAll(),
-    ) { agenda, stays, places, logbook ->
+        zones,
+    ) { agenda, stays, places, logbook, zones ->
         val today = LocalDate.now(clock)
         val (over, shown) = stays.partition { it.isOver(today) }
         val all = listOfNotNull(agenda.underway) + agenda.upcoming
@@ -178,6 +195,7 @@ class OutingsViewModel @Inject constructor(
             logbookStats = LogbookStats.of(logbook, today),
             // The canyons descended last, each once with its last descent.
             recentEntries = logbook.sortedByDescending { it.date }.distinctBy { it.canyonId }.take(RECENT_ENTRIES),
+            zones = zones,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingsUiState())
 
@@ -281,7 +299,7 @@ fun OutingsScreen(
             state.underway?.let { outing ->
                 item(key = "underway") {
                     SectionTitle(stringResource(R.string.outings_underway))
-                    OutingRow(outing = outing, underway = true, onClick = {
+                    OutingRow(outing = outing, zone = outing.zoneIn(state.zones), underway = true, onClick = {
                         onOpenOuting(OutingPlanRequest(outing.canyonId, outing.id))
                     })
                 }
@@ -289,7 +307,7 @@ fun OutingsScreen(
             if (state.upcoming.isNotEmpty()) {
                 item(key = "upcoming") { SectionTitle(stringResource(R.string.outings_upcoming)) }
                 items(state.upcoming, key = { "outing-${it.id}" }) { outing ->
-                    OutingRow(outing = outing, underway = false, onClick = {
+                    OutingRow(outing = outing, zone = outing.zoneIn(state.zones), underway = false, onClick = {
                         onOpenOuting(OutingPlanRequest(outing.canyonId, outing.id))
                     })
                 }
@@ -522,9 +540,8 @@ private fun SectionTitle(title: String) {
 
 /** A planned outing: its day, when it starts and its estimated return, and when the relative worries. */
 @Composable
-internal fun OutingRow(outing: PlannedOuting, underway: Boolean, onClick: () -> Unit) {
+internal fun OutingRow(outing: PlannedOuting, zone: ZoneId, underway: Boolean, onClick: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     val day = outing.start.atZone(zone).toLocalDate()
     val dayLabel = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day).replaceFirstChar {

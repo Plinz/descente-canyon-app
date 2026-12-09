@@ -475,7 +475,7 @@ private fun MapQueryChip(query: String, onClear: () -> Unit, modifier: Modifier 
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp).widthIn(max = 200.dp),
             )
-            IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onClear) {
                 Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.search_clear_query), modifier = Modifier.size(18.dp))
             }
         }
@@ -533,7 +533,7 @@ private fun MapFilterControl(
                 color = colors.textSecondary,
             )
             if (hasActiveFilters) {
-                IconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onClear) {
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = stringResource(R.string.search_clear_filters),
