@@ -57,7 +57,6 @@ import fr.descentecanyon.app.ui.components.relativeDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.test.TestTags
-import java.time.format.DateTimeFormatter
 
 internal fun descenteCanyonCanyonUrl(canyonId: Int): String = "https://www.descente-canyon.com/canyoning/canyon/$canyonId/"
 
