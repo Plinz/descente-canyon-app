@@ -24,6 +24,7 @@ import fr.descentecanyon.app.domain.usecase.SearchCanyonsUseCase
 import fr.descentecanyon.app.domain.usecase.driveTo
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
+import fr.descentecanyon.app.ui.common.monotonicNowMs
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
@@ -648,7 +649,5 @@ private fun SearchCriteria.sanitizedForPersistence(): SearchCriteria = copy(
     userLatitude = null,
     userLongitude = null,
 )
-
-private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000
 
 private const val RECENT_CANYONS_SHOWN = 10

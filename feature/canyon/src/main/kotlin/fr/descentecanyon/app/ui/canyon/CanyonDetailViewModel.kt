@@ -37,6 +37,7 @@ import fr.descentecanyon.app.domain.usecase.GetNearbyCanyonsUseCase
 import fr.descentecanyon.app.domain.usecase.ToggleFavoriteUseCase
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
+import fr.descentecanyon.app.ui.common.monotonicNowMs
 import fr.descentecanyon.app.ui.common.toUiText
 import java.time.Clock
 import java.time.Duration
@@ -479,5 +480,3 @@ private fun detailLoadKey(canyonId: Int): String = "screen.canyon.$canyonId.deta
 
 /** A check of the server younger than this already brought the canyons it knows. */
 private val SERVER_CATALOG_CHECK_AGE: Duration = Duration.ofMinutes(10)
-
-private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000
