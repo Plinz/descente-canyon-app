@@ -11,12 +11,7 @@ import fr.descentecanyon.app.domain.model.ForumCategory
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.ReportZone
-import fr.descentecanyon.app.domain.model.Stay
-import fr.descentecanyon.app.domain.model.ZoneCountry
 import fr.descentecanyon.app.domain.model.agenda
-import fr.descentecanyon.app.domain.model.buildZoneTree
-import fr.descentecanyon.app.domain.model.forumCategoryKey
-import fr.descentecanyon.app.domain.model.subdivisionsFor
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
 import fr.descentecanyon.app.domain.repository.DebitSubmissionRepository
@@ -28,12 +23,7 @@ import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
 import fr.descentecanyon.app.domain.usecase.ObserveCanyonZonesUseCase
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.nio.channels.UnresolvedAddressException
 import java.time.Clock
-import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,87 +38,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class HomeFeedNotice {
-    OFFLINE_BANNER,
-    OFFLINE_EMPTY,
-    STALE_BANNER,
-    SERVICE_UNAVAILABLE,
-}
-
-data class HomeFeedSectionState<T>(
-    val items: List<T> = emptyList(),
-    val isLoading: Boolean = false,
-    val notice: HomeFeedNotice? = null,
-    val lastSyncedAtEpochMs: Long? = null,
-)
-
-data class HomeDebitGeoFilterState(
-    val selectedCountry: String? = null,
-    val selectedDepartment: String? = null,
-    /** The countries of the latest reports, each with its subdivisions, in alphabetical order. */
-    val countries: List<ZoneCountry> = emptyList(),
-    val totalCount: Int = 0,
-    val filteredCount: Int = 0,
-    val canLoadMore: Boolean = false,
-) {
-    fun hasActiveFilter(): Boolean = selectedCountry != null || selectedDepartment != null
-}
-
-data class HomeForumFilterState(
-    val selectedCategoryKey: String? = null,
-    /** The forums in the order of the site's forum index. */
-    val availableCategories: List<ForumCategory> = emptyList(),
-    /** How many of the active topics each forum holds, by category key. */
-    val topicCounts: Map<String, Int> = emptyMap(),
-    val totalTopicCount: Int = 0,
-) {
-    fun hasActiveFilter(): Boolean = selectedCategoryKey != null
-
-    fun selectedCategory(): ForumCategory? = selectedCategoryKey?.let { key -> availableCategories.firstOrNull { it.key() == key } }
-}
-
-internal fun ForumCategory.key(): String = forumCategoryKey(forumId, forumName)
-
-data class HomeUiState(
-    val selectedFeed: HomeFeedType = HomeFeedType.DEBITS,
-    val isOnline: Boolean = true,
-    val debitFeed: HomeFeedSectionState<Debit> = HomeFeedSectionState(),
-    val forumFeed: HomeFeedSectionState<ForumActiveTopic> = HomeFeedSectionState(),
-    val debitGeoFilter: HomeDebitGeoFilterState = HomeDebitGeoFilterState(),
-    val forumFilter: HomeForumFilterState = HomeForumFilterState(),
-    val isLocalCanyonCatalogLoaded: Boolean = false,
-    val localCanyonIds: Set<Int> = emptySet(),
-    /** Department and country of each catalog canyon, shown on the reports. */
-    val canyonPlaces: Map<Int, String> = emptyMap(),
-    val followedForumCategoryKeys: Set<String> = emptySet(),
-    val followedForumThreadIds: Set<Int> = emptySet(),
-    /** Debit reports written offline and not sent yet. */
-    val pendingDebitCount: Int = 0,
-    /** The outing under way, until the user is back. */
-    val activeOuting: PlannedOuting? = null,
-    /** The next outings planned. */
-    val upcomingOutings: List<PlannedOuting> = emptyList(),
-    /** The stay under way, else the next one within a week. */
-    val stay: HomeStay? = null,
-    /** The zone of each canyon of the outings shown, where their hours are told. */
-    val canyonZones: Map<Int, ZoneId> = emptyMap(),
-)
-
-/** A stay on the home screen: where, and what is planned today and tomorrow while it lasts. */
-data class HomeStay(
-    val stay: Stay,
-    val placeName: String?,
-    /** The day it was read on. */
-    val today: LocalDate,
-    /** Today and tomorrow, those the stay covers. */
-    val days: List<HomeStayDay> = emptyList(),
-    /** Its outings planned. */
-    val outings: Int = 0,
-)
-
-/** The titles of the outings planned on [date]. */
-data class HomeStayDay(val date: LocalDate, val outings: List<String>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -176,7 +85,7 @@ class HomeViewModel @Inject constructor(
         val zones: Map<Int, ZoneId>,
     )
 
-/** The outing under way, the stay and the next outings; those of the stay shown are in its card, not listed again. */
+    /** The outing under way, the stay and the next outings; those of the stay shown are in its card, not listed again. */
     private fun observeOutings() {
         viewModelScope.launch {
             val zones = outingRepository.observeAll()
@@ -199,23 +108,14 @@ class HomeViewModel @Inject constructor(
     }
 
     /** On the campsite, the day's plan is one tap away; a stay starting soon is a reminder to prepare it. */
-    private fun homeStay(): Flow<HomeStay?> =
-        combine(stayRepository.observeAll(), placeRepository.observeAll(), outingRepository.observeAll()) { stays, places, outings ->
-            val today = LocalDate.now(clock)
-            val stay = stays.firstOrNull { it.covers(today) }
-                ?: stays.firstOrNull { it.start.isAfter(today) && !it.start.isAfter(today.plusDays(STAY_SOON_DAYS)) }
-                ?: return@combine null
-            val ofStay = outings.filter(stay::includes)
-            HomeStay(
-                stay = stay,
-                placeName = places.firstOrNull { it.id == stay.placeId }?.name,
-                today = today,
-                days = listOf(today, today.plusDays(1)).filter(stay::covers).map { day ->
-                    HomeStayDay(day, ofStay.filter { it.dayIn(clock.zone) == day }.map { it.title })
-                },
-                outings = ofStay.size,
-            )
-        }.distinctUntilChanged()
+    private fun homeStay(): Flow<HomeStay?> = combine(
+        stayRepository.observeAll(),
+        placeRepository.observeAll(),
+        outingRepository.observeAll(),
+        clock.todayFlow(),
+    ) { stays, places, outings, today ->
+        buildHomeStay(stays, places, outings, today, clock.zone)
+    }.distinctUntilChanged()
 
     /** "I'm back": the outing goes to the logbook and its notifications are cancelled. */
     fun endOuting() {
@@ -403,9 +303,7 @@ class HomeViewModel @Inject constructor(
                     state.copy(
                         isLocalCanyonCatalogLoaded = catalog.isNotEmpty(),
                         localCanyonIds = catalog.mapTo(mutableSetOf()) { it.id },
-                        canyonPlaces = catalog.associate { item ->
-                            item.id to listOfNotNull(item.departement, item.pays.takeIf { it.isNotBlank() }).distinct().joinToString(", ")
-                        },
+                        canyonPlaces = canyonPlacesOf(catalog),
                     ).withDebitPresentation()
                 }
             }
@@ -431,24 +329,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun HomeUiState.withConnectivity(online: Boolean): HomeUiState = copy(
-        isOnline = online,
-        debitFeed = debitFeed.copy(
-            notice = resolvePassiveNotice(
-                items = debitFeed.items,
-                isOnline = online,
-                currentNotice = debitFeed.notice,
-            ),
-        ),
-        forumFeed = forumFeed.copy(
-            notice = resolvePassiveNotice(
-                items = forumFeed.items,
-                isOnline = online,
-                currentNotice = forumFeed.notice,
-            ),
-        ),
-    )
-
     private fun observeTrackedForumCategories() {
         viewModelScope.launch {
             notificationCenterRepository.observeState().collect { state ->
@@ -469,166 +349,82 @@ class HomeViewModel @Inject constructor(
      */
     private fun refreshFeed(feedType: HomeFeedType, backgroundOnly: Boolean = false, userInitiated: Boolean = false) {
         if (!userInitiated && !connectivityObserver.isCurrentlyOnline()) {
-            _uiState.update { state ->
-                when (feedType) {
-                    HomeFeedType.DEBITS -> state.copy(
-                        debitFeed = state.debitFeed.copy(
-                            isLoading = false,
-                            notice = resolveNotice(
-                                items = state.debitFeed.items,
-                                isOnline = false,
-                                failureKind = HomeFeedFailureKind.NETWORK,
-                            ),
-                        ),
-                    )
-
-                    HomeFeedType.FORUM -> state.copy(
-                        forumFeed = state.forumFeed.copy(
-                            isLoading = false,
-                            notice = resolveNotice(
-                                items = state.forumFeed.items,
-                                isOnline = false,
-                                failureKind = HomeFeedFailureKind.NETWORK,
-                            ),
-                        ),
-                    )
-                }
-            }
+            markFeedOffline(feedType)
             return
         }
-
         when (feedType) {
-            HomeFeedType.DEBITS -> {
-                latestDebitsJob?.cancel()
-                latestDebitsJob = viewModelScope.launch {
-                    _uiState.update { state ->
-                        state.copy(
-                            debitFeed = state.debitFeed.copy(
-                                isLoading = !backgroundOnly || state.selectedFeed == HomeFeedType.DEBITS,
-                            ),
-                        )
-                    }
+            HomeFeedType.DEBITS -> refreshDebits(backgroundOnly)
+            HomeFeedType.FORUM -> refreshForumTopics(backgroundOnly)
+        }
+    }
 
-                    debitRepository.refreshLatestDebits(LATEST_DEBITS_CACHE_LIMIT).fold(
-                        onSuccess = { cached ->
-                            allLatestDebits = cached.items
-                            visibleDebitLimit = LATEST_DEBITS_PAGE_SIZE
-                            // The site answered: whatever Android last said, the device is online. The other feed keeps its
-                            // notice until its own refresh.
-                            _uiState.update { state ->
-                                state.copy(
-                                    isOnline = true,
-                                    debitFeed = state.debitFeed.copy(
-                                        items = cached.items,
-                                        isLoading = false,
-                                        notice = resolveNotice(
-                                            items = cached.items,
-                                            isOnline = true,
-                                            failureKind = null,
-                                        ),
-                                        lastSyncedAtEpochMs = cached.syncedAtEpochMs,
-                                    ),
-                                ).withDebitPresentation()
-                            }
-                        },
-                        onFailure = { throwable ->
-                            _uiState.update { state ->
-                                state.copy(
-                                    debitFeed = state.debitFeed.copy(
-                                        isLoading = false,
-                                        notice = resolveNotice(
-                                            items = state.debitFeed.items,
-                                            isOnline = state.isOnline,
-                                            failureKind = throwable.toFailureKind(state.isOnline),
-                                        ),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-
-            HomeFeedType.FORUM -> {
-                activeTopicsJob?.cancel()
-                activeTopicsJob = viewModelScope.launch {
-                    _uiState.update { state ->
-                        state.copy(
-                            forumFeed = state.forumFeed.copy(
-                                isLoading = !backgroundOnly || state.selectedFeed == HomeFeedType.FORUM,
-                            ),
-                        )
-                    }
-
-                    forumRepository.refreshActiveTopics(ACTIVE_TOPICS_LIMIT).fold(
-                        onSuccess = { cached ->
-                            allForumTopics = cached.items
-                            _uiState.update { state ->
-                                state.copy(
-                                    isOnline = true,
-                                    forumFeed = state.forumFeed.copy(
-                                        items = cached.items,
-                                        isLoading = false,
-                                        notice = resolveNotice(
-                                            items = cached.items,
-                                            isOnline = true,
-                                            failureKind = null,
-                                        ),
-                                        lastSyncedAtEpochMs = cached.syncedAtEpochMs,
-                                    ),
-                                ).withForumPresentation()
-                            }
-                            refreshForumCategoriesInBackground()
-                        },
-                        onFailure = { throwable ->
-                            _uiState.update { state ->
-                                state.copy(
-                                    forumFeed = state.forumFeed.copy(
-                                        isLoading = false,
-                                        notice = resolveNotice(
-                                            items = state.forumFeed.items,
-                                            isOnline = state.isOnline,
-                                            failureKind = throwable.toFailureKind(state.isOnline),
-                                        ),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                }
+    private fun markFeedOffline(feedType: HomeFeedType) {
+        _uiState.update { state ->
+            when (feedType) {
+                HomeFeedType.DEBITS -> state.copy(debitFeed = state.debitFeed.offline())
+                HomeFeedType.FORUM -> state.copy(forumFeed = state.forumFeed.offline())
             }
         }
     }
 
-    private fun resolvePassiveNotice(items: List<*>, isOnline: Boolean, currentNotice: HomeFeedNotice?): HomeFeedNotice? = when {
-        !isOnline && items.isNotEmpty() -> HomeFeedNotice.OFFLINE_BANNER
-        !isOnline && items.isEmpty() -> HomeFeedNotice.OFFLINE_EMPTY
-        isOnline && currentNotice in OFFLINE_NOTICES -> null
-        else -> currentNotice
+    private fun refreshDebits(backgroundOnly: Boolean) {
+        latestDebitsJob?.cancel()
+        latestDebitsJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    debitFeed = state.debitFeed.copy(
+                        isLoading = !backgroundOnly || state.selectedFeed == HomeFeedType.DEBITS,
+                    ),
+                )
+            }
+
+            debitRepository.refreshLatestDebits(LATEST_DEBITS_CACHE_LIMIT).fold(
+                onSuccess = { cached ->
+                    allLatestDebits = cached.items
+                    visibleDebitLimit = LATEST_DEBITS_PAGE_SIZE
+                    // The site answered: whatever Android last said, the device is online. The other feed keeps its
+                    // notice until its own refresh.
+                    _uiState.update { state ->
+                        state.copy(
+                            isOnline = true,
+                            debitFeed = state.debitFeed.refreshed(cached.items, cached.syncedAtEpochMs),
+                        ).withDebitPresentation()
+                    }
+                },
+                onFailure = { throwable ->
+                    _uiState.update { state -> state.copy(debitFeed = state.debitFeed.failed(throwable, state.isOnline)) }
+                },
+            )
+        }
     }
 
-    private fun resolveNotice(items: List<*>, isOnline: Boolean, failureKind: HomeFeedFailureKind?): HomeFeedNotice? = when {
-        !isOnline && items.isNotEmpty() -> HomeFeedNotice.OFFLINE_BANNER
-        failureKind == HomeFeedFailureKind.NETWORK && items.isNotEmpty() -> HomeFeedNotice.OFFLINE_BANNER
-        failureKind == HomeFeedFailureKind.NETWORK && items.isEmpty() -> HomeFeedNotice.OFFLINE_EMPTY
-        failureKind == HomeFeedFailureKind.SERVICE && items.isNotEmpty() -> HomeFeedNotice.STALE_BANNER
-        failureKind == HomeFeedFailureKind.SERVICE && items.isEmpty() -> HomeFeedNotice.SERVICE_UNAVAILABLE
-        else -> null
-    }
+    private fun refreshForumTopics(backgroundOnly: Boolean) {
+        activeTopicsJob?.cancel()
+        activeTopicsJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    forumFeed = state.forumFeed.copy(
+                        isLoading = !backgroundOnly || state.selectedFeed == HomeFeedType.FORUM,
+                    ),
+                )
+            }
 
-    private fun Throwable.toFailureKind(isOnline: Boolean): HomeFeedFailureKind = if (!isOnline || isLikelyNetworkIssue()) {
-        HomeFeedFailureKind.NETWORK
-    } else {
-        HomeFeedFailureKind.SERVICE
-    }
-
-    private fun Throwable.isLikelyNetworkIssue(): Boolean = generateSequence(this) { it.cause }.any { cause ->
-        cause is UnknownHostException ||
-            cause is UnresolvedAddressException ||
-            cause is ConnectException ||
-            cause is SocketTimeoutException ||
-            cause.message?.contains("Unable to resolve host", ignoreCase = true) == true ||
-            cause.message?.contains("No address associated with hostname", ignoreCase = true) == true
+            forumRepository.refreshActiveTopics(ACTIVE_TOPICS_LIMIT).fold(
+                onSuccess = { cached ->
+                    allForumTopics = cached.items
+                    _uiState.update { state ->
+                        state.copy(
+                            isOnline = true,
+                            forumFeed = state.forumFeed.refreshed(cached.items, cached.syncedAtEpochMs),
+                        ).withForumPresentation()
+                    }
+                    refreshForumCategoriesInBackground()
+                },
+                onFailure = { throwable ->
+                    _uiState.update { state -> state.copy(forumFeed = state.forumFeed.failed(throwable, state.isOnline)) }
+                },
+            )
+        }
     }
 
     private fun otherFeedOf(type: HomeFeedType): HomeFeedType = when (type) {
@@ -669,80 +465,18 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun HomeUiState.withForumPresentation(): HomeUiState {
-        val selectedCategoryKey = forumFilter.selectedCategoryKey
-        val filteredTopics = if (selectedCategoryKey == null) {
-            allForumTopics
-        } else {
-            allForumTopics.filter { topic -> forumCategoryKey(topic.forumId, topic.forumName) == selectedCategoryKey }
-        }
+        val presentation = buildForumPresentation(allForumTopics, forumFilter.selectedCategoryKey)
         return copy(
-            forumFeed = forumFeed.copy(items = filteredTopics),
+            forumFeed = forumFeed.copy(items = presentation.visibleTopics),
             forumFilter = forumFilter.copy(
-                topicCounts = allForumTopics.groupingBy { topic -> forumCategoryKey(topic.forumId, topic.forumName) }.eachCount(),
-                totalTopicCount = allForumTopics.size,
+                topicCounts = presentation.topicCounts,
+                totalTopicCount = presentation.totalTopicCount,
             ),
         )
     }
-
-    private companion object {
-        const val LATEST_DEBITS_PAGE_SIZE = 20
-        const val LATEST_DEBITS_CACHE_LIMIT = Int.MAX_VALUE
-        const val ACTIVE_TOPICS_LIMIT = 12
-        const val UPCOMING_OUTINGS_SHOWN = 3
-
-        /** A stay starting within this many days shows on the home screen. */
-        const val STAY_SOON_DAYS = 7L
-        val OFFLINE_NOTICES = setOf(HomeFeedNotice.OFFLINE_BANNER, HomeFeedNotice.OFFLINE_EMPTY)
-    }
 }
 
-private enum class HomeFeedFailureKind {
-    NETWORK,
-    SERVICE,
-}
-
-private data class DebitPresentation(
-    val visibleItems: List<Debit>,
-    val countries: List<ZoneCountry>,
-    val filteredCount: Int,
-    val canLoadMore: Boolean,
-)
-
-private fun buildDebitPresentation(
-    allDebits: List<Debit>,
-    catalog: List<CanyonSearchItem>,
-    filter: HomeDebitGeoFilterState,
-    visibleLimit: Int,
-): DebitPresentation {
-    val debitCanyonIds = allDebits.mapTo(HashSet()) { it.canyonId }
-    val reportedCanyons = catalog.filter { it.id in debitCanyonIds }.associateBy { it.id }
-
-    val filteredDebits = if (!filter.hasActiveFilter()) {
-        allDebits
-    } else {
-        val matchingIds = reportedCanyons.values.asSequence()
-            .filter { it.matchesCountry(filter.selectedCountry) }
-            .filter { it.matchesDepartment(filter.selectedCountry, filter.selectedDepartment) }
-            .map { it.id }
-            .toSet()
-        allDebits.filter { it.canyonId in matchingIds }
-    }
-    val effectiveLimit = visibleLimit.coerceAtLeast(0)
-
-    return DebitPresentation(
-        visibleItems = filteredDebits.take(effectiveLimit),
-        // Counted per report: a canyon with three recent reports weighs three.
-        countries = buildZoneTree(allDebits.mapNotNull { reportedCanyons[it.canyonId] }),
-        filteredCount = filteredDebits.size,
-        canLoadMore = filteredDebits.size > effectiveLimit,
-    )
-}
-
-private fun CanyonSearchItem.matchesCountry(country: String?): Boolean = country == null || countryTokens.any {
-    it.equals(country, ignoreCase = true)
-}
-
-private fun CanyonSearchItem.matchesDepartment(country: String?, department: String?): Boolean =
-    department == null || subdivisionsFor(country).any {
-        it.equals(department, ignoreCase = true)
-    }
+private const val LATEST_DEBITS_PAGE_SIZE = 20
+private const val LATEST_DEBITS_CACHE_LIMIT = Int.MAX_VALUE
+private const val ACTIVE_TOPICS_LIMIT = 12
+private const val UPCOMING_OUTINGS_SHOWN = 3
