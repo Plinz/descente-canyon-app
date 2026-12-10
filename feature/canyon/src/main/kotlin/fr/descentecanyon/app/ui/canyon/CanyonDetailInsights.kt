@@ -25,6 +25,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.NearbyCanyon
 import fr.descentecanyon.app.domain.usecase.GetNearbyCanyonsUseCase
+import fr.descentecanyon.app.ui.common.formatDistanceKm
 import fr.descentecanyon.app.ui.components.EstimateThenReport
 import fr.descentecanyon.app.ui.components.debitLevelLabel
 import fr.descentecanyon.app.ui.components.debitLevelShortLabel
@@ -151,10 +152,4 @@ private fun NearbyCanyonCard(canyon: NearbyCanyon, estimate: DailyDebitPredictio
             }
         }
     }
-}
-
-internal fun formatDistanceKm(distanceKm: Double, locale: Locale): String = if (distanceKm < 10.0) {
-    String.format(locale, "%.1f km", distanceKm)
-} else {
-    String.format(locale, "%.0f km", distanceKm)
 }
