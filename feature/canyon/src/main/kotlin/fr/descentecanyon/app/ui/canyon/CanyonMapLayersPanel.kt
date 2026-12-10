@@ -32,6 +32,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -100,20 +106,51 @@ private fun OfflineMapRow(offline: OfflineMapUi) {
     }
 }
 
+/**
+ * What the map draws besides the points, and whether the panel that picks it is open: all the tracks
+ * by default, each can be hidden, set-aside ones on demand, and the watershed.
+ */
+internal class MapLayersState(
+    showWatershed: MutableState<Boolean>,
+    open: MutableState<Boolean>,
+    hiddenTrackIds: MutableState<List<String>>,
+    showDiscreditedTracks: MutableState<Boolean>,
+) {
+    var showWatershed by showWatershed
+    var open by open
+    var hiddenTrackIds by hiddenTrackIds
+    var showDiscreditedTracks by showDiscreditedTracks
+
+    fun toggleTrack(id: String) {
+        hiddenTrackIds = if (id in hiddenTrackIds) hiddenTrackIds - id else hiddenTrackIds + id
+    }
+
+    /** Shows a track whatever hid it. */
+    fun reveal(track: CommunityTrack) {
+        hiddenTrackIds = hiddenTrackIds - track.id
+        if (track.standing == TrackStanding.DISCREDITED) showDiscreditedTracks = true
+    }
+}
+
+@Composable
+internal fun rememberMapLayersState(canyonId: Int): MapLayersState {
+    val showWatershed = rememberSaveable(canyonId) { mutableStateOf(false) }
+    val open = rememberSaveable(canyonId) { mutableStateOf(false) }
+    val hiddenTrackIds = rememberSaveable(canyonId) { mutableStateOf(listOf<String>()) }
+    val showDiscreditedTracks = rememberSaveable(canyonId) { mutableStateOf(false) }
+    return remember(showWatershed, open, hiddenTrackIds, showDiscreditedTracks) {
+        MapLayersState(showWatershed, open, hiddenTrackIds, showDiscreditedTracks)
+    }
+}
+
 /** What the map draws besides the points: the watershed and the shared tracks, each with its colour. */
 @Composable
 internal fun MapLayersPanel(
     hasWatershed: Boolean,
-    showWatershed: Boolean,
     watershedAreaKm2: Double?,
-    onShowWatershedChange: (Boolean) -> Unit,
     tracks: List<CommunityTrack>,
-    hiddenTrackIds: List<String>,
-    showDiscredited: Boolean,
-    onToggleTrack: (String) -> Unit,
-    onShowDiscreditedChange: (Boolean) -> Unit,
+    state: MapLayersState,
     offlineMap: OfflineMapUi?,
-    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -129,7 +166,7 @@ internal fun MapLayersPanel(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onClose) {
+                IconButton(onClick = { state.open = false }) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.map_layers_close))
                 }
             }
@@ -138,11 +175,17 @@ internal fun MapLayersPanel(
                 if (hasWatershed || tracks.isNotEmpty()) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             }
             if (hasWatershed) {
-                WatershedRow(showWatershed, watershedAreaKm2, onShowWatershedChange)
+                WatershedRow(state.showWatershed, watershedAreaKm2, onShowChange = { state.showWatershed = it })
             }
             if (tracks.isNotEmpty()) {
                 if (hasWatershed) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                TracksLayers(tracks, hiddenTrackIds, showDiscredited, onToggleTrack, onShowDiscreditedChange)
+                TracksLayers(
+                    tracks = tracks,
+                    hiddenTrackIds = state.hiddenTrackIds,
+                    showDiscredited = state.showDiscreditedTracks,
+                    onToggleTrack = state::toggleTrack,
+                    onShowDiscreditedChange = { state.showDiscreditedTracks = it },
+                )
             }
         }
     }

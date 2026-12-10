@@ -7,15 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,7 +55,6 @@ import fr.descentecanyon.app.ui.map.MapFitPadding
 import fr.descentecanyon.app.ui.map.MapFocusRequest
 import fr.descentecanyon.app.ui.map.MapLibreView
 import fr.descentecanyon.app.ui.map.MapPoint
-import fr.descentecanyon.app.ui.map.MapScaleBar
 import fr.descentecanyon.app.ui.map.UserTrackingMode
 import fr.descentecanyon.app.ui.map.toMapTrackLine
 import fr.descentecanyon.app.ui.test.TestTags
@@ -154,16 +149,11 @@ private fun CanyonPointsMapContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val canyonId = detail.canyon.id
     val hasWatershedPolygon = !watershedGeometryJson.isNullOrBlank()
-    var showWatershed by rememberSaveable(canyonId) { mutableStateOf(false) }
-    // What is drawn besides the points, in one panel: the shared tracks (all by default, each can be
-    // hidden, set-aside ones on demand) and the watershed.
-    var layersOpen by rememberSaveable(canyonId) { mutableStateOf(false) }
-    var hiddenTrackIds by rememberSaveable(canyonId) { mutableStateOf(listOf<String>()) }
-    var showDiscreditedTracks by rememberSaveable(canyonId) { mutableStateOf(false) }
+    val layers = rememberMapLayersState(canyonId)
     val orderedTracks = tracks?.ordered.orEmpty()
-    val trackLines = remember(orderedTracks, hiddenTrackIds, showDiscreditedTracks) {
+    val trackLines = remember(orderedTracks, layers.hiddenTrackIds, layers.showDiscreditedTracks) {
         orderedTracks.mapIndexedNotNull { index, track ->
-            val shown = track.id !in hiddenTrackIds && (track.standing != TrackStanding.DISCREDITED || showDiscreditedTracks)
+            val shown = track.id !in layers.hiddenTrackIds && (track.standing != TrackStanding.DISCREDITED || layers.showDiscreditedTracks)
             track.toMapTrackLine(index).takeIf { shown }
         }
     }
@@ -192,7 +182,7 @@ private fun CanyonPointsMapContent(
     fun showPoint(id: Int) {
         val point = points.getOrNull(id - 1) ?: return
         selectedPointId = id
-        layersOpen = false
+        layers.open = false
         location.stopFollowing()
         focusRequest = MapFocusRequest(
             id = (focusRequest?.id ?: 0) + 1,
@@ -214,8 +204,7 @@ private fun CanyonPointsMapContent(
                 MapFocusRequest(id = (focusRequest?.id ?: 0) + 1, latitude = latitude, longitude = longitude, zoom = POINT_FOCUS_ZOOM)
         },
         onShowTrack = { track ->
-            hiddenTrackIds = hiddenTrackIds - track.id
-            if (track.standing == TrackStanding.DISCREDITED) showDiscreditedTracks = true
+            layers.reveal(track)
             boundsRequest = MapBoundsRequest(
                 id = (boundsRequest?.id ?: 0) + 1,
                 south = track.bounds.minLatitude,
@@ -251,19 +240,19 @@ private fun CanyonPointsMapContent(
             onMarkerClick = {},
             onMapInteraction = {
                 selectedPointId = null
-                layersOpen = false
+                layers.open = false
             },
             onCameraChanged = { camera = it },
             clusterMarkers = false,
             watershedGeometryJson = watershedGeometryJson,
             watershedBounds = detail.watershed?.bounds?.toLatLngBounds(),
-            showWatershed = showWatershed,
+            showWatershed = layers.showWatershed,
             trackLines = trackLines,
             points = mapPoints,
             selectedPointId = selectedPointId,
             onPointClick = { id ->
                 selectedPointId = id
-                layersOpen = false
+                layers.open = false
             },
             fitPadding = FIT_PADDING,
             fitRequestId = fitRequestId,
@@ -284,10 +273,10 @@ private fun CanyonPointsMapContent(
 
         MapSideButtons(
             hasLayers = hasLayers,
-            layersOpen = layersOpen,
+            layersOpen = layers.open,
             onToggleLayers = {
-                layersOpen = !layersOpen
-                if (layersOpen) selectedPointId = null
+                layers.open = !layers.open
+                if (layers.open) selectedPointId = null
             },
             onRecenter = {
                 location.stopFollowing()
@@ -297,19 +286,13 @@ private fun CanyonPointsMapContent(
             modifier = Modifier.align(Alignment.CenterEnd),
         )
 
-        if (layersOpen && hasLayers) {
+        if (layers.open && hasLayers) {
             MapLayersPanel(
                 hasWatershed = hasWatershedPolygon,
-                showWatershed = showWatershed,
                 watershedAreaKm2 = detail.watershed?.areaKm2,
-                onShowWatershedChange = { showWatershed = it },
                 tracks = orderedTracks,
-                hiddenTrackIds = hiddenTrackIds,
-                showDiscredited = showDiscreditedTracks,
-                onToggleTrack = { id -> hiddenTrackIds = if (id in hiddenTrackIds) hiddenTrackIds - id else hiddenTrackIds + id },
-                onShowDiscreditedChange = { showDiscreditedTracks = it },
+                state = layers,
                 offlineMap = offlineMap,
-                onClose = { layersOpen = false },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 72.dp, end = 72.dp, start = 12.dp),
@@ -323,37 +306,22 @@ private fun CanyonPointsMapContent(
                 .padding(top = 72.dp, start = 16.dp, end = 16.dp),
         )
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            camera?.let { MapScaleBar(latitude = it.latitude, zoom = it.zoom) }
-            points.getOrNull((selectedPointId ?: 0) - 1)?.let { point ->
-                val pointName = point.displayName()
-                PointCard(
-                    point = point,
-                    distanceMeters = distances.getOrNull(points.indexOf(point)),
-                    onNavigate = { context.navigateTo(point) { locationMessage = it } },
-                    onCopyCoordinates = { context.copyCoordinates(point) { locationMessage = it } },
-                    onClose = { selectedPointId = null },
-                    onShare = appLinks.canyonPoint(canyonId, detail.canyon.nom, point.latitude, point.longitude)?.let { link ->
-                        { context.shareText("$pointName — ${detail.canyon.nom}\n$link") }
-                    },
-                )
-            }
-            if (points.isNotEmpty()) {
-                PointsStrip(
-                    points = points,
-                    selectedId = selectedPointId,
-                    distances = distances,
-                    onPointClick = { id -> if (id == selectedPointId) selectedPointId = null else showPoint(id) },
-                )
-            }
-        }
+        MapPointsPanel(
+            camera = camera,
+            points = points,
+            distances = distances,
+            selectedPointId = selectedPointId,
+            onNavigate = { point -> context.navigateTo(point) { locationMessage = it } },
+            onCopyCoordinates = { point -> context.copyCoordinates(point) { locationMessage = it } },
+            shareAction = { point, name ->
+                appLinks.canyonPoint(canyonId, detail.canyon.nom, point.latitude, point.longitude)?.let { link ->
+                    { context.shareText("$name — ${detail.canyon.nom}\n$link") }
+                }
+            },
+            onClose = { selectedPointId = null },
+            onPointClick = { id -> if (id == selectedPointId) selectedPointId = null else showPoint(id) },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 

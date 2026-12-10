@@ -1,5 +1,6 @@
 package fr.descentecanyon.app.ui.canyon
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,15 +46,61 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.GeoPoint
+import fr.descentecanyon.app.ui.map.MapCameraState
+import fr.descentecanyon.app.ui.map.MapScaleBar
 import fr.descentecanyon.app.ui.map.PointMarker
 import fr.descentecanyon.app.ui.map.pointComposeColor
 import fr.descentecanyon.app.ui.test.TestTags
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** Over the bottom of the map: the scale, the card of the point picked, and the strip of the points. */
+@Composable
+internal fun MapPointsPanel(
+    camera: MapCameraState?,
+    points: List<GeoPoint>,
+    distances: List<Double?>,
+    selectedPointId: Int?,
+    onNavigate: (GeoPoint) -> Unit,
+    onCopyCoordinates: (GeoPoint) -> Unit,
+    /** How to send the link of a point, by its name; null without links. */
+    shareAction: (GeoPoint, String) -> (() -> Unit)?,
+    onClose: () -> Unit,
+    onPointClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+            .animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        camera?.let { MapScaleBar(latitude = it.latitude, zoom = it.zoom) }
+        points.getOrNull((selectedPointId ?: 0) - 1)?.let { point ->
+            PointCard(
+                point = point,
+                distanceMeters = distances.getOrNull(points.indexOf(point)),
+                onNavigate = { onNavigate(point) },
+                onCopyCoordinates = { onCopyCoordinates(point) },
+                onClose = onClose,
+                onShare = shareAction(point, point.displayName()),
+            )
+        }
+        if (points.isNotEmpty()) {
+            PointsStrip(
+                points = points,
+                selectedId = selectedPointId,
+                distances = distances,
+                onPointClick = onPointClick,
+            )
+        }
+    }
+}
+
 /** The points as chips with the map's markers: the legend of the map, and a tap goes to a point. */
 @Composable
-internal fun PointsStrip(
+private fun PointsStrip(
     points: List<GeoPoint>,
     selectedId: Int?,
     distances: List<Double?>,
@@ -132,7 +179,7 @@ private fun PointChip(point: GeoPoint, selected: Boolean, distanceMeters: Double
 
 /** The point picked on the map or in the strip: what it is, where, how far, and the ways to get there. */
 @Composable
-internal fun PointCard(
+private fun PointCard(
     point: GeoPoint,
     distanceMeters: Double?,
     onNavigate: () -> Unit,
