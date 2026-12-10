@@ -51,6 +51,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 internal fun HomeFeedBanner(
@@ -117,7 +118,10 @@ internal fun HomeFeedBanner(
                 )
                 lastSyncedAtEpochMs?.let { syncedAt ->
                     Text(
-                        text = stringResource(R.string.home_last_sync, formatHomeSyncTimestamp(syncedAt)),
+                        text = stringResource(
+                            R.string.home_last_sync,
+                            formatHomeSyncTimestamp(syncedAt, LocalLocale.current.platformLocale),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -297,12 +301,10 @@ private fun HomeStatusCard(
     }
 }
 
-private fun formatHomeSyncTimestamp(epochMs: Long): String {
-    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
-    return Instant.ofEpochMilli(epochMs)
-        .atZone(ZoneId.systemDefault())
-        .format(formatter)
-}
+/** Date and time of a synchronisation, in the format of [locale]. */
+internal fun formatHomeSyncTimestamp(epochMs: Long, locale: Locale): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    .withLocale(locale)
+    .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 /** Reminds that debit reports written offline are still on the device. */
 @Composable
