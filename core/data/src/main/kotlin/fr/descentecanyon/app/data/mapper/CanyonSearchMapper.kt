@@ -15,6 +15,9 @@ private fun regionDisplayName(code: String): String = runCatching { Locale.Build
     ?.getDisplayCountry(Locale.getDefault())
     .orEmpty()
 
+private fun String.capitalized(): String =
+    replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() }
+
 internal fun String.normalizeCountryName(): String {
     val normalized = normalizeForSearch()
     if (normalized == "france espagne") {
@@ -22,7 +25,7 @@ internal fun String.normalizeCountryName(): String {
             .map { regionDisplayName(it) }
             .filter { it.isNotBlank() }
             .joinToString(", ") { country ->
-                country.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() }
+                country.capitalized()
             }
             .ifBlank { "France, Espagne" }
     }
@@ -31,7 +34,7 @@ internal fun String.normalizeCountryName(): String {
     val code = uppercase()
     return regionDisplayName(code)
         .takeIf { it.isNotBlank() }
-        ?.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() }
+        ?.capitalized()
         ?: trim()
 }
 

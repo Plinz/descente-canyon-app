@@ -12,6 +12,7 @@ import fr.descentecanyon.app.data.remote.dto.ScrapedCanyonDetail
 import fr.descentecanyon.app.data.remote.dto.ScrapedDebit
 import fr.descentecanyon.app.data.remote.dto.ScrapedGeoPoint
 import fr.descentecanyon.app.data.remote.dto.ScrapedPhoto
+import fr.descentecanyon.app.data.util.geoBoundsOrNull
 import fr.descentecanyon.app.domain.model.BibliographyEntry
 import fr.descentecanyon.app.domain.model.BibliographyKind
 import fr.descentecanyon.app.domain.model.Canyon
@@ -22,7 +23,6 @@ import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.CanyonTrack
 import fr.descentecanyon.app.domain.model.CanyonWatershed
 import fr.descentecanyon.app.domain.model.Debit
-import fr.descentecanyon.app.domain.model.GeoBounds
 import fr.descentecanyon.app.domain.model.GeoPoint
 import fr.descentecanyon.app.domain.model.GeoPointSource
 import fr.descentecanyon.app.domain.model.GeoPointType
@@ -113,37 +113,13 @@ fun CanyonTrackEntity.toDomain(): CanyonTrack = CanyonTrack(
     sourceFile = sourceFile,
     pointCount = pointCount,
     geometryJson = geometryJson,
-    bounds = listOfNotNull(
-        bboxMinLongitude,
-        bboxMinLatitude,
-        bboxMaxLongitude,
-        bboxMaxLatitude,
-    ).takeIf { it.size == 4 }?.let {
-        GeoBounds(
-            minLongitude = it[0],
-            minLatitude = it[1],
-            maxLongitude = it[2],
-            maxLatitude = it[3],
-        )
-    },
+    bounds = geoBoundsOrNull(bboxMinLongitude, bboxMinLatitude, bboxMaxLongitude, bboxMaxLatitude),
 )
 
 fun WatershedEntity.toDomain(): CanyonWatershed = CanyonWatershed(
     areaKm2 = areaKm2,
     geometryJson = geometryJson,
-    bounds = listOfNotNull(
-        bboxMinLongitude,
-        bboxMinLatitude,
-        bboxMaxLongitude,
-        bboxMaxLatitude,
-    ).takeIf { it.size == 4 }?.let {
-        GeoBounds(
-            minLongitude = it[0],
-            minLatitude = it[1],
-            maxLongitude = it[2],
-            maxLatitude = it[3],
-        )
-    },
+    bounds = geoBoundsOrNull(bboxMinLongitude, bboxMinLatitude, bboxMaxLongitude, bboxMaxLatitude),
 )
 
 fun BibliographyEntryEntity.toDomain(): BibliographyEntry = BibliographyEntry(
@@ -194,7 +170,7 @@ fun DebitEntity.toDomain(): Debit = Debit(
     id = id,
     canyonId = canyonId,
     canyonNom = null,
-    date = DateParser.parseToLocalDate(date) ?: LocalDate.of(1970, 1, 1),
+    date = reportDateOf(date),
     niveau = NiveauDebit.entries.firstOrNull { it.name == niveau } ?: NiveauDebit.INCONNU,
     auteur = auteur,
     isDescended = isDescended,
@@ -206,7 +182,7 @@ fun DebitEntity.toDomain(): Debit = Debit(
 fun ScrapedDebit.toDomain(): Debit = Debit(
     canyonId = canyonId,
     canyonNom = canyonNom.ifBlank { null },
-    date = DateParser.parseToLocalDate(date) ?: LocalDate.of(1970, 1, 1),
+    date = reportDateOf(date),
     niveau = NiveauDebit.entries.firstOrNull { it.name == niveauRaw } ?: NiveauDebit.INCONNU,
     auteur = auteur,
     isDescended = isDescended,
@@ -287,6 +263,9 @@ fun ScrapedPhoto.toEntity(): PhotoEntity = PhotoEntity(
     auteur = auteur,
     description = description,
 )
+
+/** The day of a report; the epoch when the stored or scraped text cannot be read. */
+private fun reportDateOf(text: String): LocalDate = DateParser.parseToLocalDate(text) ?: LocalDate.of(1970, 1, 1)
 
 private fun String.toDomainSourceType(): CanyonSourceType = runCatching { CanyonSourceType.valueOf(this) }
     .getOrDefault(CanyonSourceType.DESCENTE_CANYON)
