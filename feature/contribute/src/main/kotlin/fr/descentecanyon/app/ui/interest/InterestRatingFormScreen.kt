@@ -51,6 +51,7 @@ import fr.descentecanyon.app.ui.auth.LoginDialog
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.components.InterestStars
+import fr.descentecanyon.app.ui.contribute.LoginSuggestionCard
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -147,7 +148,11 @@ fun InterestRatingFormScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!uiState.isConnected) {
-                LoginSuggestionCard(onLoginClick = { showLoginDialog = true })
+                LoginSuggestionCard(
+                    title = stringResource(R.string.interest_rating_login_prompt_title),
+                    body = stringResource(R.string.interest_rating_login_prompt_body),
+                    onLoginClick = { showLoginDialog = true },
+                )
             } else {
                 Text(
                     text = stringResource(R.string.interest_rating_connected_as, uiState.username),
@@ -363,35 +368,6 @@ private fun RatingSlider(ratingTenths: Int, onRatingTenthsChanged: (Int) -> Unit
     }
 }
 
-@Composable
-private fun LoginSuggestionCard(onLoginClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.interest_rating_login_prompt_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = stringResource(R.string.interest_rating_login_prompt_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            Button(onClick = onLoginClick) {
-                Text(stringResource(R.string.debit_login_prompt_button))
-            }
-        }
-    }
-}
-
-/** "2,5/4" in French: the decimal separator of the language, like every other figure of the app. */
 private fun formatRating(value: Float): String = String.format(Locale.getDefault(), "%.1f/4", value.coerceIn(0f, 4f))
 
 private data class InterestRatingGuideItem(val labelRes: Int, val titleRes: Int, val descriptionRes: Int)
