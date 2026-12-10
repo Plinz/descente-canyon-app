@@ -150,7 +150,8 @@ def publish(settings: Settings, state: dict[str, Any], now: float | None = None)
 
 
 def read_published_payload(v1_dir: Path, public_b64: str) -> dict[str, Any]:
-    """Reads and verifies the published manifest (used by tests and the `manifest show` command)."""
+    """Reads and verifies the published manifest. Only the tests call it (`manifest show` prints the
+    state, not what was published)."""
     envelope = json.loads((v1_dir / "manifest.json").read_text(encoding="utf-8"))
     payload = base64.b64decode(envelope["payload"])
     if not signing.verify(public_b64, payload, envelope["signature"]):

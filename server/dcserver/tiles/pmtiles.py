@@ -20,10 +20,7 @@ from dataclasses import dataclass
 from ..predictions.net import read_bounded
 
 HEADER_SIZE = 127
-COMPRESSION_NONE = 1
 COMPRESSION_GZIP = 2
-TILE_TYPE_MVT = 1
-TILE_TYPE_WEBP = 4
 MAX_GAP = 64 * 1024
 """Tiles closer than this in the archive are fetched with one request."""
 MAX_REQUEST = 8 * 1024 * 1024

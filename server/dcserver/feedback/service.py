@@ -326,6 +326,7 @@ class FeedbackService:
         with self._read() as connection:
             return connection.execute("SELECT COUNT(*) FROM feedback WHERE status = 'NEW'").fetchone()[0]
 
+    # Only the tests call it: in service, submit() runs _purge at most every PURGE_EVERY_S.
     def purge(self) -> int:
         with self._transaction() as connection:
             return self._purge(connection, self._clock())
