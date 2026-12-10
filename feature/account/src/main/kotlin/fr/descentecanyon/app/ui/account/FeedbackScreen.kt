@@ -83,7 +83,8 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val contentWidth = rememberDcContentWidth(maxWidth = 720.dp)
-    var deleting by remember { mutableStateOf<FeedbackMessage?>(null) }
+    // The id, not the message: it survives a rotation, which would otherwise close the question.
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val message = state.message?.asString()
     LaunchedEffect(message) {
@@ -92,19 +93,19 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
             viewModel.onMessageShown()
         }
     }
-    deleting?.let { target ->
+    state.messages.firstOrNull { it.id == deletingId }?.let { target ->
         AlertDialog(
-            onDismissRequest = { deleting = null },
+            onDismissRequest = { deletingId = null },
             text = {
                 Text(stringResource(if (target.isQueued) R.string.feedback_delete_queued_confirm else R.string.feedback_delete_confirm))
             },
             confirmButton = {
                 TextButton(onClick = {
-                    deleting = null
+                    deletingId = null
                     viewModel.delete(target)
                 }) { Text(stringResource(R.string.feedback_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -156,7 +157,7 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
                         )
                     }
                     items(state.messages, key = { it.id }) { feedback ->
-                        FeedbackMessageCard(feedback = feedback, onDelete = { deleting = feedback })
+                        FeedbackMessageCard(feedback = feedback, onDelete = { deletingId = feedback.id })
                     }
                 }
             }

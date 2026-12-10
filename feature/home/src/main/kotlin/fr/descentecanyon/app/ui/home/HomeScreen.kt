@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -83,7 +84,7 @@ fun HomeScreen(
     val donationUrl = stringResource(R.string.support_donation_url)
     val contentWidth = rememberDcContentWidth()
     val screenHorizontalPadding = rememberDcScreenHorizontalPadding()
-    var selectedFeedOverride by remember { mutableStateOf<HomeFeedType?>(null) }
+    var selectedFeedOverride by rememberSaveable { mutableStateOf<HomeFeedType?>(null) }
     // Following needs notifications: the permission is asked first, then the toggle runs.
     val toggleFollowAskingPermission = rememberFollowWithNotificationPermission()
     val selectedFeed = selectedFeedOverride ?: homeState.selectedFeed
