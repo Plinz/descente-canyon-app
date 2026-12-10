@@ -14,9 +14,6 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.GeoPoint
 import fr.descentecanyon.app.ui.location.DeviceFix
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -36,7 +33,7 @@ internal fun emergencyMessage(resources: Resources, state: EmergencyUiState, fix
             R.string.emergency_sms_position,
             "$latitude, $longitude",
             fix.accuracyMeters?.roundToInt() ?: 0,
-            formatTime(fix.timeEpochMs, locale),
+            formatClock(Instant.ofEpochMilli(fix.timeEpochMs), locale),
         ),
         state.nearestPoint?.let { nearest ->
             val label = resources.getString(pointTypeLabel(nearest.point.type))
@@ -101,10 +98,6 @@ internal fun copyToClipboard(context: Context, text: String) {
     // Android 13+ confirms clipboard writes itself.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
-
-internal fun formatTime(epochMs: Long, locale: Locale): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-    .withLocale(locale)
-    .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 /** "350 m" below a kilometre, "1,2 km" below ten, "504 km" beyond. */
 internal fun formatDistance(meters: Int, locale: Locale): String = when {

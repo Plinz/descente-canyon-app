@@ -113,11 +113,8 @@ internal fun rememberPlanActivation(
         )
     }
 
-    // A canyon given to a day of a stay is planned: as for a confirmed outing, the permissions are
-    // explained, then asked for.
-    LaunchedEffect(state.addedToStay) {
-        if (!state.addedToStay) return@LaunchedEffect
-        onAddedToStayShown()
+    /** An outing planned without "Confirm": explains the permissions if one is missing, else says where the tracking stands. */
+    fun explainForPlanned() {
         if (context.needsNotificationPermission() || context.needsExactAlarmPermission()) {
             exactAlarmsExplained = true
             primerForPlanned = true
@@ -127,17 +124,19 @@ internal fun rememberPlanActivation(
         }
     }
 
+    // A canyon given to a day of a stay is planned: as for a confirmed outing, the permissions are
+    // explained, then asked for.
+    LaunchedEffect(state.addedToStay) {
+        if (!state.addedToStay) return@LaunchedEffect
+        onAddedToStayShown()
+        explainForPlanned()
+    }
+
     // Added from someone's link and planned: the reminders need their permissions, as for a confirmed outing.
     LaunchedEffect(state.addedFromLink) {
         if (!state.addedFromLink) return@LaunchedEffect
         onAddedFromLinkShown()
-        if (context.needsNotificationPermission() || context.needsExactAlarmPermission()) {
-            exactAlarmsExplained = true
-            primerForPlanned = true
-            showPermissionPrimer = true
-        } else {
-            confirmTracking()
-        }
+        explainForPlanned()
     }
     return ::activate
 }

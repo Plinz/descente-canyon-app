@@ -46,6 +46,7 @@ import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.test.TestTags
+import java.time.Instant
 import kotlin.math.roundToInt
 
 /** The position to read to the rescuers or to send, with the closest point of the canyon. */
@@ -98,7 +99,7 @@ internal fun PositionCard(
                     val details = listOfNotNull(
                         fix.accuracyMeters?.roundToInt()?.let { stringResource(R.string.emergency_position_accuracy, it) },
                         fix.altitudeMeters?.roundToInt()?.let { stringResource(R.string.emergency_position_altitude, it) },
-                        stringResource(R.string.emergency_position_time, formatTime(fix.timeEpochMs, locale)),
+                        stringResource(R.string.emergency_position_time, formatClock(Instant.ofEpochMilli(fix.timeEpochMs), locale)),
                     ).joinToString(" · ")
                     Text(details, style = MaterialTheme.typography.bodySmall, color = LocalDcColors.current.textSecondary)
                     state.nearestPoint?.let { nearest ->
