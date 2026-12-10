@@ -9,8 +9,6 @@ import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.GeoPoint
