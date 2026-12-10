@@ -109,7 +109,6 @@
     <string name="canyon_badge_forbidden">VERBOTEN</string>
     <string name="access">Zugang</string>
     <string name="regulations">Regelung</string>
-    <string name="debits">Wasserstände</string>
     <string name="engagement">Ernsthaftigkeit</string>
     <string name="period">Zeitraum</string>
     <string name="credit_source">Daten: descente-canyon.com (CC BY-NC-SA 4.0)</string>
@@ -138,11 +137,6 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="search_hint">Canyon nach Namen suchen…</string>
     <string name="search_clear_query">Suche löschen</string>
     <string name="search_filter_favorites">Favoriten</string>
-    <string name="search_filter_country">Land</string>
-    <string name="search_filter_department">Unterteilung</string>
-    <string name="search_filter_any_country">Alle Länder</string>
-    <string name="search_filter_any_department">Alle Unterteilungen</string>
-    <string name="search_filter_option_search">In der Liste suchen</string>
     <string name="search_filter_option_no_results">Keine Ergebnisse in dieser Liste</string>
     <string name="search_filters">Filter</string>
     <string name="search_filters_none">Keine Filter</string>
@@ -1281,7 +1275,6 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="outing_step_shuttle">Shuttle (%1$d km)</string>
     <string name="outing_step_start_parking">Oberer Parkplatz</string>
     <string name="outing_window">zwischen %1$s und %2$s</string>
-    <string name="outings_title">Geplante Touren</string>
     <string name="outings_underway">Läuft</string>
     <string name="outings_upcoming">Geplant</string>
     <string name="outings_row_times">Abfahrt %1$s · Rückkehr gegen %2$s</string>
@@ -1731,8 +1724,6 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="track_ascent">+%1$d m</string>
     <string name="track_descent">−%1$d m</string>
     <string name="track_recorded">aufgezeichnet im %1$s</string>
-    <string name="track_vote_up">Zuverlässig</string>
-    <string name="track_vote_down">Falsch</string>
     <string name="track_vote_up_description">Zuverlässiger Track, %1$d Stimmen</string>
     <string name="track_vote_down_description">Falscher oder gefährlicher Track, %1$d Stimmen</string>
     <string name="track_mine">Dein Track</string>

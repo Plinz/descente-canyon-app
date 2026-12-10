@@ -3,7 +3,10 @@ proposals, the messages of the idea box, the links shared from the app, the rate
 sessions of the admin tool and the daily counts of the use of the app."""
 from __future__ import annotations
 
+import contextlib
 import sqlite3
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 MIGRATIONS: list[str] = [
@@ -172,6 +175,11 @@ def migrate(connection: sqlite3.Connection) -> None:
         # executescript() would commit on its own: run the statements one by one in one transaction.
         connection.execute("BEGIN IMMEDIATE")
         try:
+            # The api and the admin start together: read the version again under the write lock, the other
+            # process may have applied this migration while this one waited for it.
+            if connection.execute("PRAGMA user_version").fetchone()[0] >= version:
+                connection.execute("COMMIT")
+                continue
             for statement in [part.strip() for part in script.split(";") if part.strip()]:
                 connection.execute(statement)
             connection.execute(f"PRAGMA user_version={version}")
@@ -179,3 +187,17 @@ def migrate(connection: sqlite3.Connection) -> None:
         except BaseException:
             connection.execute("ROLLBACK")
             raise
+
+
+@contextlib.contextmanager
+def locked_transaction(connection: sqlite3.Connection, lock: threading.Lock) -> Iterator[sqlite3.Connection]:
+    """One write transaction of a service: [lock] held, `BEGIN IMMEDIATE`, committed on a normal exit and
+    rolled back (the error propagates) otherwise."""
+    with lock:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            yield connection
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        connection.execute("COMMIT")

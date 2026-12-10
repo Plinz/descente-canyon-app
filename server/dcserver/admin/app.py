@@ -75,7 +75,8 @@ from ..canyons import content as sheets
 from ..canyons import publication
 from ..canyons.service import REJECTION_REASONS, CanyonService, ProposalError
 from ..config import Settings
-from ..feedback.service import FeedbackError, FeedbackService
+from ..errors import ServiceError, service_error_handler
+from ..feedback.service import FeedbackService
 from ..tracks.canyons import CanyonReference
 from ..tracks.gpx import write_gpx
 from ..tracks.service import ROLES, TrackError, TrackService
@@ -98,6 +99,7 @@ FAILURE_DELAY_S = 1.0
 """Pause before answering a wrong token."""
 NEARBY_RADIUS_M = 5_000
 TRACK_PREVIEW_POINTS = 60
+MAX_TRACK_DAYS = 3650  # a larger `days` overflows timedelta arithmetic
 STATIC_FILES = {"admin.js": "text/javascript; charset=utf-8", "admin.css": "text/css; charset=utf-8"}
 STANDINGS = (NEW, ENDORSED, DISPUTED, DISCREDITED)
 PAGE_HEADERS = {
@@ -274,19 +276,7 @@ def create_admin_app(
             response.headers.setdefault(name, value)
         return response
 
-    @app.exception_handler(ProposalError)
-    async def proposal_error(_: Request, exc: ProposalError) -> JSONResponse:
-        body = {"error": exc.code}
-        if exc.field:
-            body["field"] = exc.field
-        return JSONResponse(body, status_code=exc.status)
-
-    @app.exception_handler(FeedbackError)
-    async def feedback_error(_: Request, exc: FeedbackError) -> JSONResponse:
-        body = {"error": exc.code}
-        if exc.field:
-            body["field"] = exc.field
-        return JSONResponse(body, status_code=exc.status)
+    app.add_exception_handler(ServiceError, service_error_handler())
 
     @app.exception_handler(moderation.ModerationError)
     async def moderation_error(_: Request, exc: moderation.ModerationError) -> JSONResponse:
@@ -306,7 +296,7 @@ def create_admin_app(
             raise ProposalError("TOO_LARGE", 413)
         try:
             body = json.loads(data or b"{}")
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             raise ProposalError("BAD_REQUEST", 400) from exc
         if not isinstance(body, dict):
             raise ProposalError("BAD_REQUEST", 400)
@@ -551,7 +541,7 @@ def create_admin_app(
             raise TrackError("BAD_ROLE", 400)
 
         def compute() -> dict:
-            since = overview.iso(datetime.now(timezone.utc) - timedelta(days=days)) if days and days > 0 else None
+            since = overview.iso(datetime.now(timezone.utc) - timedelta(days=min(days, MAX_TRACK_DAYS))) if days and days > 0 else None
             found = tracks().recent(since=since, canyon_id=canyon, role=role, standing_of=standing, limit=500, preview_points=TRACK_PREVIEW_POINTS)
             names: dict[int, dict] = {}
             for track in found:

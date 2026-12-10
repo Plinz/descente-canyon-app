@@ -19,6 +19,7 @@ import io.mockk.slot
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -41,6 +42,7 @@ class SiteAccountRepositoryImplTest {
             mySiteReportDao,
             keyValueDao,
             Clock.fixed(Instant.parse("2026-10-31T09:00:00Z"), ZoneOffset.UTC),
+            Dispatchers.Default,
         )
     private val listPage = requireNotNull(javaClass.getResource("/html/perso_observations.html")).readText()
 

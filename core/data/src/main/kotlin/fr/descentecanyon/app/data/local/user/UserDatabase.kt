@@ -34,8 +34,8 @@ import fr.descentecanyon.app.data.local.user.entity.PlaceEntity
 import fr.descentecanyon.app.data.local.user.entity.PlannedOutingEntity
 import fr.descentecanyon.app.data.local.user.entity.RecentCanyonEntity
 import fr.descentecanyon.app.data.local.user.entity.StayEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Data that must survive app updates: favorites, logbook, memos, planned outings, starting places, stays,
@@ -329,7 +329,7 @@ private data class LegacyOuting(
     val alertAtEpochMs: Long,
 ) {
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = StoredJson.tolerant
 
         fun decode(payload: String?): LegacyOuting? = payload?.takeIf { it.isNotBlank() }?.let {
             runCatching { json.decodeFromString(serializer(), it) }.getOrNull()

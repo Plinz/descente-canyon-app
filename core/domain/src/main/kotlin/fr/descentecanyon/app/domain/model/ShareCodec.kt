@@ -28,6 +28,7 @@ object ShareCodec {
     private const val MAX_PACKED = 4096
     private const val MAX_INFLATED = 64 * 1024
 
+    // Own settings (no null written, defaults kept): the packed text must stay the same for a given outing.
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false

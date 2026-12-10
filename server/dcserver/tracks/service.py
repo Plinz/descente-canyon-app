@@ -8,12 +8,12 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator
-from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import db, netid
 from ..ratelimit import RateLimiter
+from ..util import iso_utc
 from . import geometry, standing
 from .canyons import CanyonReference
 from .gpx import GpxError, parse_gpx
@@ -36,10 +36,6 @@ class TrackError(Exception):
         super().__init__(code)
         self.code = code
         self.status = status
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _sketch(segments: list[list[list[float]]], points: int) -> list[list[list[float]]]:
@@ -78,16 +74,8 @@ class TrackService:
         with self._lock:
             self._connection.close()
 
-    @contextlib.contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
-            self._connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield self._connection
-            except BaseException:
-                self._connection.execute("ROLLBACK")
-                raise
-            self._connection.execute("COMMIT")
+    def _transaction(self) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        return db.locked_transaction(self._connection, self._lock)
 
     # Reading
 
@@ -231,7 +219,7 @@ class TrackService:
                         track_id,
                         canyon_id,
                         role,
-                        _iso(now),
+                        iso_utc(now),
                         parsed.recorded_month,
                         json.dumps(coordinates, separators=(",", ":")),
                         geometry.geometry_hash(coordinates),
@@ -283,7 +271,7 @@ class TrackService:
                     """INSERT INTO votes(track_id, voter_key, voter_net, value, updated_at) VALUES (?, ?, ?, ?, ?)
                        ON CONFLICT(track_id, voter_key) DO UPDATE SET value = excluded.value,
                        voter_net = excluded.voter_net, updated_at = excluded.updated_at""",
-                    (track_id, key_hash, net_hash, value, _iso(now)),
+                    (track_id, key_hash, net_hash, value, iso_utc(now)),
                 )
             return self._track_json(connection, track_id)
 

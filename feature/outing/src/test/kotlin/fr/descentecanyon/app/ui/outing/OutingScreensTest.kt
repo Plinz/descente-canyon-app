@@ -411,6 +411,7 @@ class OutingScreensTest {
         mockk<LogbookRepository> { every { observeAll() } returns flowOf(logbook) },
         mockk<FavoritesRepository> { every { getFavorites() } returns flowOf(favorites) },
         mockk<RecentCanyonsRepository> { every { observeRecentCanyons(any()) } returns flowOf(recents) },
+        mockk<CanyonRepository> { every { observeSearchCatalog() } returns flowOf(emptyList()) },
         clock,
     )
 
@@ -469,6 +470,7 @@ class OutingScreensTest {
         val weather = mockk<WeatherRepository> { coEvery { getCachedPlaceWeather(place) } returns cached }
         // Every canyon starts near the campsite.
         val canyons = mockk<CanyonRepository> {
+            every { observeSearchCatalog() } returns flowOf(emptyList())
             coEvery { getCanyonPreview(any()) } answers {
                 val id = firstArg<Int>()
                 Result.success(

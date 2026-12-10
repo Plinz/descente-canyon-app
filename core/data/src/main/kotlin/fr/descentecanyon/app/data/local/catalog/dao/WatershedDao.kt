@@ -5,8 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import fr.descentecanyon.app.data.local.catalog.entity.WatershedEntity
+import fr.descentecanyon.app.data.util.geoBoundsOrNull
 import fr.descentecanyon.app.domain.model.CanyonWatershed
-import fr.descentecanyon.app.domain.model.GeoBounds
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -45,19 +45,5 @@ data class WatershedMetadataProjection(
 fun WatershedMetadataProjection.toDomain(): CanyonWatershed = CanyonWatershed(
     areaKm2 = areaKm2,
     geometryJson = null,
-    bounds = if (
-        bboxMinLongitude != null &&
-        bboxMinLatitude != null &&
-        bboxMaxLongitude != null &&
-        bboxMaxLatitude != null
-    ) {
-        GeoBounds(
-            minLongitude = bboxMinLongitude,
-            minLatitude = bboxMinLatitude,
-            maxLongitude = bboxMaxLongitude,
-            maxLatitude = bboxMaxLatitude,
-        )
-    } else {
-        null
-    },
+    bounds = geoBoundsOrNull(bboxMinLongitude, bboxMinLatitude, bboxMaxLongitude, bboxMaxLatitude),
 )

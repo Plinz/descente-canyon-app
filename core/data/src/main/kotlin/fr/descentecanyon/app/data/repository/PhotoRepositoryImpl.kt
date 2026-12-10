@@ -14,6 +14,7 @@ import fr.descentecanyon.app.data.mapper.toDomain
 import fr.descentecanyon.app.data.mapper.toEntity
 import fr.descentecanyon.app.data.network.SiteHttpClient
 import fr.descentecanyon.app.data.remote.scraper.CanyonScraper
+import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.suspendRunCatching
@@ -21,10 +22,11 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.repository.PhotoRepository
 import java.io.File
+import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -37,6 +39,8 @@ class PhotoRepositoryImpl @Inject constructor(
     private val siteClient: SiteHttpClient,
     private val publicPhotoStorage: PublicPhotoStorage,
     @param:ApplicationContext private val context: Context,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val clock: Clock,
 ) : PhotoRepository {
 
     override fun observePhotos(canyonId: Int): Flow<List<CanyonPhoto>> = photoDao.observeByCanyonId(canyonId).map { photos ->
@@ -46,8 +50,8 @@ class PhotoRepositoryImpl @Inject constructor(
     override suspend fun refreshPhotos(canyonId: Int, maxAgeMs: Long): Result<List<CanyonPhoto>> = suspendRunCatching {
         // The photos are the site's: a canyon added in the app has none.
         if (AppCanyons.isAppCanyon(canyonId)) return@suspendRunCatching emptyList()
-        withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
+        withContext(ioDispatcher) {
+            val now = clock.millis()
             if (refreshedAt[canyonId]?.let { now - it < maxAgeMs } == true) {
                 return@withContext photoDao.getByCanyonId(canyonId).map { it.withoutLegacyLocalPath().toDomain() }
             }
@@ -71,7 +75,7 @@ class PhotoRepositoryImpl @Inject constructor(
     }
 
     override suspend fun downloadPhoto(photoId: Long): Result<String> = suspendRunCatching {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val photo = photoDao.getById(photoId)
                 ?: appError(AppError.DataUnavailable)
 
@@ -100,13 +104,13 @@ class PhotoRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearLocalPath(photoId: Long) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             photoDao.updateLocalPath(photoId, null)
         }
     }
 
     override suspend fun reconcileDeletedLocalPhotos(canyonId: Int) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             photoDao.getByCanyonId(canyonId).forEach { photo ->
                 val localPath = photo.localPath ?: return@forEach
                 if (!isReusableLocalPath(localPath)) {

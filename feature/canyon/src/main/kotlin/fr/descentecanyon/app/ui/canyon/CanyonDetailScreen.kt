@@ -96,6 +96,7 @@ import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.common.asString
+import fr.descentecanyon.app.ui.common.localizedDateFormatter
 import fr.descentecanyon.app.ui.common.needsNotificationPermission
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.common.startActivitySafely
@@ -458,7 +459,7 @@ private fun CanyonActionBar(planLabel: String, onPlan: () -> Unit, onReportDebit
 @Composable
 private fun shortDayLabel(outing: PlannedOuting): String {
     val locale = LocalLocale.current.platformLocale
-    return DateTimeFormatter.ofPattern("d MMM", locale).format(outing.dayIn(ZoneId.systemDefault()))
+    return localizedDateFormatter(locale, "dMMM").format(outing.dayIn(ZoneId.systemDefault()))
 }
 
 /** Less frequent actions, kept in a menu so the canyon name stays readable in the top bar. */

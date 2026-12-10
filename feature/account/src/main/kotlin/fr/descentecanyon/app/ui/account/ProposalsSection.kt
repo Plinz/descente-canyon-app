@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,18 +51,19 @@ internal fun ProposalsSection(
     feedback: List<FeedbackMessage> = emptyList(),
     onOpenFeedback: () -> Unit = {},
 ) {
-    var withdrawing by remember { mutableStateOf<CanyonProposal?>(null) }
-    withdrawing?.let { proposal ->
+    // The id, not the proposal: it survives a rotation, which would otherwise close the question.
+    var withdrawingId by rememberSaveable { mutableStateOf<String?>(null) }
+    proposals.firstOrNull { it.id == withdrawingId }?.let { proposal ->
         AlertDialog(
-            onDismissRequest = { withdrawing = null },
+            onDismissRequest = { withdrawingId = null },
             text = { Text(stringResource(R.string.proposal_withdraw_confirm, proposal.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    withdrawing = null
+                    withdrawingId = null
                     onWithdraw(proposal)
                 }) { Text(stringResource(R.string.proposal_withdraw), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { withdrawing = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { withdrawingId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     AccountSection(stringResource(R.string.account_section_contributions), modifier = Modifier.testTag(TestTags.MY_ACCOUNT_PROPOSALS)) {
@@ -121,7 +123,7 @@ internal fun ProposalsSection(
                 subtitle = subtitle,
                 onClick = if (proposal.status == ProposalStatus.APPROVED && canyonId != null) ({ onOpenCanyon(canyonId) }) else null,
                 trailing = if (canPropose && proposal.status == ProposalStatus.PENDING) {
-                    { TextButton(onClick = { withdrawing = proposal }) { Text(stringResource(R.string.proposal_withdraw)) } }
+                    { TextButton(onClick = { withdrawingId = proposal.id }) { Text(stringResource(R.string.proposal_withdraw)) } }
                 } else {
                     null
                 },

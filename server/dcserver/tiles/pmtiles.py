@@ -17,11 +17,10 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from ..predictions.net import read_bounded
+
 HEADER_SIZE = 127
-COMPRESSION_NONE = 1
 COMPRESSION_GZIP = 2
-TILE_TYPE_MVT = 1
-TILE_TYPE_WEBP = 4
 MAX_GAP = 64 * 1024
 """Tiles closer than this in the archive are fetched with one request."""
 MAX_REQUEST = 8 * 1024 * 1024
@@ -143,8 +142,12 @@ class RemoteArchive:
 
     @staticmethod
     def _urlopen(request: urllib.request.Request) -> bytes:
+        # No more than the range asked is read into memory: a server ignoring `Range` would send the
+        # whole archive (hundreds of GB).
+        asked = request.get_header("Range")
+        first, last = asked.removeprefix("bytes=").split("-")
         with urllib.request.urlopen(request, timeout=120) as response:
-            return response.read()
+            return read_bounded(response, int(last) - int(first) + 1, f"{request.full_url} ({asked}, was Range ignored?)")
 
     def read(self, offset: int, length: int) -> bytes:
         request = urllib.request.Request(self.url, headers={"User-Agent": self.user_agent, "Range": f"bytes={offset}-{offset + length - 1}"})

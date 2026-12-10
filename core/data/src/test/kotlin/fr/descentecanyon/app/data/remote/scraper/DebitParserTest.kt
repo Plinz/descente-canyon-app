@@ -1,6 +1,8 @@
 package fr.descentecanyon.app.data.remote.scraper
 
 import fr.descentecanyon.app.data.mapper.DateParser
+import fr.descentecanyon.app.domain.error.AppError
+import fr.descentecanyon.app.domain.error.AppException
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -156,5 +158,46 @@ class DebitParserTest {
         val last = result.filter { it.auteur == "auteur$reports" }
         assertEquals(listOf("remarque $reports"), last.map { it.commentaire })
         assertTrue(result.any { it.auteur == "second$reports" })
+    }
+
+    private fun regularPage(body: String) = Jsoup.parse("""<html><body><ul class="navbar-nav navbar-right"></ul>$body</body></html>""")
+
+    private fun failureOf(block: () -> Unit): AppError? = runCatching(block).exceptionOrNull()?.let { (it as? AppException)?.error }
+
+    @Test
+    fun `a maintenance page never passes for a canyon without reports`() {
+        val maintenance = Jsoup.parse("<html><body><h1>Maintenance en cours</h1></body></html>")
+
+        assertEquals(AppError.UnexpectedResponse, failureOf { DebitParser.parseCanyonDebitsChecked(maintenance, 7) })
+        assertEquals(AppError.UnexpectedResponse, failureOf { DebitParser.parseLatestDebitsChecked(maintenance) })
+    }
+
+    @Test
+    fun `a regular page without a table is a canyon without reports`() {
+        val result = DebitParser.parseCanyonDebitsChecked(regularPage("<p>Aucun débit</p>"), 7)
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `the latest debits page without any row means the layout changed`() {
+        assertEquals(AppError.SiteFormatChanged, failureOf { DebitParser.parseLatestDebitsChecked(regularPage("<p>x</p>")) })
+    }
+
+    @Test
+    fun `rows whose dates nothing reads mean the layout changed`() {
+        val rows = """<tr class="debit4"><td>le 3 du mois</td><td>Alice</td><td></td><td></td></tr>"""
+        val page = regularPage("""<table id="listedebit"><tbody>$rows</tbody></table>""")
+
+        assertEquals(AppError.SiteFormatChanged, failureOf { DebitParser.parseCanyonDebitsChecked(page, 7) })
+    }
+
+    @Test
+    fun `the real pages pass the checks`() {
+        val canyon = Jsoup.parse(loadHtml("canyon_debits.html"))
+        val latest = Jsoup.parse(loadHtml("derniers_debits.html"))
+
+        assertTrue(DebitParser.parseCanyonDebitsChecked(canyon, 2186).isNotEmpty())
+        assertTrue(DebitParser.parseLatestDebitsChecked(latest).isNotEmpty())
     }
 }

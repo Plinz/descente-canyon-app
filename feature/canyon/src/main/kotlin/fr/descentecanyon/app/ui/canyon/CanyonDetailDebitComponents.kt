@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,11 +30,13 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.components.DebitBadge
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 internal fun DebitListItem(
@@ -53,7 +56,7 @@ internal fun DebitListItem(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { expanded = !expanded },
+            .expandToggle(expanded) { expanded = !expanded },
         colors = CardDefaults.cardColors(
             containerColor = when {
                 isCrue -> bgColor
@@ -83,7 +86,9 @@ internal fun DebitListItem(
                         )
                     }
                     Text(
-                        text = debit.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                        text = debit.date.format(
+                            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(LocalLocale.current.platformLocale),
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = primaryTextColor,

@@ -11,6 +11,7 @@ import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.error.toAppError
 import fr.descentecanyon.app.domain.model.AirTemperature
 import fr.descentecanyon.app.domain.model.AuthState
+import fr.descentecanyon.app.domain.model.CanyonTimeZone
 import fr.descentecanyon.app.domain.model.ContributorIdentity
 import fr.descentecanyon.app.domain.model.DebitSubmission
 import fr.descentecanyon.app.domain.model.DebitSubmissionStatus
@@ -40,6 +41,8 @@ data class DebitFormUiState(
     val observerName: String = "",
     val observerEmail: String = "",
     val observationDate: LocalDate = LocalDate.now(),
+    /** Today at the canyon, the last day a report can be about (the phone's day until the canyon is read). */
+    val canyonToday: LocalDate = LocalDate.now(),
     val observationType: ObservationType? = null,
     val debitLevel: NiveauDebit? = null,
     val waterTemperature: WaterTemperature? = null,
@@ -92,8 +95,16 @@ class DebitFormViewModel @Inject constructor(
         viewModelScope.launch {
             val canyon =
                 suspendRunCatching { canyonRepository.getCanyonSummaries(setOf(canyonId)).firstOrNull() }.getOrNull() ?: return@launch
+            // The day is the canyon's: a report of La Réunion written from Paris at 23:00 is already about tomorrow there.
+            val today = CanyonTimeZone.of(canyon.pays, canyon.latitude, canyon.longitude)?.let { LocalDate.now(it) }
             _uiState.update {
-                it.copy(canyonName = canyon.nom, canyonPlace = listOfNotNull(canyon.departement, canyon.pays).joinToString(" · "))
+                it.copy(
+                    canyonName = canyon.nom,
+                    canyonPlace = listOfNotNull(canyon.departement, canyon.pays).joinToString(" · "),
+                    canyonToday = today ?: it.canyonToday,
+                    // Still the phone's today, never changed by the person: it moves to the canyon's.
+                    observationDate = if (today != null && it.observationDate == LocalDate.now()) today else it.observationDate,
+                )
             }
         }
     }
@@ -156,12 +167,6 @@ class DebitFormViewModel @Inject constructor(
 
     fun onObserverEmailChanged(value: String) {
         _uiState.update { it.copy(observerEmail = value, error = null) }
-    }
-
-    fun onObservationDateChanged(value: String) {
-        runCatching { LocalDate.parse(value) }.onSuccess { parsed ->
-            onObservationDateSelected(parsed)
-        }
     }
 
     fun onObservationDateSelected(value: LocalDate) {

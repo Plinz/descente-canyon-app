@@ -9,9 +9,11 @@ import fr.descentecanyon.app.data.remote.dto.ScrapedForumCategory
 import fr.descentecanyon.app.data.remote.dto.ScrapedForumUserPost
 import fr.descentecanyon.app.data.remote.dto.ScrapedGeoPoint
 import fr.descentecanyon.app.data.remote.dto.ScrapedPhoto
+import fr.descentecanyon.app.domain.coroutines.DefaultDispatcher
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jsoup.nodes.Element
@@ -21,39 +23,42 @@ import org.jsoup.nodes.Element
  * logged in) is attached by the site client's cookie jar. Failures are typed [AppError]s.
  */
 @Singleton
-class CanyonScraper @Inject constructor(private val siteClient: SiteHttpClient) {
+class CanyonScraper @Inject constructor(
+    private val siteClient: SiteHttpClient,
+    @param:DefaultDispatcher private val parsingDispatcher: CoroutineDispatcher,
+) {
 
     suspend fun scrapeCanyonPhotos(canyonId: Int, timeoutMs: Long = SiteHttpClient.DEFAULT_TIMEOUT_MS): Result<List<ScrapedPhoto>> =
         suspendRunCatching {
             val document = siteClient.get(SiteUrls.canyonPhotos(canyonId), timeoutMs).document
-            parsing { PhotoParser.parse(document, canyonId) }
+            parsing(parsingDispatcher) { PhotoParser.parse(document, canyonId) }
         }
 
     suspend fun scrapeCanyonDebits(canyonId: Int, timeoutMs: Long = SiteHttpClient.DEFAULT_TIMEOUT_MS): Result<List<ScrapedDebit>> =
         suspendRunCatching {
             val document = siteClient.get(SiteUrls.canyonDebits(canyonId), timeoutMs).document
-            parsing { DebitParser.parseCanyonDebits(document, canyonId) }
+            parsing(parsingDispatcher) { DebitParser.parseCanyonDebitsChecked(document, canyonId) }
         }
 
     suspend fun scrapeLatestDebits(): Result<List<ScrapedDebit>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.LATEST_DEBITS).document
-        parsing { DebitParser.parseLatestDebits(document) }
+        parsing(parsingDispatcher) { DebitParser.parseLatestDebitsChecked(document) }
     }
 
     suspend fun scrapeActiveForumTopics(): Result<List<ScrapedForumActiveTopic>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.FORUM_ACTIVE_TOPICS).document
-        parsing { ForumParser.parseActiveTopics(document) }
+        parsing(parsingDispatcher) { ForumParser.parseActiveTopics(document) }
     }
 
     suspend fun scrapeForumCategories(): Result<List<ScrapedForumCategory>> = suspendRunCatching {
         val document = siteClient.get(SiteUrls.FORUM_CATEGORIES).document
-        parsing { ForumParser.parseCategories(document) }
+        parsing(parsingDispatcher) { ForumParser.parseCategories(document) }
     }
 
     /** A forum search of a member's posts, [SiteUrls.forumUserPosts] or [SiteUrls.forumUserPostsByName]. */
     suspend fun scrapeForumUserPosts(searchUrl: String): Result<List<ScrapedForumUserPost>> = suspendRunCatching {
         val document = siteClient.get(searchUrl).document
-        parsing { ForumParser.parseUserPosts(document) }
+        parsing(parsingDispatcher) { ForumParser.parseUserPosts(document) }
     }
 
     /** Full canyon detail: summary, description (topo) and GPS points merged; the three pages load together. */
@@ -65,11 +70,11 @@ class CanyonScraper @Inject constructor(private val siteClient: SiteHttpClient) 
             val geoPoints = async {
                 suspendRunCatching {
                     val mapPage = siteClient.get(SiteUrls.canyonMap(canyonId)).document
-                    parsing { GeoPointParser.parse(mapPage) }
+                    parsing(parsingDispatcher) { GeoPointParser.parse(mapPage) }
                 }.getOrDefault(emptyList())
             }
-            val summary = summaryPage.await().let { page -> parsing { SummaryParser.parse(page, canyonId) } }
-            val description = descriptionPage.await().let { page -> parsing { DescriptionParser.parse(page, canyonId) } }
+            val summary = summaryPage.await().let { page -> parsing(parsingDispatcher) { SummaryParser.parse(page, canyonId) } }
+            val description = descriptionPage.await().let { page -> parsing(parsingDispatcher) { DescriptionParser.parse(page, canyonId) } }
             summary.withDescription(description, geoPoints.await())
         }
     }

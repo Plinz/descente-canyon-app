@@ -221,6 +221,8 @@ class PersonalDataRepositoryImpl @Inject constructor(
     private companion object {
         const val FORMAT = "descente-canyon-personal-data"
         val CSV_HEADER = listOf("date", "canyon", "canyon_id", "companions", "duration_min", "source")
+
+        // Not StoredJson: the export file is pretty-printed for people to read.
         val JSON = Json {
             ignoreUnknownKeys = true
             prettyPrint = true

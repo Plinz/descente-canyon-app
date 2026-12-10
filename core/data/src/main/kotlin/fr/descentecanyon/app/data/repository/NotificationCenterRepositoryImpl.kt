@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.ForumActiveTopic
 import fr.descentecanyon.app.domain.model.ForumUser
@@ -18,6 +19,7 @@ import fr.descentecanyon.app.domain.model.TrackedActivityType
 import fr.descentecanyon.app.domain.model.forumCategoryKey
 import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
 import java.io.IOException
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -27,18 +29,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 private val Context.notificationCenterDataStore by preferencesDataStore(name = "notification_center")
 
 @Singleton
-class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationContext private val context: Context) :
-    NotificationCenterRepository {
+class NotificationCenterRepositoryImpl @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val clock: Clock,
+) : NotificationCenterRepository {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = StoredJson.withDefaults
 
     override fun observeState(): Flow<NotificationCenterState> = context.notificationCenterDataStore.data
         .catch { throwable ->
@@ -53,17 +53,6 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
 
     override fun observeIsCanyonFollowed(canyonId: Int): Flow<Boolean> = observeState()
         .map { state -> state.followedCanyons.any { it.canyonId == canyonId } }
-        .distinctUntilChanged()
-
-    override fun observeIsForumCategoryFollowed(forumId: Int?, forumName: String): Flow<Boolean> {
-        val key = forumCategoryKey(forumId, forumName)
-        return observeState()
-            .map { state -> state.followedForumCategories.any { it.key == key } }
-            .distinctUntilChanged()
-    }
-
-    override fun observeIsForumThreadFollowed(topicId: Int): Flow<Boolean> = observeState()
-        .map { state -> state.followedForumThreads.any { it.topicId == topicId } }
         .distinctUntilChanged()
 
     override fun observeIsUserFollowed(username: String): Flow<Boolean> = observeState()
@@ -165,19 +154,6 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
         updateState { state -> state.copy(recentEvents = emptyList()) }
     }
 
-    override suspend fun getOrCreateInstallOffsetMinutes(): Int {
-        var resolved = 0
-        updateState { state ->
-            resolved = state.installOffsetMinutes ?: Random.nextInt(0, 30)
-            if (state.installOffsetMinutes == resolved) {
-                state
-            } else {
-                state.copy(installOffsetMinutes = resolved)
-            }
-        }
-        return resolved
-    }
-
     override suspend fun syncFetchedContent(
         latestDebits: List<Debit>,
         activeTopics: List<ForumActiveTopic>,
@@ -209,7 +185,7 @@ class NotificationCenterRepositoryImpl @Inject constructor(@param:ApplicationCon
             val (updated, syncSummary) = NotificationSyncEngine.applyFetchedUserPosts(
                 state = state,
                 posts = posts,
-                nowEpochMs = System.currentTimeMillis(),
+                nowEpochMs = clock.millis(),
             )
             summary = syncSummary
             updated

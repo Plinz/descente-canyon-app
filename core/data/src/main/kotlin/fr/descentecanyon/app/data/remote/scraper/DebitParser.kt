@@ -2,6 +2,8 @@ package fr.descentecanyon.app.data.remote.scraper
 
 import fr.descentecanyon.app.data.mapper.DateParser
 import fr.descentecanyon.app.data.remote.dto.ScrapedDebit
+import fr.descentecanyon.app.domain.error.AppError
+import fr.descentecanyon.app.domain.error.appError
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
@@ -20,6 +22,30 @@ internal object DebitParser {
         "debit5" to "FILET",
         "debit6" to "SEC",
     )
+
+    /**
+     * [parseCanyonDebits] for a page about to replace the stored debits of a canyon: a page that is not a regular
+     * page of the site (maintenance, error, login) or whose dates nothing reads must never pass for "no report".
+     * A regular page without a table is a canyon without any report.
+     */
+    fun parseCanyonDebitsChecked(doc: Document, canyonId: Int): List<ScrapedDebit> {
+        if (!doc.isRegularSitePage()) appError(AppError.UnexpectedResponse)
+        return parseCanyonDebits(doc, canyonId).also(::requireReadableDates)
+    }
+
+    /** [parseLatestDebits] for a page about to replace the home snapshot: this page always lists reports. */
+    fun parseLatestDebitsChecked(doc: Document): List<ScrapedDebit> {
+        if (!doc.isRegularSitePage()) appError(AppError.UnexpectedResponse)
+        val debits = parseLatestDebits(doc)
+        if (debits.isEmpty()) appError(AppError.SiteFormatChanged)
+        return debits.also(::requireReadableDates)
+    }
+
+    private fun requireReadableDates(debits: List<ScrapedDebit>) {
+        if (debits.isNotEmpty() && debits.none { DateParser.parseToLocalDate(it.date) != null }) {
+            appError(AppError.SiteFormatChanged)
+        }
+    }
 
     /**
      * Parse the debits page for a specific canyon:

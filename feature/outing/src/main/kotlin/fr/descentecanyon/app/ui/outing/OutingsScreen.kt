@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
@@ -40,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,49 +57,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
-import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.Hint
-import fr.descentecanyon.app.domain.model.LogbookEntry
-import fr.descentecanyon.app.domain.model.LogbookStats
 import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.Stay
-import fr.descentecanyon.app.domain.model.agenda
-import fr.descentecanyon.app.domain.repository.FavoritesRepository
-import fr.descentecanyon.app.domain.repository.LogbookRepository
-import fr.descentecanyon.app.domain.repository.OutingRepository
-import fr.descentecanyon.app.domain.repository.PlaceRepository
-import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
-import fr.descentecanyon.app.domain.repository.StayRepository
-import fr.descentecanyon.app.ui.components.CompactAppBar
+import fr.descentecanyon.app.domain.model.zoneIn
 import fr.descentecanyon.app.ui.components.rememberLogbookDateFormatter
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
-import fr.descentecanyon.app.ui.design.DcOutdoorActionCard
-import fr.descentecanyon.app.ui.design.DcSectionHeader
 import fr.descentecanyon.app.ui.design.DcTabHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import fr.descentecanyon.app.ui.onboarding.DcHint
 import fr.descentecanyon.app.ui.test.TestTags
-import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 
 /**
  * Opens the plan of an outing: a planned one ([outingId], moved to [canyonId] when it differs), or a new
@@ -121,85 +97,6 @@ data class StaySummary(val stay: Stay, val place: Place?, val outings: Int, val 
 
 /** A day of the stay [stayId] to give a canyon, or whose outing [outingId] (0: none) takes another canyon. */
 data class StayDayRequest(val stayId: Long, val date: java.time.LocalDate, val outingId: Long = 0)
-
-data class OutingsUiState(
-    val isLoading: Boolean = true,
-    val underway: PlannedOuting? = null,
-    /** Outside the stays shown: those are in their stay. */
-    val upcoming: List<PlannedOuting> = emptyList(),
-    /** The stays still to come or under way. */
-    val stays: List<StaySummary> = emptyList(),
-    /** The stays over, last one first. */
-    val pastStays: List<StaySummary> = emptyList(),
-    /** The logbook: what was done, the last outings first. */
-    val logbookStats: LogbookStats = LogbookStats(0, 0, 0),
-    val recentEntries: List<LogbookEntry> = emptyList(),
-) {
-    val isEmpty: Boolean get() = underway == null && upcoming.isEmpty() && stays.isEmpty()
-}
-
-/** Canyons offered when nothing is planned: the favourites, or else the canyons looked at last. */
-data class OutingSuggestions(val canyons: List<CanyonSummary> = emptyList(), val fromFavorites: Boolean = false)
-
-/** The outing under way first, the outings to come, the stays with theirs, then the stays over. */
-@HiltViewModel
-class OutingsViewModel @Inject constructor(
-    outingRepository: OutingRepository,
-    stayRepository: StayRepository,
-    placeRepository: PlaceRepository,
-    logbookRepository: LogbookRepository,
-    favoritesRepository: FavoritesRepository,
-    recentCanyonsRepository: RecentCanyonsRepository,
-    clock: Clock,
-) : ViewModel() {
-
-    /** Outings move from planned to under way with the time. */
-    val uiState: StateFlow<OutingsUiState> = combine(
-        outingRepository.observeAll().agenda(clock),
-        stayRepository.observeAll(),
-        placeRepository.observeAll(),
-        logbookRepository.observeAll(),
-    ) { agenda, stays, places, logbook ->
-        val today = LocalDate.now(clock)
-        val (over, shown) = stays.partition { it.isOver(today) }
-        val all = listOfNotNull(agenda.underway) + agenda.upcoming
-        fun summary(stay: Stay) = StaySummary(
-            stay = stay,
-            place = places.firstOrNull { it.id == stay.placeId },
-            outings = all.count(stay::includes),
-            done = logbook.count { stay.covers(it.date) },
-        )
-        OutingsUiState(
-            isLoading = false,
-            underway = agenda.underway,
-            upcoming = agenda.upcoming.filterNot { outing -> shown.any { it.includes(outing) } },
-            stays = shown.map(::summary),
-            pastStays = over.sortedByDescending { it.end }.map(::summary),
-            logbookStats = LogbookStats.of(logbook, today),
-            // The canyons descended last, each once with its last descent.
-            recentEntries = logbook.sortedByDescending { it.date }.distinctBy { it.canyonId }.take(RECENT_ENTRIES),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingsUiState())
-
-    /** A canyon closed to canyoning is not offered. */
-    val suggestions: StateFlow<OutingSuggestions> = combine(
-        favoritesRepository.getFavorites(),
-        recentCanyonsRepository.observeRecentCanyons(SUGGESTIONS * 2),
-    ) { favorites, recents ->
-        val open = favorites.filterNot { it.isForbidden }
-        if (open.isNotEmpty()) {
-            OutingSuggestions(open.take(SUGGESTIONS), fromFavorites = true)
-        } else {
-            OutingSuggestions(recents.filterNot { it.isForbidden }.take(SUGGESTIONS))
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingSuggestions())
-
-    private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
-        const val RECENT_ENTRIES = 3
-        const val SUGGESTIONS = 3
-    }
-}
 
 /**
  * The Sorties tab: preparing an outing or a stay, the outing under way, those to come, the stays,
@@ -281,7 +178,7 @@ fun OutingsScreen(
             state.underway?.let { outing ->
                 item(key = "underway") {
                     SectionTitle(stringResource(R.string.outings_underway))
-                    OutingRow(outing = outing, underway = true, onClick = {
+                    OutingRow(outing = outing, zone = outing.zoneIn(state.zones), underway = true, onClick = {
                         onOpenOuting(OutingPlanRequest(outing.canyonId, outing.id))
                     })
                 }
@@ -289,7 +186,7 @@ fun OutingsScreen(
             if (state.upcoming.isNotEmpty()) {
                 item(key = "upcoming") { SectionTitle(stringResource(R.string.outings_upcoming)) }
                 items(state.upcoming, key = { "outing-${it.id}" }) { outing ->
-                    OutingRow(outing = outing, underway = false, onClick = {
+                    OutingRow(outing = outing, zone = outing.zoneIn(state.zones), underway = false, onClick = {
                         onOpenOuting(OutingPlanRequest(outing.canyonId, outing.id))
                     })
                 }
@@ -522,9 +419,8 @@ private fun SectionTitle(title: String) {
 
 /** A planned outing: its day, when it starts and its estimated return, and when the relative worries. */
 @Composable
-internal fun OutingRow(outing: PlannedOuting, underway: Boolean, onClick: () -> Unit) {
+internal fun OutingRow(outing: PlannedOuting, zone: ZoneId, underway: Boolean, onClick: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     val day = outing.start.atZone(zone).toLocalDate()
     val dayLabel = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day).replaceFirstChar {

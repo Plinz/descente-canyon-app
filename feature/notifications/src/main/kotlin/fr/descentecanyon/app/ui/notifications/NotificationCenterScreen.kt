@@ -1,13 +1,5 @@
 package fr.descentecanyon.app.ui.notifications
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,18 +35,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
@@ -65,6 +55,8 @@ import fr.descentecanyon.app.domain.model.FollowedUser
 import fr.descentecanyon.app.domain.model.TrackedActivityEvent
 import fr.descentecanyon.app.domain.model.TrackedActivityType
 import fr.descentecanyon.app.ui.common.openUrl
+import fr.descentecanyon.app.ui.common.rememberNotificationPermissionRequest
+import fr.descentecanyon.app.ui.common.rememberNotificationsGranted
 import fr.descentecanyon.app.ui.components.CompactAppBar
 import fr.descentecanyon.app.ui.design.DcEmptyState
 import fr.descentecanyon.app.ui.design.DcSectionHeader
@@ -75,6 +67,8 @@ import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 fun NotificationCenterScreen(
@@ -88,10 +82,8 @@ fun NotificationCenterScreen(
     val context = LocalContext.current
     val contentWidth = rememberDcContentWidth()
     val screenHorizontalPadding = rememberDcScreenHorizontalPadding()
-    var notificationsGranted by remember(context) { mutableStateOf(areNotificationsGranted(context)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notificationsGranted = areNotificationsGranted(context)
-    }
+    val notificationsGranted by rememberNotificationsGranted()
+    val requestNotifications = rememberNotificationPermissionRequest()
 
     Scaffold(
         containerColor = LocalDcColors.current.backgroundBase,
@@ -129,11 +121,7 @@ fun NotificationCenterScreen(
                 if (!notificationsGranted) {
                     item {
                         NotificationPermissionCard(
-                            onRequestPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
+                            onRequestPermission = requestNotifications,
                         )
                     }
                 }
@@ -174,7 +162,7 @@ fun NotificationCenterScreen(
                             onClick = {
                                 when (event.type) {
                                     TrackedActivityType.DEBIT -> event.canyonId?.let(onCanyonClick)
-                                    TrackedActivityType.FORUM -> event.externalUrl?.let { openExternalUrl(context, it) }
+                                    TrackedActivityType.FORUM -> event.externalUrl?.let { context.openUrl(it) }
                                 }
                             },
                         )
@@ -352,7 +340,7 @@ private fun ActivityEventCard(event: TrackedActivityEvent, onClick: () -> Unit, 
                     )
                 }
                 Text(
-                    text = formatTimestamp(event.occurredAtEpochMs),
+                    text = formatTimestamp(event.occurredAtEpochMs, LocalLocale.current.platformLocale),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textMuted,
                 )
@@ -494,13 +482,7 @@ private fun FollowRowCard(
     }
 }
 
-private fun areNotificationsGranted(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-private fun openExternalUrl(context: Context, url: String) {
-    context.openUrl(url)
-}
-
-private fun formatTimestamp(epochMs: Long): String = Instant.ofEpochMilli(epochMs)
-    .atZone(ZoneId.systemDefault())
-    .format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+/** Date and time of an event, in the format of [locale]. */
+internal fun formatTimestamp(epochMs: Long, locale: Locale): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    .withLocale(locale)
+    .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))

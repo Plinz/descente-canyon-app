@@ -1,6 +1,5 @@
 package fr.descentecanyon.app.ui.home
 
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,14 +51,12 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.ForumActiveTopic
 import fr.descentecanyon.app.domain.model.NiveauDebit
-import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.components.DebitBadge
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.components.relativeDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.test.TestTags
-import java.time.format.DateTimeFormatter
 
 internal fun descenteCanyonCanyonUrl(canyonId: Int): String = "https://www.descente-canyon.com/canyoning/canyon/$canyonId/"
 
@@ -409,8 +406,4 @@ private fun ForumMetaChip(text: String, icon: ImageVector? = null, modifier: Mod
             )
         }
     }
-}
-
-internal fun openExternalUrl(context: Context, url: String) {
-    context.openUrl(url)
 }

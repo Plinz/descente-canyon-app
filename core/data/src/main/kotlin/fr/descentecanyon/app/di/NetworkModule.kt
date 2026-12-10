@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
+    // Server API instance: lenient and without nulls, unlike the stored values (see StoredJson).
     @Provides
     @Singleton
     fun provideJson(): Json = Json {

@@ -8,6 +8,7 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.CachedItems
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.repository.DebitRepository
+import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,14 +24,11 @@ class DebitRepositoryImpl @Inject constructor(
     private val debitDao: DebitDao,
     private val scraper: CanyonScraper,
     private val snapshotStore: HomeFeedSnapshotStore,
+    private val clock: Clock,
 ) : DebitRepository {
 
     override fun getDebitsForCanyon(canyonId: Int): Flow<Result<List<Debit>>> = debitDao.getByCanyonId(canyonId).map { entities ->
         Result.success(entities.map { it.toDomain() })
-    }
-
-    override fun getLatestDebits(limit: Int): Flow<Result<List<Debit>>> = flow {
-        emit(refreshLatestDebits(limit).map { it.items })
     }
 
     override suspend fun getCachedLatestDebits(limit: Int): CachedItems<Debit> = snapshotStore.readLatestDebits(limit)
@@ -49,7 +47,7 @@ class DebitRepositoryImpl @Inject constructor(
     override suspend fun refreshLatestDebits(limit: Int): Result<CachedItems<Debit>> = scraper.scrapeLatestDebits().map { scrapedDebits ->
         val allDebits = scrapedDebits.map { it.toDomain() }
         val debits = allDebits.take(limit)
-        val syncedAtEpochMs = System.currentTimeMillis()
+        val syncedAtEpochMs = clock.millis()
         snapshotStore.writeLatestDebits(allDebits, syncedAtEpochMs)
         CachedItems(items = debits, syncedAtEpochMs = syncedAtEpochMs)
     }
@@ -57,7 +55,7 @@ class DebitRepositoryImpl @Inject constructor(
     override suspend fun refreshDebits(canyonId: Int, maxAgeMs: Long): Result<List<Debit>> {
         // The site does not know the canyons added in the app: no flow report for them yet.
         if (AppCanyons.isAppCanyon(canyonId)) return Result.success(emptyList())
-        val now = System.currentTimeMillis()
+        val now = clock.millis()
         if (refreshedAt[canyonId]?.let { now - it < maxAgeMs } == true) {
             return Result.success(debitDao.getByCanyonId(canyonId).first().map { it.toDomain() })
         }

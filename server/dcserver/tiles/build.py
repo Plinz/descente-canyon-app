@@ -14,8 +14,6 @@ switches it back to the online OpenTopoMap tiles (the job never switches it on a
 from __future__ import annotations
 
 import concurrent.futures
-import contextlib
-import fcntl
 import json
 import os
 import shutil
@@ -23,13 +21,14 @@ import threading
 import time
 import urllib.request
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from .. import manifest
 from ..config import Settings
 from ..publish import publication_lock
+from ..util import exclusive_file_lock
 from . import contours, extras, mbtiles
 from .pmtiles import RemoteArchive, id_to_zxy, zxy_to_id
 from .zones import EUROPE, all_tiles, box_tiles, reference_points, zone_tiles
@@ -63,18 +62,8 @@ def tileset_path(settings: Settings, name: str) -> Path:
     return tiles_dir(settings) / f"{name}.mbtiles"
 
 
-@contextlib.contextmanager
-def _job_lock(path: Path) -> Iterator[None]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+") as handle:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise TilesAborted("ALREADY_RUNNING", "another tile job holds the lock") from exc
-        try:
-            yield
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+def _job_lock(path: Path):
+    return exclusive_file_lock(path, lambda: TilesAborted("ALREADY_RUNNING", "another tile job holds the lock"))
 
 
 def latest_protomaps_url(user_agent: str) -> str:

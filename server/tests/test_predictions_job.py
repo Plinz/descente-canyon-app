@@ -225,6 +225,28 @@ def test_a_failing_journal_never_stops_the_estimates(job_settings, public_key, m
 
 
 @pytest.mark.slow
+def test_a_canyon_that_cannot_be_estimated_is_named_in_the_report(job_settings, monkeypatch):
+    inputs, models = J._inputs, J._run_models
+
+    def failing_inputs(context, canyon_id, *args):
+        if canyon_id == 23222:
+            raise KeyError("x" * 500)
+        return inputs(context, canyon_id, *args)
+
+    def failing_models(context, items):
+        if any(item.canyon_id == 2268 for item, _ in items):
+            raise ValueError("broken row")
+        return models(context, items)
+
+    monkeypatch.setattr(J, "_inputs", failing_inputs)
+    monkeypatch.setattr(J, "_run_models", failing_models)
+    report = J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    assert report["published"] is True and report["estimated"] == 1 and report["estimateFailures"] == 2
+    errors = {error["id"]: error["error"] for error in report["estimateErrors"]}
+    assert errors == {23222: ("KeyError('" + "x" * 500)[:200], 2268: "ValueError('broken row')"}
+
+
+@pytest.mark.slow
 def test_the_shadow_model_is_recorded_on_the_same_inputs_and_never_published(job_settings, public_key, tmp_path):
     J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
     payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
