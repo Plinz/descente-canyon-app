@@ -23,8 +23,6 @@ The app only shows these estimates (lists, map, canyon page, outings): it comput
 """
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import gzip
 import json
 import math
@@ -34,7 +32,6 @@ import sys
 import tempfile
 import time
 import urllib.error
-import urllib.request
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -47,6 +44,7 @@ from .. import manifest
 from ..canyons.content import FIRST_APP_CANYON_ID
 from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
+from ..util import exclusive_file_lock, iso_utc
 from . import bafu as BAFU
 from . import catch_up as CU
 from . import gauges as G
@@ -59,7 +57,7 @@ from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
-from .net import Net, retrying
+from .net import Net
 
 SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
@@ -101,13 +99,7 @@ def default_sources(settings: Settings) -> Sources:
         return G.http_stream(url, settings.user_agent, if_modified_since=if_modified_since)
 
     def fetch_text(url: str) -> str:
-        request = urllib.request.Request(url, headers={"User-Agent": settings.user_agent})
-
-        def once() -> str:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return response.read().decode("utf-8", errors="replace")
-
-        return retrying(once)
+        return Net(settings.user_agent, {}, timeout=60).get_text(url)
 
     def post_json(url: str, body: dict) -> dict:
         return BAFU.http_post_json(url, body, settings.user_agent)
@@ -155,24 +147,15 @@ def load_catalog(path: Path) -> dict[int, CatalogCanyon]:
         connection.close()
 
 
-@contextlib.contextmanager
 def _job_lock(path: Path, wait_s: float = 0.0, sleep: Callable[[float], None] = time.sleep):
     """The lock of the estimates jobs; [wait_s] seconds to wait for the other job to finish."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+") as handle:
-        deadline = time.monotonic() + wait_s
-        while True:
-            try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError as exc:
-                if time.monotonic() >= deadline:
-                    raise JobAborted("ALREADY_RUNNING", "another predictions job holds the lock") from exc
-                sleep(LOCK_POLL_S)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    return exclusive_file_lock(
+        path,
+        lambda: JobAborted("ALREADY_RUNNING", "another predictions job holds the lock"),
+        wait_s=wait_s,
+        poll_s=LOCK_POLL_S,
+        sleep=sleep,
+    )
 
 
 def run(settings: Settings, *, publish: bool = True, ids: list[int] | None = None, sources: Sources | None = None) -> dict[str, Any]:
@@ -798,13 +781,21 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
     grid = RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1))
     entries: dict[str, Any] = {}
     failures = 0
+    errors: list[dict[str, Any]] = []  # the first failures, for the report
+
+    def failed(canyon_id: int, error: Exception) -> None:
+        nonlocal failures
+        failures += 1
+        if len(errors) < 10:
+            errors.append({"id": canyon_id, "error": repr(error)[:200]})
+
     for start in range(0, len(ready), ESTIMATE_BATCH):
         batch = []
         for canyon_id, located in ready[start:start + ESTIMATE_BATCH]:
             try:
                 batch.append(_inputs(context, canyon_id, located, now, today_utc, grid, stations[canyon_id], daily_rain, automatic))
-            except Exception:  # noqa: BLE001 - one canyon never stops the run
-                failures += 1
+            except Exception as error:  # noqa: BLE001 - one canyon never stops the run
+                failed(canyon_id, error)
         try:
             results = _run_models(context, [(inputs, today) for inputs, today, _ in batch])
         except Exception:  # noqa: BLE001
@@ -812,8 +803,8 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
             for inputs, today, _ in batch:
                 try:
                     results.extend(_run_models(context, [(inputs, today)]))
-                except Exception:  # noqa: BLE001
-                    failures += 1
+                except Exception as error:  # noqa: BLE001
+                    failed(inputs.canyon_id, error)
                     results.append(([], None, [], []))
         logged: list[Logged] = []
         shadow_logged: list[Logged] = []
@@ -830,6 +821,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
             except Exception as error:  # noqa: BLE001 - the journal never stops the estimates
                 report["journalError"] = repr(error)[:300]
     report["estimateFailures"] = failures
+    report["estimateErrors"] = errors
     report["ready"] = len(ready)
     return entries
 
@@ -972,7 +964,7 @@ def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], l
 
 
 def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) -> None:
-    generated = _iso(now)
+    generated = iso_utc(now)
     with tempfile.TemporaryDirectory(prefix="dc-predictions-", dir=settings.data_dir) as tmp:
         source = Path(tmp) / "predictions.json.gz"
         source.write_bytes(data)
@@ -996,7 +988,7 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
     """The published file (ServerPredictionsDto in the app), gzipped."""
     payload = {
         "schema": SCHEMA,
-        "generatedAt": _iso(now),
+        "generatedAt": iso_utc(now),
         "computedAt": int(now),
         "modelVersion": runner.version,
         "policy": runner.policy.upper(),
@@ -1009,13 +1001,9 @@ def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict
 
 def _payload_bytes(published: dict[str, Any], canyons: dict[str, Any], now: float) -> bytes:
     """[published] with [canyons]: its computedAt, model and live check kept."""
-    return _gzipped({**published, "generatedAt": _iso(now), "canyons": canyons})
+    return _gzipped({**published, "generatedAt": iso_utc(now), "canyons": canyons})
 
 
 def _gzipped(payload: dict[str, Any]) -> bytes:
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     return gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")

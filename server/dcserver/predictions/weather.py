@@ -20,15 +20,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .days import EPOCH, epoch_day
-from .net import retrying
+from .net import Net
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -65,14 +63,7 @@ def cell_key(latitude: float, longitude: float) -> str:
 
 def http_fetch_json(url: str, params: dict, user_agent: str, timeout: int = 120) -> dict:
     """GET with a few retries on rate limiting and server errors."""
-    full = f"{url}?{urllib.parse.urlencode(params)}"
-    request = urllib.request.Request(full, headers={"User-Agent": user_agent})
-
-    def once() -> dict:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
-
-    return retrying(once)
+    return json.loads(Net(user_agent, {}, timeout=timeout).get_bytes(url, params).decode("utf-8"))
 
 
 @dataclass

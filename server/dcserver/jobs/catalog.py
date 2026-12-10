@@ -8,8 +8,6 @@ previous one stays published and the report says why.
 """
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import gzip
 import hashlib
 import importlib.util
@@ -35,6 +33,7 @@ from ..canyons.service import CanyonService
 from ..config import Settings
 from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
 from ..tracks.canyons import build_reference_from_catalog, write_reference
+from ..util import exclusive_file_lock
 
 SCRAPER = Path("scripts/app/scrape_descente_canyon_samples.py")
 GENERATOR = Path("scripts/app/generate_prepackaged_room_db.py")
@@ -347,18 +346,8 @@ def _gzip(source: Path, target: Path) -> None:
             shutil.copyfileobj(raw, packed, 1 << 20)
 
 
-@contextlib.contextmanager
 def _job_lock(path: Path):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+") as handle:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise JobAborted("ALREADY_RUNNING", "another catalog job holds the lock") from exc
-        try:
-            yield
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    return exclusive_file_lock(path, lambda: JobAborted("ALREADY_RUNNING", "another catalog job holds the lock"))
 
 
 def _current_path(settings: Settings) -> Path:
