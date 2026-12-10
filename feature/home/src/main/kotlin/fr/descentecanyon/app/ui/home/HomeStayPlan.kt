@@ -51,7 +51,7 @@ internal fun buildHomeStay(
 internal fun Clock.todayFlow(): Flow<LocalDate> = flow {
     var now = instant()
     while (true) {
-        val today = LocalDate.ofInstant(now, zone)
+        val today = now.atZone(zone).toLocalDate()
         emit(today)
         val midnight = today.plusDays(1).atStartOfDay(zone).toInstant()
         val wait = minOf(Duration.between(now, midnight), DAY_RECHECK_INTERVAL)
