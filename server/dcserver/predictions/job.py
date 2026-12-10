@@ -781,13 +781,21 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
     grid = RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1))
     entries: dict[str, Any] = {}
     failures = 0
+    errors: list[dict[str, Any]] = []  # the first failures, for the report
+
+    def failed(canyon_id: int, error: Exception) -> None:
+        nonlocal failures
+        failures += 1
+        if len(errors) < 10:
+            errors.append({"id": canyon_id, "error": repr(error)[:200]})
+
     for start in range(0, len(ready), ESTIMATE_BATCH):
         batch = []
         for canyon_id, located in ready[start:start + ESTIMATE_BATCH]:
             try:
                 batch.append(_inputs(context, canyon_id, located, now, today_utc, grid, stations[canyon_id], daily_rain, automatic))
-            except Exception:  # noqa: BLE001 - one canyon never stops the run
-                failures += 1
+            except Exception as error:  # noqa: BLE001 - one canyon never stops the run
+                failed(canyon_id, error)
         try:
             results = _run_models(context, [(inputs, today) for inputs, today, _ in batch])
         except Exception:  # noqa: BLE001
@@ -795,8 +803,8 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
             for inputs, today, _ in batch:
                 try:
                     results.extend(_run_models(context, [(inputs, today)]))
-                except Exception:  # noqa: BLE001
-                    failures += 1
+                except Exception as error:  # noqa: BLE001
+                    failed(inputs.canyon_id, error)
                     results.append(([], None, [], []))
         logged: list[Logged] = []
         shadow_logged: list[Logged] = []
@@ -813,6 +821,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
             except Exception as error:  # noqa: BLE001 - the journal never stops the estimates
                 report["journalError"] = repr(error)[:300]
     report["estimateFailures"] = failures
+    report["estimateErrors"] = errors
     report["ready"] = len(ready)
     return entries
 
