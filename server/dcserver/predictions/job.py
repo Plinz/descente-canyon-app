@@ -32,7 +32,6 @@ import sys
 import tempfile
 import time
 import urllib.error
-import urllib.request
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -58,7 +57,7 @@ from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
 from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
-from .net import Net, retrying
+from .net import Net
 
 SCHEMA = 1
 PIPELINE_DIR = Path("scripts/debits")
@@ -100,13 +99,7 @@ def default_sources(settings: Settings) -> Sources:
         return G.http_stream(url, settings.user_agent, if_modified_since=if_modified_since)
 
     def fetch_text(url: str) -> str:
-        request = urllib.request.Request(url, headers={"User-Agent": settings.user_agent})
-
-        def once() -> str:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return response.read().decode("utf-8", errors="replace")
-
-        return retrying(once)
+        return Net(settings.user_agent, {}, timeout=60).get_text(url)
 
     def post_json(url: str, body: dict) -> dict:
         return BAFU.http_post_json(url, body, settings.user_agent)

@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from .days import epoch_day
-from .net import retrying
+from .net import Net
 
 METEO_FRANCE_DAILY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_{dept}_latest-{first}-{last}_RR-T-Vent.csv.gz"
 METEO_FRANCE_HOURLY = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/H_{dept}_latest-{first}-{last}.csv.gz"
@@ -83,22 +83,17 @@ def published_since(modified: str | None, day: date) -> bool:
 
 def http_stream(url: str, user_agent: str, timeout: int = 300, if_modified_since: str | None = None):
     """The response, None for a 404, NOT_MODIFIED for a 304."""
-    headers = {"User-Agent": user_agent}
+    headers = {}
     if if_modified_since:
         headers["If-Modified-Since"] = if_modified_since
-    request = urllib.request.Request(url, headers=headers)
-
-    def once():
-        try:
-            return urllib.request.urlopen(request, timeout=timeout)
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                return None
-            if error.code == 304:
-                return NOT_MODIFIED
-            raise
-
-    return retrying(once)
+    try:
+        return Net(user_agent, {}, timeout=timeout).open(url, headers=headers)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        if error.code == 304:
+            return NOT_MODIFIED
+        raise
 
 
 def last_modified(response) -> str | None:

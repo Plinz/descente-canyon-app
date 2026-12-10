@@ -8,13 +8,12 @@ minutes late). A query answers at most 10 000 rows (refused beyond, never cut).
 from __future__ import annotations
 
 import json
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Callable
 from zoneinfo import ZoneInfo
 
 from .days import epoch_day, midnight
-from .net import retrying
+from .net import Net
 
 if TYPE_CHECKING:
     from .river_gauges import RiverGauges
@@ -28,15 +27,7 @@ PostJson = Callable[[str, dict], Any]
 
 def http_post_json(url: str, body: dict, user_agent: str, timeout: int = 120) -> dict:
     """POST a JSON body, with a few retries on rate limiting and server errors."""
-    data = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(url, data=data, method="POST",
-                                     headers={"User-Agent": user_agent, "Content-Type": "application/json"})
-
-    def once() -> dict:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
-
-    return retrying(once)
+    return json.loads(Net(user_agent, {}, timeout=timeout).get_bytes(url, body=body).decode("utf-8"))
 
 
 def utc_stamp(moment: datetime) -> str:
