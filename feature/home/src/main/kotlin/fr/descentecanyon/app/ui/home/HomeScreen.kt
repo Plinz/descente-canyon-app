@@ -47,6 +47,7 @@ import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.forumCategoryKey
 import fr.descentecanyon.app.domain.model.zoneIn
+import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.common.rememberFollowWithNotificationPermission
 import fr.descentecanyon.app.ui.common.shareOutingBackMessage
 import fr.descentecanyon.app.ui.components.CompactAppBar
@@ -207,7 +208,7 @@ fun HomeScreen(
                 }
 
                 item {
-                    HomeShortcutRow(onUsersClick = onUsersClick, onDonateClick = { openExternalUrl(context, donationUrl) })
+                    HomeShortcutRow(onUsersClick = onUsersClick, onDonateClick = { context.openUrl(donationUrl) })
                 }
 
                 item {
@@ -293,7 +294,7 @@ fun HomeScreen(
                             isDebitFilterActive = homeState.debitGeoFilter.hasActiveFilter(),
                             onClearDebitFilters = homeViewModel::clearDebitGeoFilter,
                             forumFilterCategory = homeState.forumFilter.selectedCategory(),
-                            onOpenForumCategory = { category -> openExternalUrl(context, category.forumUrl) },
+                            onOpenForumCategory = { category -> context.openUrl(category.forumUrl) },
                             onClearForumFilter = homeViewModel::clearForumCategoryFilter,
                         )
                     }
@@ -313,7 +314,7 @@ fun HomeScreen(
                                 isExternalOnly = isExternalOnly,
                                 onClick = {
                                     if (isExternalOnly) {
-                                        openExternalUrl(context, descenteCanyonCanyonUrl(debit.canyonId))
+                                        context.openUrl(descenteCanyonCanyonUrl(debit.canyonId))
                                     } else {
                                         onCanyonClick(debit.canyonId)
                                     }
@@ -335,7 +336,7 @@ fun HomeScreen(
                                 isThreadFollowed = isThreadFollowed,
                                 onClick = {
                                     val url = topic.lastMessageUrl.ifBlank { topic.topicUrl }
-                                    openExternalUrl(context, url)
+                                    context.openUrl(url)
                                 },
                                 onToggleCategoryFollow = {
                                     toggleFollowAskingPermission(isCategoryFollowed) {

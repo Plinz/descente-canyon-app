@@ -1,7 +1,6 @@
 package fr.descentecanyon.app.ui.notifications
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -50,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +77,8 @@ import fr.descentecanyon.app.ui.design.rememberDcScreenHorizontalPadding
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 fun NotificationCenterScreen(
@@ -170,7 +172,7 @@ fun NotificationCenterScreen(
                             onClick = {
                                 when (event.type) {
                                     TrackedActivityType.DEBIT -> event.canyonId?.let(onCanyonClick)
-                                    TrackedActivityType.FORUM -> event.externalUrl?.let { openExternalUrl(context, it) }
+                                    TrackedActivityType.FORUM -> event.externalUrl?.let { context.openUrl(it) }
                                 }
                             },
                         )
@@ -348,7 +350,7 @@ private fun ActivityEventCard(event: TrackedActivityEvent, onClick: () -> Unit, 
                     )
                 }
                 Text(
-                    text = formatTimestamp(event.occurredAtEpochMs),
+                    text = formatTimestamp(event.occurredAtEpochMs, LocalLocale.current.platformLocale),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textMuted,
                 )
@@ -490,10 +492,7 @@ private fun FollowRowCard(
     }
 }
 
-private fun openExternalUrl(context: Context, url: String) {
-    context.openUrl(url)
-}
-
-private fun formatTimestamp(epochMs: Long): String = Instant.ofEpochMilli(epochMs)
-    .atZone(ZoneId.systemDefault())
-    .format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+/** Date and time of an event, in the format of [locale]. */
+internal fun formatTimestamp(epochMs: Long, locale: Locale): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    .withLocale(locale)
+    .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))

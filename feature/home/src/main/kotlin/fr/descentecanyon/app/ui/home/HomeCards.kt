@@ -1,6 +1,5 @@
 package fr.descentecanyon.app.ui.home
 
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +51,6 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.ForumActiveTopic
 import fr.descentecanyon.app.domain.model.NiveauDebit
-import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.components.DebitBadge
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.components.relativeDayLabel
@@ -409,8 +407,4 @@ private fun ForumMetaChip(text: String, icon: ImageVector? = null, modifier: Mod
             )
         }
     }
-}
-
-internal fun openExternalUrl(context: Context, url: String) {
-    context.openUrl(url)
 }
