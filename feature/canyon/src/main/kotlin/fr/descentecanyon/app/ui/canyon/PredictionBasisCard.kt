@@ -26,7 +26,6 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.ui.components.debitRangeWord
 import fr.descentecanyon.app.ui.components.relativeDayPhrase
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /**
@@ -36,7 +35,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun PredictionBasisCard(predictions: CanyonDebitPredictions, modifier: Modifier = Modifier) {
-    val zone = remember(predictions.timezone) { runCatching { ZoneId.of(predictions.timezone) }.getOrDefault(ZoneId.of("UTC")) }
+    val zone = remember(predictions.timezone) { predictions.zoneId }
     val today = LocalDate.now(zone)
     val firstDate = predictions.predictions.firstOrNull()?.date ?: today
     val basis = predictions.basis

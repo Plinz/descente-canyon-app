@@ -14,7 +14,6 @@ import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
 import fr.descentecanyon.app.ui.common.toUiText
 import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -295,14 +294,14 @@ class CanyonConditionsController @Inject constructor(
     private fun CanyonDetail.reportKey(): Set<Pair<LocalDate, NiveauDebit>> = debits.mapTo(HashSet()) { it.date to it.niveau }
 
     private fun CanyonDebitPredictions.isForAnEarlierDay(): Boolean {
-        val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("UTC"))
+        val zone = zoneId
         return computedAt.atZone(zone).toLocalDate().isBefore(LocalDate.now(zone))
     }
 
     /** A report of a day before today (the reports the model reads) is newer than the last one the estimate knew. */
     private fun CanyonDebitPredictions.isBehind(detail: CanyonDetail): Boolean {
         val known = basis ?: return false
-        val today = LocalDate.now(runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("UTC")))
+        val today = LocalDate.now(zoneId)
         val newest = detail.debits.map { it.date }.filter { it.isBefore(today) }.maxOrNull() ?: return false
         return known.lastReportDate?.isBefore(newest) ?: true
     }

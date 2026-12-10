@@ -41,6 +41,7 @@ import fr.descentecanyon.app.domain.model.FlowZone
 import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.ZonePosition
 import fr.descentecanyon.app.domain.model.positionOf
+import fr.descentecanyon.app.ui.common.localizedDateFormatter
 import fr.descentecanyon.app.ui.components.debitRangeWord
 import fr.descentecanyon.app.ui.design.dcFlowTextColor
 import java.text.NumberFormat
@@ -133,7 +134,7 @@ internal fun RiverChart(flow: MeasuredRiverFlow, modifier: Modifier = Modifier, 
 
 @Composable
 private fun chartReadout(flow: MeasuredRiverFlow, point: ChartPoint, locale: Locale): String {
-    val day = DateTimeFormatter.ofPattern("EEE d MMM", locale).format(point.date)
+    val day = localizedDateFormatter(locale, "EEEdMMM").format(point.date)
     val value = formatFlow(point.flowM3s, locale)
     return when (val position = flow.zones.positionOf(point.flowM3s)) {
         is ZonePosition.Within -> stringResource(R.string.river_chart_reading_level, day, value, zoneLevelText(position.zone))
@@ -253,8 +254,8 @@ private fun chartPlot(flow: MeasuredRiverFlow, points: List<ChartPoint>, annotat
         end = end,
         labelled = labelledDays(start, end),
         frame = frame,
-        dayFormat = DateTimeFormatter.ofPattern("d MMM", locale),
-        monthFormat = DateTimeFormatter.ofPattern("MMM", locale),
+        dayFormat = localizedDateFormatter(locale, "dMMM"),
+        monthFormat = localizedDateFormatter(locale, "MMM"),
         endLabel = endLabel,
         textMeasurer = textMeasurer,
         axisStyle = axisStyle,
