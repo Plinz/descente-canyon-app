@@ -33,6 +33,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
+from ..publish import atomic_write_bytes
 from .days import epoch_day
 from .net import Net
 
@@ -267,9 +268,7 @@ class GaugeTables:
         return entry["table"]
 
     def _save(self, key: str, path: Path, entry: dict) -> None:
-        part = path.with_suffix(".part")
-        part.write_text(json.dumps(entry))
-        part.replace(path)
+        atomic_write_bytes(path, json.dumps(entry).encode("utf-8"))
         for old in self._files(key):
             if old != path:
                 old.unlink()
