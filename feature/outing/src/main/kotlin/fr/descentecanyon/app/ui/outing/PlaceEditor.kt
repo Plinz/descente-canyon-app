@@ -91,7 +91,6 @@ internal fun PlaceEditor(
     searchViewModel: PlaceSearchViewModel = hiltViewModel(key = PLACE_SEARCH_KEY),
 ) {
     val context = LocalContext.current
-    val colors = LocalDcColors.current
     val language = LocalLocale.current.platformLocale.language
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
@@ -161,33 +160,17 @@ internal fun PlaceEditor(
             containerColor = MaterialTheme.colorScheme.background,
         ) { innerPadding ->
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding()) {
-                OutlinedTextField(
-                    value = search.query,
-                    onValueChange = {
+                PlaceSearchField(
+                    search = search,
+                    onQueryChange = {
                         searchViewModel.updateQuery(it, center, language)
                         resultsShown = true
                     },
-                    placeholder = { Text(stringResource(R.string.places_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        when {
-                            search.isSearching -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-
-                            search.query.isNotEmpty() -> IconButton(onClick = searchViewModel::clear) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.places_search_clear))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
+                    onClear = searchViewModel::clear,
+                    onSearch = {
                         resultsShown = true
                         searchViewModel.searchNow(center, language)
-                    }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag(TestTags.PLACE_SEARCH),
+                    },
                 )
                 Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     MapLibreView(
@@ -237,30 +220,68 @@ internal fun PlaceEditor(
                         )
                     }
                 }
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it.take(MAX_NAME_LENGTH) },
-                        label = { Text(stringResource(R.string.places_name)) },
-                        placeholder = { Text(stringResource(R.string.places_name_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag(TestTags.PLACE_NAME),
-                    )
-                    Text(
-                        if (locationUnavailable) {
-                            stringResource(R.string.places_position_unavailable)
-                        } else {
-                            stringResource(R.string.places_map_hint, coordinatesText(center.latitude, center.longitude))
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (locationUnavailable) MaterialTheme.colorScheme.error else colors.textSecondary,
-                    )
-                }
+                PlaceNameFields(
+                    name = name,
+                    onNameChange = { name = it.take(MAX_NAME_LENGTH) },
+                    center = center,
+                    locationUnavailable = locationUnavailable,
+                )
             }
         }
+    }
+}
+
+/** The name or address looked for, with the wait of the answer or the way to clear it. */
+@Composable
+private fun PlaceSearchField(search: PlaceSearchUiState, onQueryChange: (String) -> Unit, onClear: () -> Unit, onSearch: () -> Unit) {
+    OutlinedTextField(
+        value = search.query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(R.string.places_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            when {
+                search.isSearching -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+
+                search.query.isNotEmpty() -> IconButton(onClick = onClear) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.places_search_clear))
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag(TestTags.PLACE_SEARCH),
+    )
+}
+
+/** Under the map: the name of the place, and where the pin is. */
+@Composable
+private fun PlaceNameFields(name: String, onNameChange: (String) -> Unit, center: MapCameraState, locationUnavailable: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = onNameChange,
+            label = { Text(stringResource(R.string.places_name)) },
+            placeholder = { Text(stringResource(R.string.places_name_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag(TestTags.PLACE_NAME),
+        )
+        Text(
+            if (locationUnavailable) {
+                stringResource(R.string.places_position_unavailable)
+            } else {
+                stringResource(R.string.places_map_hint, coordinatesText(center.latitude, center.longitude))
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (locationUnavailable) MaterialTheme.colorScheme.error else LocalDcColors.current.textSecondary,
+        )
     }
 }
 
