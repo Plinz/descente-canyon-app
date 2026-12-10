@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Export, import and removal of the logbook and the memos; the files are chosen by the system's picker. */
-internal class AccountDataActions(val exportJson: () -> Unit, val exportCsv: () -> Unit, val import: () -> Unit)
+internal class AccountDataActions(val exportJson: () -> Unit, val exportCsv: () -> Unit, val importFile: () -> Unit)
 
 @Composable
 internal fun rememberAccountDataActions(viewModel: MyAccountViewModel): AccountDataActions {
@@ -49,7 +49,7 @@ internal fun rememberAccountDataActions(viewModel: MyAccountViewModel): AccountD
     return AccountDataActions(
         exportJson = { exportJson.launch("descente-canyon-${LocalDate.now()}.json") },
         exportCsv = { exportCsv.launch("descente-canyon-carnet-${LocalDate.now()}.csv") },
-        import = { importFile.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream")) },
+        importFile = { importFile.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream")) },
     )
 }
 
@@ -72,7 +72,7 @@ internal fun AccountDataSection(actions: AccountDataActions, onClearData: () -> 
             icon = Icons.Default.FileUpload,
             title = stringResource(R.string.account_data_import),
             subtitle = stringResource(R.string.account_data_import_hint),
-            onClick = actions.import,
+            onClick = actions.importFile,
         )
         AccountRow(
             icon = Icons.Default.DeleteOutline,
