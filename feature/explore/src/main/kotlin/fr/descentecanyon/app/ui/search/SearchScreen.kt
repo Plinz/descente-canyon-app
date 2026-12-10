@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Hint
+import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.components.CompactAppBar
@@ -207,20 +208,25 @@ fun SearchScreen(
     }
 
     if (showSortMenu) {
-        SearchSortSheet(
-            field = uiState.criteria.sortField,
-            direction = uiState.criteria.sortDirection,
-            onFieldSelected = { field ->
-                // For a stay, distances are from its place: the position of the user is not asked.
-                if (field == SearchSortField.DISTANCE && !viewModel.isStayPick) {
-                    location.request(true)
-                } else {
-                    location.cancelDistanceSort()
-                    viewModel.onSortSelected(field)
-                }
-            },
-            onDirectionSelected = viewModel::onSortDirectionSelected,
-            onDismiss = { showSortMenu = false },
-        )
+        SearchSort(uiState.criteria, viewModel, location, onDismiss = { showSortMenu = false })
     }
+}
+
+/** The sort sheet. Sorting by distance asks for the position first, except for a stay: its distances start from its place. */
+@Composable
+private fun SearchSort(criteria: SearchCriteria, viewModel: SearchViewModel, location: SearchLocation, onDismiss: () -> Unit) {
+    SearchSortSheet(
+        field = criteria.sortField,
+        direction = criteria.sortDirection,
+        onFieldSelected = { field ->
+            if (field == SearchSortField.DISTANCE && !viewModel.isStayPick) {
+                location.request(true)
+            } else {
+                location.cancelDistanceSort()
+                viewModel.onSortSelected(field)
+            }
+        },
+        onDirectionSelected = viewModel::onSortDirectionSelected,
+        onDismiss = onDismiss,
+    )
 }
