@@ -99,6 +99,8 @@ fun CanyonSummaryCard(
 ) {
     val colors = LocalDcColors.current
     val spacing = LocalDcSpacing.current
+    // No estimate on a forbidden canyon: a flow word there would read as an invitation.
+    val shownEstimate = estimate.takeUnless { canyon.isForbidden }
     DcCard(
         onClick = onClick,
         modifier = modifier
@@ -113,7 +115,7 @@ fun CanyonSummaryCard(
                 isFavorite = isFavorite,
                 onFavoriteClick = onFavoriteClick,
                 isDescended = isDescended,
-                estimate = estimate,
+                estimate = shownEstimate,
             )
             return@DcCard
         }
@@ -164,7 +166,7 @@ fun CanyonSummaryCard(
                 )
                 info?.let { InfoLabel(it) }
             }
-            val hasBadges = plannedOn != null || estimate?.ordinalLevel != null || canyon.dernierDebit != null || isDescended
+            val hasBadges = plannedOn != null || shownEstimate?.ordinalLevel != null || canyon.dernierDebit != null || isDescended
             if (canyon.interet != null || hasBadges || onFavoriteClick != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
@@ -173,7 +175,7 @@ fun CanyonSummaryCard(
                     canyon.interet?.let { InterestStars(interest = it, showScale = false) }
                     Spacer(modifier = Modifier.weight(1f).widthIn(min = spacing.sm))
                     if (hasBadges) {
-                        CardBadges(canyon = canyon, plannedOn = plannedOn, isDescended = isDescended, estimate = estimate)
+                        CardBadges(canyon = canyon, plannedOn = plannedOn, isDescended = isDescended, estimate = shownEstimate)
                     }
                     onFavoriteClick?.let { FavoriteButton(isFavorite = isFavorite, onClick = it, size = 36.dp) }
                 }

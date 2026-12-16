@@ -753,6 +753,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="nearby_canyons_title">Canyons in der Nähe</string>
     <string name="nearby_no_recent_report">Keine aktuelle Meldung</string>
     <string name="nearby_forbidden">Verboten</string>
+    <string name="conditions_forbidden_title">Verbotene Schlucht</string>
+    <string name="conditions_forbidden_no_estimate">Keine Abflussschätzung.</string>
     <string name="nearby_canyon_description">%1$s, %2$s entfernt, %3$s</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d Canyon im Umkreis von %2$d km</item>

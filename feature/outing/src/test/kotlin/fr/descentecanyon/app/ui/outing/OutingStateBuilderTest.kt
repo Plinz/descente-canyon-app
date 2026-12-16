@@ -1,10 +1,14 @@
 package fr.descentecanyon.app.ui.outing
 
+import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonWeather
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DailyWeather
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.NextCanyon
+import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.OutingChoices
+import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
 import java.time.Clock
@@ -84,6 +88,23 @@ class OutingStateBuilderTest {
         assertEquals(reunion, OutingSources(zone = reunion, weather = forecast).zoneIn(clock))
         assertEquals(ZoneId.of("Asia/Tokyo"), OutingSources(weather = forecast).zoneIn(clock))
         assertEquals(PARIS, OutingSources(weather = forecast.copy(timezone = "nowhere")).zoneIn(clock))
+    }
+
+    @Test
+    fun `a forbidden canyon has no flow estimate`() {
+        val estimate = DailyDebitPrediction(
+            date = DAY,
+            horizonDays = 0,
+            level = PredictedDebitLevel.MEDIUM,
+            probabilities = emptyMap(),
+            highThreshold = 0.3,
+            ordinalLevel = NiveauDebit.CORRECT,
+        )
+        val predictions = CanyonDebitPredictions(timezone = "Europe/Paris", predictions = listOf(estimate), computedAt = now)
+        val forbidden = canyon.copy(canyon = canyon.canyon.copy(isForbidden = true))
+
+        assertEquals(estimate, build(choices, sources.copy(predictions = predictions)).estimate)
+        assertNull(build(choices, sources.copy(canyon = forbidden, predictions = predictions)).estimate)
     }
 
     private fun build(choices: OutingChoices?, sources: OutingSources) = buildOutingState(42, choices, sources, clock)

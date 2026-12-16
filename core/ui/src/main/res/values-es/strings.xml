@@ -764,6 +764,8 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="nearby_canyons_title">Barrancos cercanos</string>
     <string name="nearby_no_recent_report">Sin aviso reciente</string>
     <string name="nearby_forbidden">Prohibido</string>
+    <string name="conditions_forbidden_title">Barranco prohibido</string>
+    <string name="conditions_forbidden_no_estimate">Sin estimación de caudal.</string>
     <string name="nearby_canyon_description">%1$s, a %2$s, %3$s</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d barranco a menos de %2$d km</item>

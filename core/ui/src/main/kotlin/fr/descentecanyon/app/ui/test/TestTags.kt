@@ -37,6 +37,7 @@ object TestTags {
     const val DETAIL_TOPO_MAP = "detail_topo_map"
     const val DETAIL_LATEST_DEBIT = "detail_latest_debit"
     const val DETAIL_CONDITIONS_ALERTS = "detail_conditions_alerts"
+    const val DETAIL_FORBIDDEN_ESTIMATE = "detail_forbidden_estimate"
     const val DETAIL_CONDITIONS_ESTIMATE = "detail_conditions_estimate"
     const val DETAIL_CONDITIONS_RIVER = "detail_conditions_river"
     const val DETAIL_CONDITIONS_WEATHER = "detail_conditions_weather"

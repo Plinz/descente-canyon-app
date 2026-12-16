@@ -764,6 +764,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="nearby_canyons_title">Canyons à proximité</string>
     <string name="nearby_no_recent_report">Pas de débit récent</string>
     <string name="nearby_forbidden">Interdit</string>
+    <string name="conditions_forbidden_title">Canyon interdit</string>
+    <string name="conditions_forbidden_no_estimate">Pas d\'estimation de débit.</string>
     <string name="nearby_canyon_description">%1$s, à %2$s, %3$s</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d canyon à moins de %2$d km</item>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
@@ -99,7 +100,11 @@ internal fun LazyListScope.conditionsItems(
     onNearbyCanyonClick: (Int) -> Unit,
 ) {
     item(key = "alerts") { ConditionsAlerts(data) }
-    if (data.hasEstimate) {
+    if (data.hasEstimate && data.detail.canyon.isForbidden) {
+        item(key = "forbidden") {
+            ForbiddenEstimateCard(isRegulated = data.predictions?.flowRegulation == FlowRegulation.REGULATED)
+        }
+    } else if (data.hasEstimate) {
         item(key = "prediction") {
             CanyonDebitPredictionCard(
                 predictions = data.predictions,
@@ -118,6 +123,39 @@ internal fun LazyListScope.conditionsItems(
     if (nearbyCanyons.isNotEmpty()) {
         item(key = "nearby") {
             NearbyCanyonsSection(nearby = nearbyCanyons, estimates = nearbyEstimates, onCanyonClick = onNearbyCanyonClick)
+        }
+    }
+}
+
+/** In the place of the flow estimate on a forbidden canyon; what is measured stays below. */
+@Composable
+private fun ForbiddenEstimateCard(isRegulated: Boolean) {
+    val error = MaterialTheme.colorScheme.error
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag(TestTags.DETAIL_FORBIDDEN_ESTIMATE),
+        shape = MaterialTheme.shapes.medium,
+        color = error.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, error.copy(alpha = 0.55f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Default.Block, contentDescription = null, tint = error)
+            Column {
+                Text(
+                    text = stringResource(R.string.conditions_forbidden_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = error,
+                )
+                Text(stringResource(R.string.conditions_forbidden_no_estimate), style = MaterialTheme.typography.bodyMedium)
+                // Said by the estimate card elsewhere, and still true of the river measured below.
+                if (isRegulated) Text(stringResource(R.string.conditions_regulated_short), style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
