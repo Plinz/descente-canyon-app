@@ -139,17 +139,19 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="search_filter_favorites">Favoritos</string>
     <string name="search_filter_option_no_results">No hay resultados en esta lista</string>
     <string name="search_filters">Filtros</string>
-    <string name="search_filters_none">Sin filtros</string>
     <string name="search_filters_title">Filtros avanzados</string>
     <string name="search_filters_show_results">Ver resultados</string>
     <string name="search_clear_filters">Restablecer</string>
     <string name="search_broad_results_hint">Introduce al menos 2 caracteres o aplica un filtro para mostrar los barrancos.</string>
+    <string name="search_zone_start_hint">Busca por nombre o empieza por una zona.</string>
+    <string name="search_zone_choose">Elegir una zona</string>
     <string name="search_catalog_loading_idle">El catálogo local se está preparando. Ya puedes introducir un barranco.</string>
     <string name="search_catalog_loading_with_query">La búsqueda está lista. Los resultados aparecerán en cuanto se cargue el catálogo local.</string>
     <string name="search_filter_cotation">Graduación</string>
     <string name="search_filter_vertical">Verticalidad</string>
     <string name="search_filter_aquatic">Acuático</string>
     <string name="search_filter_engagement">Compromiso</string>
+    <string name="search_filter_flow_level">Nivel</string>
     <string name="search_filter_min">Mín.</string>
     <string name="search_filter_max">Máx.</string>
     <string name="search_filter_any">Indiferente</string>
@@ -632,6 +634,11 @@ Busca un barranco y añádelo a tus favoritos.</string>
         <item quantity="one">%1$d barranco en el catálogo</item>
         <item quantity="many">%1$,d barrancos en el catálogo</item>
         <item quantity="other">%1$,d barrancos en el catálogo</item>
+    </plurals>
+    <plurals name="zone_canyon_count">
+        <item quantity="one">%1$,d barranco</item>
+        <item quantity="many">%1$,d barrancos</item>
+        <item quantity="other">%1$,d barrancos</item>
     </plurals>
     <string name="favorite_removed">«%1$s» quitado de favoritos</string>
     <string name="undo">Deshacer</string>

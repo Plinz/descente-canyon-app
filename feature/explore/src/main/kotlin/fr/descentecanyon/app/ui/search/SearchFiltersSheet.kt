@@ -134,14 +134,18 @@ fun SearchFiltersSheet(
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.textSecondary,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SearchCriteria.MAX_DISTANCES_KM.forEach { km ->
-                            FilterChip(
-                                selected = criteria.maxDistanceKm == km,
-                                onClick = { onCriteriaChanged(criteria.copy(maxDistanceKm = km.takeIf { criteria.maxDistanceKm != it })) },
-                                label = { Text(stringResource(R.string.search_distance_km, km)) },
-                                modifier = Modifier.testTag(TestTags.searchDistance(km)),
-                            )
+                    CompactTouchTargets {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SearchCriteria.MAX_DISTANCES_KM.forEach { km ->
+                                FilterChip(
+                                    selected = criteria.maxDistanceKm == km,
+                                    onClick = {
+                                        onCriteriaChanged(criteria.copy(maxDistanceKm = km.takeIf { criteria.maxDistanceKm != it }))
+                                    },
+                                    label = { Text(stringResource(R.string.search_distance_km, km)) },
+                                    modifier = Modifier.testTag(TestTags.searchDistance(km)),
+                                )
+                            }
                         }
                     }
                 }
@@ -155,27 +159,18 @@ fun SearchFiltersSheet(
             )
 
             FilterSection(title = stringResource(R.string.search_filter_cotation)) {
-                RangeDropdownRow(
-                    label = stringResource(R.string.search_filter_vertical),
-                    range = criteria.verticalRange,
-                    options = (1..7).toList(),
-                    optionLabel = { "V$it" },
-                    onRangeChanged = { onCriteriaChanged(criteria.copy(verticalRange = it)) },
-                )
-                RangeDropdownRow(
-                    label = stringResource(R.string.search_filter_aquatic),
-                    range = criteria.aquaticRange,
-                    options = (1..7).toList(),
-                    optionLabel = { "A$it" },
-                    onRangeChanged = { onCriteriaChanged(criteria.copy(aquaticRange = it)) },
-                )
-                RangeDropdownRow(
-                    label = stringResource(R.string.search_filter_engagement),
-                    range = criteria.engagementRange,
-                    options = (1..6).toList(),
-                    optionLabel = { CotationRating.engagementLabel(it) },
-                    onRangeChanged = { onCriteriaChanged(criteria.copy(engagementRange = it)) },
-                )
+                CotationSlider(stringResource(R.string.search_filter_vertical), criteria.verticalRange, 7, { "V$it" }) {
+                    onCriteriaChanged(criteria.copy(verticalRange = it))
+                }
+                CotationSlider(stringResource(R.string.search_filter_aquatic), criteria.aquaticRange, 7, { "A$it" }) {
+                    onCriteriaChanged(criteria.copy(aquaticRange = it))
+                }
+                CotationSlider(
+                    stringResource(R.string.search_filter_engagement),
+                    criteria.engagementRange,
+                    6,
+                    CotationRating::engagementLabel,
+                ) { onCriteriaChanged(criteria.copy(engagementRange = it)) }
                 TextButton(onClick = { showCotationGuide = true }) { Text(stringResource(R.string.cotation_guide_title)) }
             }
 
@@ -187,34 +182,36 @@ fun SearchFiltersSheet(
                     optionLabel = { if (it % 1f == 0f) it.toInt().toString() else String.format(Locale.getDefault(), "%.1f", it) },
                     onSelected = { onCriteriaChanged(criteria.copy(interestMin = it)) },
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = criteria.favoritesOnly,
-                        onClick = { onCriteriaChanged(criteria.copy(favoritesOnly = !criteria.favoritesOnly)) },
-                        label = { Text(stringResource(R.string.search_filter_favorites)) },
-                    )
-                    LogbookFilterChip(
-                        criteria,
-                        LogbookFilter.DESCENDED,
-                        stringResource(R.string.search_filter_descended),
-                        onCriteriaChanged,
-                    )
-                    LogbookFilterChip(
-                        criteria,
-                        LogbookFilter.NOT_DESCENDED,
-                        stringResource(R.string.search_filter_not_descended),
-                        onCriteriaChanged,
-                    )
-                    FilterChip(
-                        selected = criteria.regulationOnly,
-                        onClick = { onCriteriaChanged(criteria.copy(regulationOnly = !criteria.regulationOnly)) },
-                        label = { Text(stringResource(R.string.search_filter_regulated_only)) },
-                    )
-                    FilterChip(
-                        selected = criteria.shuttleOnly,
-                        onClick = { onCriteriaChanged(criteria.copy(shuttleOnly = !criteria.shuttleOnly)) },
-                        label = { Text(stringResource(R.string.search_filter_shuttle_only)) },
-                    )
+                CompactTouchTargets {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = criteria.favoritesOnly,
+                            onClick = { onCriteriaChanged(criteria.copy(favoritesOnly = !criteria.favoritesOnly)) },
+                            label = { Text(stringResource(R.string.search_filter_favorites)) },
+                        )
+                        LogbookFilterChip(
+                            criteria,
+                            LogbookFilter.DESCENDED,
+                            stringResource(R.string.search_filter_descended),
+                            onCriteriaChanged,
+                        )
+                        LogbookFilterChip(
+                            criteria,
+                            LogbookFilter.NOT_DESCENDED,
+                            stringResource(R.string.search_filter_not_descended),
+                            onCriteriaChanged,
+                        )
+                        FilterChip(
+                            selected = criteria.regulationOnly,
+                            onClick = { onCriteriaChanged(criteria.copy(regulationOnly = !criteria.regulationOnly)) },
+                            label = { Text(stringResource(R.string.search_filter_regulated_only)) },
+                        )
+                        FilterChip(
+                            selected = criteria.shuttleOnly,
+                            onClick = { onCriteriaChanged(criteria.copy(shuttleOnly = !criteria.shuttleOnly)) },
+                            label = { Text(stringResource(R.string.search_filter_shuttle_only)) },
+                        )
+                    }
                 }
             }
 
@@ -269,14 +266,16 @@ private fun PredictedFlowSection(
     FilterSection(title = stringResource(R.string.search_filter_flow_title)) {
         val offset = day.dayOffset
         if (offset != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ESTIMATE_DAY_LABELS.forEachIndexed { index, label ->
-                    FilterChip(
-                        selected = offset == index,
-                        onClick = { onDaySelected(index) },
-                        label = { Text(stringResource(label)) },
-                        modifier = Modifier.testTag(TestTags.searchFlowDay(index)),
-                    )
+            CompactTouchTargets {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ESTIMATE_DAY_LABELS.forEachIndexed { index, label ->
+                        FilterChip(
+                            selected = offset == index,
+                            onClick = { onDaySelected(index) },
+                            label = { Text(stringResource(label)) },
+                            modifier = Modifier.testTag(TestTags.searchFlowDay(index)),
+                        )
+                    }
                 }
             }
         } else {
@@ -294,29 +293,16 @@ private fun PredictedFlowSection(
             }
         }
         val levelLabels = ORDINAL_DEBIT_LEVELS.associateWith { debitLevelShortLabel(it) }
-        val min = criteria.predictedFlowMin
-        val max = criteria.predictedFlowMax
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Each end offers only the levels on its side of the other one.
-            ValueDropdownField(
-                label = stringResource(R.string.search_filter_min),
-                selected = min,
-                options = ORDINAL_DEBIT_LEVELS.filter { max == null || it.ordinal <= max.ordinal },
-                optionLabel = levelLabels::getValue,
-                enabled = day.isEstimated || criteria.hasPredictedFlowFilter,
-                modifier = Modifier.weight(1f).testTag(TestTags.SEARCH_FLOW_MIN),
-                onSelected = { onCriteriaChanged(criteria.copy(predictedFlowMin = it)) },
-            )
-            ValueDropdownField(
-                label = stringResource(R.string.search_filter_max),
-                selected = max,
-                options = ORDINAL_DEBIT_LEVELS.filter { min == null || it.ordinal >= min.ordinal },
-                optionLabel = levelLabels::getValue,
-                enabled = day.isEstimated || criteria.hasPredictedFlowFilter,
-                modifier = Modifier.weight(1f).testTag(TestTags.SEARCH_FLOW_MAX),
-                onSelected = { onCriteriaChanged(criteria.copy(predictedFlowMax = it)) },
-            )
-        }
+        RangeSliderRow(
+            label = stringResource(R.string.search_filter_flow_level),
+            stops = ORDINAL_DEBIT_LEVELS,
+            min = criteria.predictedFlowMin,
+            max = criteria.predictedFlowMax,
+            format = levelLabels::getValue,
+            onChange = { from, to -> onCriteriaChanged(criteria.copy(predictedFlowMin = from, predictedFlowMax = to)) },
+            enabled = day.isEstimated || criteria.hasPredictedFlowFilter,
+            modifier = Modifier.testTag(TestTags.SEARCH_FLOW_RANGE),
+        )
         Text(
             stringResource(R.string.search_filter_flow_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -326,6 +312,25 @@ private fun PredictedFlowSection(
 }
 
 private val ESTIMATE_DAY_LABELS = listOf(R.string.prediction_today, R.string.prediction_tomorrow, R.string.prediction_day_after_tomorrow)
+
+/** A cotation from 1 to [highest]. */
+@Composable
+private fun CotationSlider(
+    label: String,
+    range: IntRangeFilter,
+    highest: Int,
+    format: (Int) -> String,
+    onChange: (IntRangeFilter) -> Unit,
+) {
+    RangeSliderRow(
+        label = label,
+        stops = (1..highest).toList(),
+        min = range.min,
+        max = range.max,
+        format = format,
+        onChange = { from, to -> onChange(IntRangeFilter(min = from, max = to)) },
+    )
+}
 
 /** One of the two logbook choices; a second tap goes back to every canyon. */
 @Composable
@@ -351,37 +356,6 @@ private fun FilterSection(title: String, content: @Composable () -> Unit) {
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium, color = LocalDcColors.current.textPrimary)
             content()
-        }
-    }
-}
-
-@Composable
-private fun RangeDropdownRow(
-    label: String,
-    range: IntRangeFilter,
-    options: List<Int>,
-    optionLabel: (Int) -> String,
-    onRangeChanged: (IntRangeFilter) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ValueDropdownField(
-                label = stringResource(R.string.search_filter_min),
-                selected = range.min,
-                options = options,
-                optionLabel = optionLabel,
-                modifier = Modifier.weight(1f),
-                onSelected = { onRangeChanged(range.copy(min = it)) },
-            )
-            ValueDropdownField(
-                label = stringResource(R.string.search_filter_max),
-                selected = range.max,
-                options = options,
-                optionLabel = optionLabel,
-                modifier = Modifier.weight(1f),
-                onSelected = { onRangeChanged(range.copy(max = it)) },
-            )
         }
     }
 }

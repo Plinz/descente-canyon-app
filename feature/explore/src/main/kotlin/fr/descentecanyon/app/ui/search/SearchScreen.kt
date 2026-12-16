@@ -185,6 +185,9 @@ fun SearchScreen(
                     onClearPredictedFlow = viewModel::clearPredictedFlow,
                     onClearRecentCanyons = viewModel::clearRecentCanyons,
                     onSelectEstimateDay = viewModel::selectEstimateDay,
+                    onZoneSelected = { country, subdivision ->
+                        viewModel.onCriteriaChanged(uiState.criteria.copy(selectedCountry = country, selectedDepartment = subdivision))
+                    },
                 ),
                 contentPadding = contentPadding,
                 modifier = Modifier.fillMaxWidth().weight(1f),

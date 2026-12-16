@@ -3,12 +3,12 @@ package fr.descentecanyon.app.ui.search
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,22 +50,22 @@ import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.test.TestTags
 
+/** The filters and sort buttons: one line each. [leadingDescription] names a button whose text is only a value. */
 @Composable
 internal fun SearchControlButton(
-    title: String,
-    value: String,
+    text: String,
     leadingIcon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingIcon: ImageVector = Icons.Default.ExpandMore,
     active: Boolean = false,
+    leadingDescription: String? = null,
 ) {
     val dcColors = LocalDcColors.current
-    val shapes = LocalDcShapes.current
     Surface(
         onClick = onClick,
-        modifier = modifier.height(62.dp),
-        shape = shapes.lg,
+        modifier = modifier.heightIn(min = 40.dp),
+        shape = LocalDcShapes.current.pill,
         color = if (active) dcColors.water.copy(alpha = 0.16f) else dcColors.surfaceBase,
         contentColor = dcColors.textPrimary,
         tonalElevation = 0.dp,
@@ -78,35 +78,28 @@ internal fun SearchControlButton(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = leadingIcon,
-                contentDescription = null,
+                contentDescription = leadingDescription,
+                modifier = Modifier.size(18.dp),
                 tint = if (active) dcColors.primaryAction else dcColors.textMuted,
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = dcColors.textMuted,
-                    maxLines = 1,
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = dcColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 imageVector = trailingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
                 tint = if (active) dcColors.primaryAction else dcColors.textMuted,
             )
         }

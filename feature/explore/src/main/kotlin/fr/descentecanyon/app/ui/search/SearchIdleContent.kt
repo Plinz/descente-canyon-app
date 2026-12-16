@@ -1,6 +1,7 @@
 package fr.descentecanyon.app.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.SearchCriteria
+import fr.descentecanyon.app.domain.model.ZoneCountry
 import fr.descentecanyon.app.domain.model.toSummary
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
 import fr.descentecanyon.app.ui.design.DcSectionHeader
@@ -48,7 +50,11 @@ internal fun SearchIdleContent(
     /** Lists the canyons by distance from the position, asked for if needed. */
     onAroundMe: (() -> Unit)? = null,
     isLocating: Boolean = false,
+    zones: List<ZoneCountry> = emptyList(),
+    onZoneSelected: (String?, String?) -> Unit = { _, _ -> },
 ) {
+    // A first visit: no canyon to show yet, so the countries to start from.
+    val startFromZones = zones.isNotEmpty() && favorites.isEmpty() && nearby.isEmpty() && recentCanyons.isEmpty()
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(bottom = bottomPadding),
@@ -56,11 +62,21 @@ internal fun SearchIdleContent(
     ) {
         item {
             Text(
-                text = stringResource(R.string.search_broad_results_hint),
+                text = stringResource(
+                    if (startFromZones) R.string.search_zone_start_hint else R.string.search_broad_results_hint,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
+        }
+        if (startFromZones) {
+            item(key = "zones") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    onAroundMe?.let { AroundMeButton(onClick = it, isLocating = isLocating, hasNearby = false) }
+                    SearchZoneTiles(zones, onZoneSelected)
+                }
+            }
         }
         // An outing to prepare: most often one of the user's favorites.
         if (favorites.isNotEmpty()) {
@@ -96,7 +112,7 @@ internal fun SearchIdleContent(
                 )
             }
         }
-        onAroundMe?.let { onClick ->
+        onAroundMe?.takeUnless { startFromZones }?.let { onClick ->
             item(key = "around-me") {
                 AroundMeButton(onClick = onClick, isLocating = isLocating, hasNearby = nearby.isNotEmpty())
             }

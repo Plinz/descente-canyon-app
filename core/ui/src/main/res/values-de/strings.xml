@@ -139,17 +139,19 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="search_filter_favorites">Favoriten</string>
     <string name="search_filter_option_no_results">Keine Ergebnisse in dieser Liste</string>
     <string name="search_filters">Filter</string>
-    <string name="search_filters_none">Keine Filter</string>
     <string name="search_filters_title">Erweiterte Filter</string>
     <string name="search_filters_show_results">Ergebnisse anzeigen</string>
     <string name="search_clear_filters">Zurücksetzen</string>
     <string name="search_broad_results_hint">Gib mindestens 2 Zeichen ein oder wende einen Filter an, um Canyons anzuzeigen.</string>
+    <string name="search_zone_start_hint">Suche nach Namen oder starte mit einer Region.</string>
+    <string name="search_zone_choose">Region wählen</string>
     <string name="search_catalog_loading_idle">Der lokale Katalog wird vorbereitet. Du kannst bereits einen Canyon eingeben.</string>
     <string name="search_catalog_loading_with_query">Die Suche ist bereit. Ergebnisse erscheinen, sobald der lokale Katalog geladen ist.</string>
     <string name="search_filter_cotation">Schwierigkeit</string>
     <string name="search_filter_vertical">Vertikalität</string>
     <string name="search_filter_aquatic">Wassercharakter</string>
     <string name="search_filter_engagement">Ernsthaftigkeit</string>
+    <string name="search_filter_flow_level">Wasserstand</string>
     <string name="search_filter_min">Min.</string>
     <string name="search_filter_max">Max.</string>
     <string name="search_filter_any">Beliebig</string>
@@ -622,6 +624,10 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <plurals name="search_catalog_count">
         <item quantity="one">%1$d Canyon im Katalog</item>
         <item quantity="other">%1$,d Canyons im Katalog</item>
+    </plurals>
+    <plurals name="zone_canyon_count">
+        <item quantity="one">%1$,d Canyon</item>
+        <item quantity="other">%1$,d Canyons</item>
     </plurals>
     <string name="favorite_removed">„%1$s“ aus den Favoriten entfernt</string>
     <string name="undo">Rückgängig</string>

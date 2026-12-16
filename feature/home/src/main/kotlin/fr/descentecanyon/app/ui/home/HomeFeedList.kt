@@ -105,16 +105,12 @@ internal fun LazyListScope.homeFeedControlItems(
         HomeFeedHeader(
             selectedFeed = selectedFeed,
             onRefresh = onRefresh,
+            filter = if (selectedFeed == HomeFeedType.DEBITS) {
+                { HomeDebitZoneFilter(filterState = state.debitGeoFilter, onZoneSelected = onZoneSelected) }
+            } else {
+                null
+            },
         )
-    }
-
-    if (selectedFeed == HomeFeedType.DEBITS) {
-        item {
-            HomeDebitZoneFilter(
-                filterState = state.debitGeoFilter,
-                onZoneSelected = onZoneSelected,
-            )
-        }
     }
 
     if (selectedFeed == HomeFeedType.FORUM) {
