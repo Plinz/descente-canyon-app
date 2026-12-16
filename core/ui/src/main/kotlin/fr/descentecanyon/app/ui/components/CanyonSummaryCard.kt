@@ -1,11 +1,14 @@
 package fr.descentecanyon.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.filled.CloudDownload
@@ -44,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -55,16 +60,14 @@ import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
+import fr.descentecanyon.app.ui.design.DcDarkColors
 import fr.descentecanyon.app.ui.design.DcFlowBadge
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
-import fr.descentecanyon.app.ui.design.dcFlowColor
+import fr.descentecanyon.app.ui.design.dcFlowTextColor
+import fr.descentecanyon.app.ui.design.gradeColor
 import fr.descentecanyon.app.ui.test.TestTags
-import fr.descentecanyon.app.ui.theme.CotationDifficile
-import fr.descentecanyon.app.ui.theme.CotationFacile
-import fr.descentecanyon.app.ui.theme.CotationMoyen
-import fr.descentecanyon.app.ui.theme.CotationTresDifficile
 import java.time.LocalDate
 import java.util.Locale
 
@@ -262,26 +265,24 @@ fun EstimateThenReport(estimate: DailyDebitPrediction?, modifier: Modifier = Mod
 
 /**
  * The flow estimate of the day: what the canyon page shows (the level, or the range when the model
- * hesitates, in the colour of its higher end) after a chart mark, lighter than a reported flow so
- * that the two are not mixed up.
- * A flood is the solid black pill of a reported one, its mark aside: black on black, the dark
- * theme would not show it.
+ * hesitates, in the colour of its higher end) after a chart mark, only outlined where a reported
+ * flow is solid so that the two are not mixed up.
+ * A flood takes the colour of the text: black on black, the dark theme would not show it.
  */
 @Composable
 private fun EstimateBadge(estimate: DailyDebitPrediction, text: EstimateText) {
     val level = estimate.ordinalLevel ?: return
     // A range takes the colour of its higher end, as on the canyon page.
     val colorLevel = estimate.shownColorLevel() ?: level
-    val color = dcFlowColor(colorLevel)
-    val isFlood = colorLevel == NiveauDebit.CRUE
+    val color = dcFlowTextColor(colorLevel)
     val shown = estimate.likelyRange()?.let { debitRangeLabel(it) } ?: debitLevelShortLabel(level)
     val description = stringResource(R.string.outing_conditions_estimate, shown)
     Surface(
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         shape = LocalDcShapes.current.pill,
-        color = if (isFlood) color else color.copy(alpha = 0.07f),
-        contentColor = if (isFlood) Color.White else color,
-        border = BorderStroke(1.dp, if (isFlood) Color.White.copy(alpha = 0.55f) else color.copy(alpha = 0.55f)),
+        color = Color.Transparent,
+        contentColor = color,
+        border = BorderStroke(1.5.dp, color),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -489,8 +490,10 @@ private fun SummaryIconBadge(
 }
 
 /**
- * The cotation; with [onClick], it opens its explanation and shows an info mark. [onPhoto] draws it
- * over a picture: light text on a dark pill, the colour of the level kept as its outline.
+ * The cotation: a square tag, unlike the flow pills, with the colour of its verticality in a block
+ * at its start and its text in the neutral colour, readable whatever the level. With [onClick], it
+ * opens its explanation and shows an info mark. [onPhoto] draws it over a picture: light text on a
+ * dark tag, with the colours of the dark theme.
  */
 @Composable
 fun CotationBadge(
@@ -500,31 +503,38 @@ fun CotationBadge(
     onPhoto: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val color = when (cotation.trim().lowercase().removePrefix("v").firstOrNull()) {
-        '1', '2' -> CotationFacile
-
-        '3' -> CotationMoyen
-
-        '4' -> CotationDifficile
-
-        // v7 exists (Trou de Fer, Cap Blanc): the hardest colour, not the one of an unknown cotation.
-        '5', '6', '7' -> CotationTresDifficile
-
-        else -> MaterialTheme.colorScheme.outline
-    }
+    val colors = LocalDcColors.current
+    val scale = if (onPhoto) DcDarkColors else colors
+    val block = scale.gradeColor(cotation) ?: scale.textMuted
+    val textColor = if (onPhoto) Color.White else colors.textPrimary
     val textStyle = if (large) {
         MaterialTheme.typography.titleLarge
     } else {
         MaterialTheme.typography.labelLarge
     }
-    SummaryBadge(
-        text = cotation,
-        color = color,
-        textStyle = textStyle,
-        modifier = modifier,
-        onPhoto = onPhoto,
-        onClick = onClick,
-    )
+    val content: @Composable () -> Unit = {
+        Row(modifier = Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(6.dp).fillMaxHeight().background(block))
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(text = cotation, style = textStyle, fontWeight = FontWeight.Bold, color = textColor)
+                if (onClick != null) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, tint = textColor, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+    val shape = RoundedCornerShape(6.dp)
+    val background = if (onPhoto) Color.Black.copy(alpha = 0.6f) else Color.Transparent
+    val border = BorderStroke(1.dp, if (onPhoto) Color.White.copy(alpha = 0.6f) else colors.textMuted.copy(alpha = 0.55f))
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = background, border = border, content = content)
+    } else {
+        Surface(modifier = modifier, shape = shape, color = background, border = border, content = content)
+    }
 }
 
 @Composable
@@ -544,41 +554,21 @@ fun ForbiddenBadge(modifier: Modifier = Modifier, large: Boolean = false, onPhot
 }
 
 @Composable
-private fun SummaryBadge(
-    text: String,
-    color: Color,
-    textStyle: androidx.compose.ui.text.TextStyle,
-    modifier: Modifier = Modifier,
-    onPhoto: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
+private fun SummaryBadge(text: String, color: Color, textStyle: TextStyle, modifier: Modifier = Modifier, onPhoto: Boolean = false) {
     // A tinted pill disappears on a dark or busy photo: there the text is light on a dark pill.
-    val textColor = if (onPhoto) Color.White else color
-    val content: @Composable () -> Unit = {
-        Row(
+    Card(
+        modifier = modifier,
+        shape = LocalDcShapes.current.pill,
+        colors = CardDefaults.cardColors(containerColor = if (onPhoto) Color.Black.copy(alpha = 0.6f) else color.copy(alpha = 0.12f)),
+        border = if (onPhoto) BorderStroke(2.dp, color) else BorderStroke(1.dp, color.copy(alpha = 0.34f)),
+    ) {
+        Text(
+            text = text,
+            style = textStyle,
+            fontWeight = FontWeight.Bold,
+            color = if (onPhoto) Color.White else color,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(text = text, style = textStyle, fontWeight = FontWeight.Bold, color = textColor)
-            if (onClick != null) {
-                Icon(Icons.Outlined.Info, contentDescription = null, tint = textColor, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-    val shape = LocalDcShapes.current.pill
-    val colors = CardDefaults.cardColors(containerColor = if (onPhoto) Color.Black.copy(alpha = 0.6f) else color.copy(alpha = 0.12f))
-    val border = if (onPhoto) BorderStroke(2.dp, color) else BorderStroke(1.dp, color.copy(alpha = 0.34f))
-    if (onClick != null) {
-        Card(
-            onClick = onClick,
-            modifier = modifier,
-            shape = shape,
-            colors = colors,
-            border = border,
-        ) { content() }
-    } else {
-        Card(modifier = modifier, shape = shape, colors = colors, border = border) { content() }
+        )
     }
 }
 

@@ -44,6 +44,12 @@ data class DcColors(
     val flowVeryHigh: Color,
     val flowFlood: Color,
     val flowUnknown: Color,
+    /** The grade scale, by the verticality figure: v1-v2, v3, v4, v5, then v6-v7. */
+    val gradeEasy: Color,
+    val gradeModerate: Color,
+    val gradeHard: Color,
+    val gradeVeryHard: Color,
+    val gradeExtreme: Color,
 )
 
 val DcDarkColors = DcColors(
@@ -86,6 +92,13 @@ val DcDarkColors = DcColors(
     flowVeryHigh = Color(0xFFFF7A7A),
     flowFlood = Color(0xFF0B0B0D),
     flowUnknown = Color(0xFFA0AAAF),
+    // A heat scale, read in order: green, yellow, orange, red, dark red. It is a block next to the
+    // grade, which stays written.
+    gradeEasy = Color(0xFF66BB6A),
+    gradeModerate = Color(0xFFFFD54F),
+    gradeHard = Color(0xFFFF9800),
+    gradeVeryHard = Color(0xFFF44336),
+    gradeExtreme = Color(0xFFAD1F1F),
 )
 
 val DcLightColors = DcColors(
@@ -127,7 +140,28 @@ val DcLightColors = DcColors(
     flowVeryHigh = Color(0xFFB00016),
     flowFlood = Color(0xFF111111),
     flowUnknown = Color(0xFF555B5E),
+    gradeEasy = Color(0xFF2E9E3F),
+    gradeModerate = Color(0xFFF2C200),
+    gradeHard = Color(0xFFF57C00),
+    gradeVeryHard = Color(0xFFD32F2F),
+    gradeExtreme = Color(0xFF7F0F0F),
 )
+
+/** The colour of a "v3a3III" grade on the heat scale, null when it gives no verticality. */
+fun DcColors.gradeColor(cotation: String): Color? = when (cotation.trim().lowercase().removePrefix("v").firstOrNull()) {
+    '1', '2' -> gradeEasy
+
+    '3' -> gradeModerate
+
+    '4' -> gradeHard
+
+    '5' -> gradeVeryHard
+
+    // v7 exists (Trou de Fer, Cap Blanc): the hardest colour, not the one of an unknown grade.
+    '6', '7' -> gradeExtreme
+
+    else -> null
+}
 
 /**
  * Every role is mapped: the ones left out keep Material's purple-grey defaults, which showed in

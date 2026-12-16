@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -199,16 +200,17 @@ fun DcMetricTile(label: String, value: String, modifier: Modifier = Modifier, un
     }
 }
 
+/** A flow level someone reported: a solid pill, where an estimate of the model is only outlined. */
 @Composable
 fun DcFlowBadge(niveau: NiveauDebit, modifier: Modifier = Modifier, compact: Boolean = true, label: String) {
     val color = dcFlowColor(niveau)
-    val isFlood = niveau == NiveauDebit.CRUE
     Surface(
         modifier = modifier,
         shape = LocalDcShapes.current.pill,
-        color = if (isFlood) color else color.copy(alpha = 0.16f),
-        contentColor = if (isFlood) Color.White else color,
-        border = BorderStroke(1.dp, if (isFlood) Color.White.copy(alpha = 0.55f) else color.copy(alpha = 0.42f)),
+        color = color,
+        contentColor = dcContentColorOn(color),
+        // The black of a flood would vanish on the dark theme's cards without a light edge.
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)).takeIf { niveau == NiveauDebit.CRUE },
     ) {
         Text(
             text = label,
@@ -219,6 +221,12 @@ fun DcFlowBadge(niveau: NiveauDebit, modifier: Modifier = Modifier, compact: Boo
         )
     }
 }
+
+/** Text on a solid [fill]: white or near black, whichever contrasts more. */
+internal fun dcContentColorOn(fill: Color): Color = if (fill.luminance() > EQUAL_CONTRAST_LUMINANCE) Color(0xFF0B0B0D) else Color.White
+
+/** The luminance at which black and white text contrast equally with a fill. */
+private const val EQUAL_CONTRAST_LUMINANCE = 0.179f
 
 /**
  * A flow level written in its colour on a card: [dcFlowColor], but the flood black, unreadable on
