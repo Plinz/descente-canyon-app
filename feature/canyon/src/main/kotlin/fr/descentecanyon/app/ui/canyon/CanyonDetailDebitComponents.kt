@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -29,46 +30,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.Debit
-import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.components.DebitBadge
-import fr.descentecanyon.app.ui.components.debitLevelColor
-import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
+import fr.descentecanyon.app.ui.design.dcFlowTextColor
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun DebitListItem(
-    debit: Debit,
-    isLatest: Boolean = false,
-    onAuthorClick: ((String) -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
+internal fun DebitListItem(debit: Debit, onAuthorClick: ((String) -> Unit)? = null, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable(debit.id) { mutableStateOf(false) }
-    val bgColor = debitLevelColor(debit.niveau)
     val colorScheme = MaterialTheme.colorScheme
-    val dcColors = LocalDcColors.current
-    val isCrue = debit.niveau == NiveauDebit.CRUE
-    val primaryTextColor = if (isCrue) Color.White else colorScheme.onSurface
-    val secondaryTextColor = if (isCrue) Color.White.copy(alpha = 0.78f) else colorScheme.onSurfaceVariant
+    val primaryTextColor = colorScheme.onSurface
+    val secondaryTextColor = colorScheme.onSurfaceVariant
 
+    // No fill: the flow level is said by the outline and the badge.
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .clip(CardDefaults.shape)
             .expandToggle(expanded) { expanded = !expanded },
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                isCrue -> bgColor
-                isLatest -> dcColors.surfaceRaised
-                else -> bgColor.copy(alpha = 0.1f)
-            },
-        ),
-        border = when {
-            isCrue -> BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
-            isLatest -> BorderStroke(1.dp, dcColors.primaryAction.copy(alpha = 0.72f))
-            else -> null
-        },
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, dcFlowTextColor(debit.niveau)),
     ) {
         Row(
             modifier = Modifier
@@ -79,12 +62,6 @@ internal fun DebitListItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isLatest) {
-                        SmallMetaBadge(
-                            text = stringResource(R.string.debit_latest_badge),
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    }
                     Text(
                         text = debit.date.format(
                             DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(LocalLocale.current.platformLocale),
@@ -104,7 +81,7 @@ internal fun DebitListItem(
                                 stringResource(R.string.debit_type_not_descended)
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isCrue) Color.White.copy(alpha = 0.9f) else colorScheme.primary,
+                            color = colorScheme.primary,
                         )
                     }
                 }
@@ -172,9 +149,8 @@ internal fun DebitListItem(
 }
 
 @Composable
-private fun SmallMetaBadge(text: String, modifier: Modifier = Modifier) {
+private fun SmallMetaBadge(text: String) {
     Card(
-        modifier = modifier,
         shape = LocalDcShapes.current.pill,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,

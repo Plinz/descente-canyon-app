@@ -220,7 +220,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="debit_type_not_descended">Canyon not descended</string>
     <string name="debit_type_descended">Canyon descended</string>
     <string name="debit_level_title">Flow</string>
-    <string name="debit_latest_badge">Latest flow</string>
     <string name="debit_level_crue">Too much water</string>
     <string name="debit_level_crue_description">The canyon was not practicable.</string>
     <string name="debit_level_tres_gros">Very high flow</string>
@@ -303,6 +302,9 @@ Search for a canyon and add it to your favorites.</string>
     <string name="interest_rating_guide_0_title">Either it is no longer really a canyon, or many factors make the route completely uninteresting.</string>
     <string name="interest_rating_guide_0_description">No waterfalls, no gorge, a short canyon full of logs and unstable blocks, with a long boar-track approach through thorny bushes… In short, avoid it completely.</string>
     <string name="no_debits">No flow report submitted</string>
+    <string name="debit_filter_with_comment">With comment</string>
+    <string name="debit_filter_this_month">This month (%1$s)</string>
+    <string name="debit_filter_no_match">No report matches these filters</string>
     <string name="no_photos">No photos available</string>
     <string name="no_offline_photos_without_network">No photo saved for this canyon and no network to load those from Descente-Canyon.</string>
     <string name="user_account">User account</string>

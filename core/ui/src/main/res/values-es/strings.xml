@@ -220,7 +220,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="debit_type_not_descended">Barranco no recorrido</string>
     <string name="debit_type_descended">Barranco recorrido</string>
     <string name="debit_level_title">Caudal</string>
-    <string name="debit_latest_badge">Último caudal</string>
     <string name="debit_level_crue">Demasiada agua</string>
     <string name="debit_level_crue_description">El barranco no era practicable.</string>
     <string name="debit_level_tres_gros">Caudal muy alto</string>
@@ -303,6 +302,9 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="interest_rating_guide_0_title">O bien ya no estamos realmente en el ámbito del barranco, o se acumulan criterios que hacen el recorrido totalmente ininteresante.</string>
     <string name="interest_rating_guide_0_description">Sin cascadas, sin encajonamiento, barranco corto, lleno de troncos y bloques inestables, con una larga aproximación de jabalí entre arbustos espinosos… En resumen, no hacerlo bajo ningún concepto.</string>
     <string name="no_debits">No hay caudales indicados</string>
+    <string name="debit_filter_with_comment">Con comentario</string>
+    <string name="debit_filter_this_month">Este mes (%1$s)</string>
+    <string name="debit_filter_no_match">Ningún caudal con estos filtros</string>
     <string name="no_photos">No hay fotos disponibles</string>
     <string name="no_offline_photos_without_network">No hay ninguna foto guardada para este barranco y no hay red para cargar las de Descente-Canyon.</string>
     <string name="user_account">Mi cuenta</string>

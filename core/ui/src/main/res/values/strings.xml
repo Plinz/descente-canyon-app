@@ -220,7 +220,6 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="debit_type_not_descended">Canyon non parcouru</string>
     <string name="debit_type_descended">Canyon parcouru</string>
     <string name="debit_level_title">Débit</string>
-    <string name="debit_latest_badge">Dernier débit</string>
     <string name="debit_level_crue">Trop d\'eau</string>
     <string name="debit_level_crue_description">Le canyon n\'était pas praticable.</string>
     <string name="debit_level_tres_gros">Très gros débit</string>
@@ -303,6 +302,9 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="interest_rating_guide_0_title">Soit on a quitté le domaine du canyon, soit il y a une accumulation de critères qui rendent ce parcours absolument inintéressant.</string>
     <string name="interest_rating_guide_0_description">Pas de cascades, pas d\'encaissement, canyon court, plein de troncs et de blocs instables, pour une longue marche d\'approche de sanglier dans les buissons épineux… Bref, à ne faire sous aucun prétexte.</string>
     <string name="no_debits">Aucun débit signalé</string>
+    <string name="debit_filter_with_comment">Avec commentaire</string>
+    <string name="debit_filter_this_month">Ce mois-ci (%1$s)</string>
+    <string name="debit_filter_no_match">Aucun débit avec ces filtres</string>
     <string name="no_photos">Aucune photo disponible</string>
     <string name="no_offline_photos_without_network">Aucune photo enregistrée pour ce canyon et pas de réseau pour charger celles de Descente-Canyon.</string>
     <string name="user_account">Mon compte</string>
