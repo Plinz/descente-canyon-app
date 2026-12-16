@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +63,8 @@ internal fun SearchControlButton(
     leadingDescription: String? = null,
 ) {
     val dcColors = LocalDcColors.current
+    // With a large font, the chevron that only says "a list opens" gives its room to the text.
+    val showTrailing = trailingIcon != Icons.Default.ExpandMore || LocalDensity.current.fontScale <= 1.3f
     Surface(
         onClick = onClick,
         modifier = modifier.heightIn(min = 40.dp),
@@ -95,13 +98,15 @@ internal fun SearchControlButton(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (active) dcColors.primaryAction else dcColors.textMuted,
-            )
+            if (showTrailing) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (active) dcColors.primaryAction else dcColors.textMuted,
+                )
+            }
         }
     }
 }
