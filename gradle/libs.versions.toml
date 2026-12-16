@@ -34,7 +34,7 @@ playServicesLocation = "21.4.0"
 coroutines = "1.11.0"
 
 # Image loading
-coil = "3.6.3"
+coil = "3.7.0"
 
 # Testing
 junit = "4.13.2"
