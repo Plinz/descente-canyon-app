@@ -145,9 +145,6 @@ fun HomeScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val debitKeys = remember(homeState.debitFeed.items) {
-                uniqueItemKeys(homeState.debitFeed.items, ::latestDebitItemKey)
-            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -298,8 +295,12 @@ fun HomeScreen(
 
                 when (selectedFeed) {
                     HomeFeedType.DEBITS -> {
+                        // Keys and items are read together: this content block sees new items before the screen
+                        // recomposes, so keys computed outside it can be shorter than the list.
+                        val debits = homeState.debitFeed.items
+                        val debitKeys = uniqueItemKeys(debits, ::latestDebitItemKey)
                         itemsIndexed(
-                            items = homeState.debitFeed.items,
+                            items = debits,
                             key = { index, _ -> debitKeys[index] },
                         ) { _, debit ->
                             val isExternalOnly = homeState.isLocalCanyonCatalogLoaded &&
