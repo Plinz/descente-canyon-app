@@ -32,11 +32,13 @@ services:
       - /srv/dc/logs:/var/log/caddy
     security_opt:
       - no-new-privileges:true
-    # Only what binding ports 80 and 443 needs.
+    # Binding ports 80 and 443, and DAC_OVERRIDE: Caddy runs as root and writes its access log in
+    # /srv/dc/logs, a folder of dc (without it, it does not start).
     cap_drop:
       - ALL
     cap_add:
       - NET_BIND_SERVICE
+      - DAC_OVERRIDE
     mem_limit: 256m
     depends_on:
       - api

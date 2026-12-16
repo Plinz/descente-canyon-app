@@ -7,6 +7,11 @@ set -uo pipefail
 
 DATA="${DC_HOST_DATA:-/srv/dc/data}"
 OUT="$DATA/host/status.json"
+# The containers can write in $DATA: as root, never follow a link they would have put there.
+if [[ -L "$DATA/host" ]]; then
+    echo "host-status: $DATA/host is a link, nothing written" >&2
+    exit 1
+fi
 mkdir -p "$DATA/host"
 
 iso() {  # "Wed 2026-12-09 12:49:43 UTC" -> 2026-12-09T12:49:43Z ; empty when unset
