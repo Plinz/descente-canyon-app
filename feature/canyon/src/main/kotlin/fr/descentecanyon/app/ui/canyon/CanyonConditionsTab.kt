@@ -101,7 +101,9 @@ internal fun LazyListScope.conditionsItems(
 ) {
     item(key = "alerts") { ConditionsAlerts(data) }
     if (data.hasEstimate && data.detail.canyon.isForbidden) {
-        item(key = "forbidden") { ForbiddenEstimateCard() }
+        item(key = "forbidden") {
+            ForbiddenEstimateCard(isRegulated = data.predictions?.flowRegulation == FlowRegulation.REGULATED)
+        }
     } else if (data.hasEstimate) {
         item(key = "prediction") {
             CanyonDebitPredictionCard(
@@ -127,7 +129,7 @@ internal fun LazyListScope.conditionsItems(
 
 /** In the place of the flow estimate on a forbidden canyon; what is measured stays below. */
 @Composable
-private fun ForbiddenEstimateCard() {
+private fun ForbiddenEstimateCard(isRegulated: Boolean) {
     val error = MaterialTheme.colorScheme.error
     Surface(
         modifier = Modifier
@@ -151,6 +153,8 @@ private fun ForbiddenEstimateCard() {
                     color = error,
                 )
                 Text(stringResource(R.string.conditions_forbidden_no_estimate), style = MaterialTheme.typography.bodyMedium)
+                // Said by the estimate card elsewhere, and still true of the river measured below.
+                if (isRegulated) Text(stringResource(R.string.conditions_regulated_short), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

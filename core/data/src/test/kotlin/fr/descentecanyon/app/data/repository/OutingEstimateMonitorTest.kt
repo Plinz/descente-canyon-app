@@ -89,6 +89,15 @@ class OutingEstimateMonitorTest {
     }
 
     @Test
+    fun `a forbidden canyon has no estimate, so no high-flow alert`() = runTest {
+        val open = detail()
+        coEvery { canyonRepository.getCanyonPreview(42) } returns
+            Result.success(open.copy(canyon = open.canyon.copy(isForbidden = true)))
+
+        assertTrue(monitor.refresh().isEmpty())
+    }
+
+    @Test
     fun `a risk that falls back is told again when it returns`() = runTest {
         monitor.markAlerted(monitor.refresh().single())
         level = PredictedDebitLevel.MEDIUM

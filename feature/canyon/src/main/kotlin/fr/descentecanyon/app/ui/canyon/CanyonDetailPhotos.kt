@@ -1,5 +1,6 @@
 package fr.descentecanyon.app.ui.canyon
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,7 +124,16 @@ private fun PhotoRow(
                     modifier = Modifier.size(THUMBNAIL_SIZE),
                     contentScale = ContentScale.Crop,
                 )
-                if (isDownloading) CircularProgressIndicator()
+                if (isDownloading) {
+                    Box(
+                        modifier = Modifier
+                            .size(THUMBNAIL_SIZE)
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = Color.White)
+                    }
+                }
             }
             Column(
                 modifier = Modifier
@@ -221,6 +232,7 @@ private fun ProgressivePhoto(
             }
         },
         errorContent = { onRetry ->
+            val description = stringResource(R.string.photo_load_error) + " " + stringResource(R.string.retry)
             IconButton(
                 onClick = {
                     if (canFallbackToFullImage && displayedModel != fullModel) {
@@ -230,7 +242,7 @@ private fun ProgressivePhoto(
                     }
                 },
             ) {
-                Icon(Icons.Default.CloudOff, contentDescription = stringResource(R.string.retry))
+                Icon(Icons.Default.CloudOff, contentDescription = description)
             }
         },
     )
