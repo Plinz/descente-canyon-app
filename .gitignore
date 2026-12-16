@@ -30,4 +30,12 @@ logs/
 node_modules/
 
 # Local secrets
-.env-proton
+.env-dc*
+.env-proton*
+*.save
+
+# Archives dropped in the working tree (never committed)
+*.zip
+
+# Other sessions' worktrees
+/.claude/worktrees/

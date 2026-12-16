@@ -534,10 +534,6 @@ class SearchViewModel @Inject constructor(
         _uiState.update { it.copy(queryDraft = "", isSearching = false) }
     }
 
-    fun clearError() {
-        _uiState.update { it.copy(error = null) }
-    }
-
     private fun applyQuery(query: String, immediate: Boolean) {
         queryDebounceJob?.cancel()
         if (immediate) {

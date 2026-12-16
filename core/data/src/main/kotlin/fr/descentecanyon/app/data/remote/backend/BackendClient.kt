@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
@@ -60,6 +61,8 @@ class BackendClient @Inject constructor(
             .cacheControl(CacheControl.Builder().noStore().build())
             .get()
             .build()
+        // The read loop is blocking: without this check a cancelled worker would go on downloading.
+        val coroutineContext = currentCoroutineContext()
         return execute(request, callTimeoutSeconds = DOWNLOAD_TIMEOUT_SECONDS) { response ->
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L
@@ -67,6 +70,7 @@ class BackendClient @Inject constructor(
                 target.outputStream().use { output ->
                     val buffer = ByteArray(BUFFER_BYTES)
                     while (true) {
+                        coroutineContext.ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
                         written += read

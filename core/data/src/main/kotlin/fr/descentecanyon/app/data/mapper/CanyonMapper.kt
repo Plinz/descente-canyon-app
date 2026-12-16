@@ -58,11 +58,6 @@ private fun String?.fromJsonStringList(): List<String> {
     return runCatching { mapperJson.decodeFromString<List<String>>(this) }.getOrDefault(emptyList())
 }
 
-private fun List<RegulationAttachment>.toJsonAttachments(): String? {
-    if (isEmpty()) return null
-    return mapperJson.encodeToString(map { RegulationAttachmentPayload(it.label, it.url) })
-}
-
 private fun String?.fromJsonAttachments(): List<RegulationAttachment> {
     if (this.isNullOrBlank()) return emptyList()
     return runCatching {
@@ -266,27 +261,6 @@ fun SearchIndexEntity.toSearchItem(): CanyonSearchItem = CanyonSearchItem(
     normalizedNomComplet = normalizedNomComplet,
 )
 
-fun List<CanyonSearchItem>.withInferredSubdivisionsByCountry(): List<CanyonSearchItem> {
-    val knownCountryBySubdivision = asSequence()
-        .filter { it.countryTokens.size == 1 }
-        .flatMap { item ->
-            item.departmentTokens.asSequence().map { subdivision ->
-                subdivision.normalizeForSearch() to item.countryTokens.first()
-            }
-        }
-        .groupBy({ it.first }, { it.second })
-        .mapNotNull { (subdivision, countries) ->
-            countries.distinct().singleOrNull()?.let { subdivision to it }
-        }
-        .toMap()
-
-    return map { item ->
-        item.copy(
-            subdivisionsByCountry = item.buildSubdivisionsByCountry(knownCountryBySubdivision),
-        )
-    }
-}
-
 private fun Map<String, List<String>>.toJsonString(): String? {
     if (isEmpty()) return null
     return mapperJson.encodeToString(this)
@@ -295,48 +269,6 @@ private fun Map<String, List<String>>.toJsonString(): String? {
 private fun String?.fromJsonStringMap(): Map<String, List<String>> {
     if (this.isNullOrBlank()) return emptyMap()
     return runCatching { mapperJson.decodeFromString<Map<String, List<String>>>(this) }.getOrDefault(emptyMap())
-}
-
-private fun CanyonSearchItem.buildSubdivisionsByCountry(knownCountryBySubdivision: Map<String, String>): Map<String, List<String>> {
-    val countries = countryTokens.distinct()
-    if (countries.isEmpty()) return emptyMap()
-
-    val mapping = countries.associateWith { mutableListOf<String>() }.toMutableMap()
-    val subdivisions = departmentTokens.distinct()
-    if (subdivisions.isEmpty()) {
-        return mapping.mapValues { emptyList() }
-    }
-
-    if (countries.size == 1) {
-        mapping[countries.first()]?.addAll(subdivisions)
-        return mapping.mapValues { (_, values) -> values.distinct() }
-    }
-
-    val unresolved = mutableListOf<String>()
-    subdivisions.forEach { subdivision ->
-        val inferredCountry = knownCountryBySubdivision[subdivision.normalizeForSearch()]
-        val matchedCountry = countries.firstOrNull { it.equals(inferredCountry, ignoreCase = true) }
-        if (matchedCountry != null) {
-            mapping.getValue(matchedCountry).add(subdivision)
-        } else {
-            unresolved += subdivision
-        }
-    }
-
-    val emptyCountries = countries.filter { mapping.getValue(it).isEmpty() }
-    when {
-        unresolved.isNotEmpty() && emptyCountries.size == 1 -> {
-            mapping.getValue(emptyCountries.first()).addAll(unresolved)
-        }
-
-        unresolved.size == emptyCountries.size -> {
-            unresolved.zip(emptyCountries).forEach { (subdivision, country) ->
-                mapping.getValue(country).add(subdivision)
-            }
-        }
-    }
-
-    return mapping.mapValues { (_, values) -> values.distinct() }
 }
 
 fun CanyonEntity.toDetail(

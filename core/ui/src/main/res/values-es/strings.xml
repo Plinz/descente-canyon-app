@@ -109,7 +109,6 @@
     <string name="canyon_badge_forbidden">PROHIBIDO</string>
     <string name="access">Acceso</string>
     <string name="regulations">Normativa</string>
-    <string name="debits">Caudales</string>
     <string name="engagement">Compromiso</string>
     <string name="period">Periodo</string>
     <string name="credit_source">Datos: descente-canyon.com (CC BY-NC-SA 4.0)</string>
@@ -138,11 +137,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="search_hint">Buscar un barranco por nombre…</string>
     <string name="search_clear_query">Borrar la búsqueda</string>
     <string name="search_filter_favorites">Favoritos</string>
-    <string name="search_filter_country">País</string>
-    <string name="search_filter_department">Subdivisión</string>
-    <string name="search_filter_any_country">Todos los países</string>
-    <string name="search_filter_any_department">Todas las subdivisiones</string>
-    <string name="search_filter_option_search">Buscar en la lista</string>
     <string name="search_filter_option_no_results">No hay resultados en esta lista</string>
     <string name="search_filters">Filtros</string>
     <string name="search_filters_none">Sin filtros</string>
@@ -1307,7 +1301,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="outing_step_shuttle">Combinación de vehículos (%1$d km)</string>
     <string name="outing_step_start_parking">Aparcamiento de arriba</string>
     <string name="outing_window">entre las %1$s y las %2$s</string>
-    <string name="outings_title">Salidas previstas</string>
     <string name="outings_underway">En curso</string>
     <string name="outings_upcoming">Previstas</string>
     <string name="outings_row_times">Salida %1$s · vuelta estimada %2$s</string>
@@ -1772,8 +1765,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="track_ascent">D+ %1$d m</string>
     <string name="track_descent">D− %1$d m</string>
     <string name="track_recorded">grabado en %1$s</string>
-    <string name="track_vote_up">Fiable</string>
-    <string name="track_vote_down">Erróneo</string>
     <string name="track_vote_up_description">Track fiable, %1$d votos</string>
     <string name="track_vote_down_description">Track erróneo o peligroso, %1$d votos</string>
     <string name="track_mine">Tu track</string>

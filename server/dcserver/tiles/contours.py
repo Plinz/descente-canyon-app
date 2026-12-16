@@ -10,7 +10,6 @@ from __future__ import annotations
 import gzip
 import io
 import json
-import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -154,8 +153,3 @@ def contour_tiles(terrain_path: Path, x10: int, y10: int, work: Path) -> dict[tu
                     tiles[(z, x, y)] = gzip.compress(tile.read_bytes(), 6)
     shutil.rmtree(work, ignore_errors=True)
     return tiles
-
-
-def pixel_size_m(lat: float) -> float:
-    """Ground size of a DEM pixel at [lat] (for the docs and the report)."""
-    return 2 * EARTH_HALF / (1 << DEM_ZOOM) / DEM_SIZE * math.cos(math.radians(lat))

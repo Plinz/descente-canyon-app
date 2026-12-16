@@ -161,6 +161,12 @@ def test_requests_without_key_kind_or_too_large(client):
     assert post(client, big, new_install_key()).status_code == 413
 
 
+def test_deeply_nested_json_is_a_bad_request_not_a_server_error(client):
+    nested = b"[" * 10_000 + b"]" * 10_000
+    response = client.post("/v1/shares", content=nested, headers={"Content-Type": "application/json", "X-Install-Key": new_install_key(), "X-Forwarded-For": "203.0.113.9"})
+    assert response.status_code == 400
+
+
 def test_quota_of_new_links(client):
     key = new_install_key()
     statuses = [post(client, outing(), key).status_code for _ in range(41)]

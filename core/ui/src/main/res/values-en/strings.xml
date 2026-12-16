@@ -109,7 +109,6 @@
     <string name="canyon_badge_forbidden">FORBIDDEN</string>
     <string name="access">Access</string>
     <string name="regulations">Regulations</string>
-    <string name="debits">Flow reports</string>
     <string name="engagement">Commitment</string>
     <string name="period">Period</string>
     <string name="credit_source">Data: descente-canyon.com (CC BY-NC-SA 4.0)</string>
@@ -138,11 +137,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="search_hint">Search for a canyon by name…</string>
     <string name="search_clear_query">Clear search</string>
     <string name="search_filter_favorites">Favorites</string>
-    <string name="search_filter_country">Country</string>
-    <string name="search_filter_department">Subdivision</string>
-    <string name="search_filter_any_country">All countries</string>
-    <string name="search_filter_any_department">All subdivisions</string>
-    <string name="search_filter_option_search">Search the list</string>
     <string name="search_filter_option_no_results">No results in this list</string>
     <string name="search_filters">Filters</string>
     <string name="search_filters_none">No filters</string>
@@ -1281,7 +1275,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="outing_step_shuttle">Shuttle (%1$d km)</string>
     <string name="outing_step_start_parking">Upstream car park</string>
     <string name="outing_window">between %1$s and %2$s</string>
-    <string name="outings_title">Planned outings</string>
     <string name="outings_underway">Under way</string>
     <string name="outings_upcoming">Planned</string>
     <string name="outings_row_times">Leaving %1$s · estimated back %2$s</string>
@@ -1731,8 +1724,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="track_ascent">+%1$d m</string>
     <string name="track_descent">−%1$d m</string>
     <string name="track_recorded">recorded in %1$s</string>
-    <string name="track_vote_up">Reliable</string>
-    <string name="track_vote_down">Wrong</string>
     <string name="track_vote_up_description">Reliable track, %1$d votes</string>
     <string name="track_vote_down_description">Wrong or dangerous track, %1$d votes</string>
     <string name="track_mine">Your track</string>

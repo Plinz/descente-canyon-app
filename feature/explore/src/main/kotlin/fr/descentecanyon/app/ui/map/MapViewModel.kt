@@ -225,10 +225,6 @@ class MapViewModel @Inject constructor(
         persistCameraState(cameraState)
     }
 
-    fun clearError() {
-        _uiState.update { it.copy(error = null) }
-    }
-
     /** The first opening tried to centre on the user: done, found or not. */
     fun onFirstOpenHandled() {
         _uiState.update { it.copy(isFirstOpen = false) }

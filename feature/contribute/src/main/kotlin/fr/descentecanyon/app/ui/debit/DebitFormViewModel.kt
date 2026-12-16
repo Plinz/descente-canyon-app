@@ -158,12 +158,6 @@ class DebitFormViewModel @Inject constructor(
         _uiState.update { it.copy(observerEmail = value, error = null) }
     }
 
-    fun onObservationDateChanged(value: String) {
-        runCatching { LocalDate.parse(value) }.onSuccess { parsed ->
-            onObservationDateSelected(parsed)
-        }
-    }
-
     fun onObservationDateSelected(value: LocalDate) {
         _uiState.update { it.copy(observationDate = value, error = null) }
     }

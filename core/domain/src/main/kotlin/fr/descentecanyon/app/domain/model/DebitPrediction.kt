@@ -165,10 +165,7 @@ data class DebitPredictionBasis(
     /** Simulated snowpack of the watershed (mm of water) and what melted in the last 7 days (mm). */
     val snowWaterMm: Double? = null,
     val snowMelt7DaysMm: Double? = null,
-) {
-    /** No report at all on the canyon: the estimate leans on its massif and neighbours. */
-    val usesAreaContext: Boolean get() = lastReportDate == null
-}
+)
 
 /** How a dam, an intake or a hydro plant changes the flow of a canyon (hand-read from its sheet and reports). */
 enum class FlowRegulation {
@@ -183,9 +180,7 @@ enum class FlowRegulation {
 }
 
 /** Walk-forward check of the estimate on one canyon: of [reportCount] reports, what was shown was right [shownRight] times. */
-data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int, val firstYear: Int, val lastYear: Int) {
-    val shownRightFraction: Double get() = if (reportCount == 0) 0.0 else shownRight.toDouble() / reportCount
-}
+data class DebitPredictionReliability(val reportCount: Int, val shownRight: Int, val firstYear: Int, val lastYear: Int)
 
 /**
  * The discharge measured at a river gauge: on the canyon's own river, downstream of the canyon or

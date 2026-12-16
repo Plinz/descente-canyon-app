@@ -13,7 +13,7 @@ basin descriptors), so that it is robust without calibration and trivially porta
 
 Contract with the app (``DebitHydroModel.kt``): identical constants, identical update order,
 window of ``WINDOW_DAYS`` days ending on the target day, deterministic initial state. Any change here
-must be mirrored in Kotlin; ``export_golden_vectors.py`` produces fixtures checked by a Kotlin test.
+must be mirrored in Kotlin; ``export_app_assets.py`` writes the golden vectors checked by a Kotlin test.
 
 Array convention: every function works on numpy arrays of shape (n,) so that thousands of
 observation windows are simulated in parallel; the Kotlin port works on scalars.

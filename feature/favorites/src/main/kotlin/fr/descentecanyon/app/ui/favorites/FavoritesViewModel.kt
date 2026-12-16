@@ -179,8 +179,4 @@ class FavoritesViewModel @Inject constructor(
     fun onRemovedFavoriteShown() {
         _uiState.update { it.copy(removedFavorite = null) }
     }
-
-    fun clearError() {
-        _uiState.update { it.copy(error = null) }
-    }
 }

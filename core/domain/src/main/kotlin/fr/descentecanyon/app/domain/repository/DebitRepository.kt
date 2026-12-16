@@ -14,11 +14,6 @@ interface DebitRepository {
      */
     fun getDebitsForCanyon(canyonId: Int): Flow<Result<List<Debit>>>
 
-    /**
-     * Get the latest debits reported across all canyons.
-     */
-    fun getLatestDebits(limit: Int = 20): Flow<Result<List<Debit>>>
-
     suspend fun getCachedLatestDebits(limit: Int = 20): CachedItems<Debit>
 
     /**

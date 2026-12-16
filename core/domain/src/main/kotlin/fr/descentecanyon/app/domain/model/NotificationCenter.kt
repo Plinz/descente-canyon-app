@@ -11,9 +11,6 @@ data class NotificationCenterState(
     val followedUsers: List<FollowedUser> = emptyList(),
     val recentEvents: List<TrackedActivityEvent> = emptyList(),
 ) {
-    fun hasTrackedTargets(): Boolean = followedCanyons.isNotEmpty() || followedForumCategories.isNotEmpty() ||
-        followedForumThreads.isNotEmpty() || followedUsers.isNotEmpty()
-
     /** What the forum sync has to look at: categories, threads and users. */
     val forumTargetCount: Int get() = followedForumCategories.size + followedForumThreads.size + followedUsers.size
 }
@@ -86,9 +83,7 @@ enum class TrackedActivityType {
 data class NotificationSyncSummary(
     val newDebitEvents: List<TrackedActivityEvent> = emptyList(),
     val newForumEvents: List<TrackedActivityEvent> = emptyList(),
-) {
-    val hasUpdates: Boolean = newDebitEvents.isNotEmpty() || newForumEvents.isNotEmpty()
-}
+)
 
 fun forumCategoryKey(forumId: Int?, forumName: String): String = forumId?.let {
     "forum:$it"

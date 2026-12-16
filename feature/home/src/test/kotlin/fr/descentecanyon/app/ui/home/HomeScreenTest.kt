@@ -33,6 +33,23 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `identical debit keys get an occurrence suffix so the list never crashes`() {
+        val anonymous = Debit(
+            id = 0,
+            canyonId = 220,
+            canyonNom = "Ruzand",
+            date = LocalDate.of(2026, 3, 17),
+            niveau = NiveauDebit.CORRECT,
+            auteur = null,
+        )
+
+        val keys = uniqueItemKeys(listOf(anonymous, anonymous, anonymous), ::latestDebitItemKey)
+
+        assertEquals(3, keys.toSet().size)
+        assertEquals(latestDebitItemKey(anonymous), keys.first())
+    }
+
+    @Test
     fun `forum topic item key stays unique for different updates`() {
         val first = ForumActiveTopic(
             topicId = 28125,

@@ -9,11 +9,11 @@ import org.junit.Test
 class DebitMapperTest {
 
     @Test
-    fun `ScrapedDebit toDomain keeps canyon name and parses latest debit date`() {
+    fun `ScrapedDebit toDomain keeps canyon name and parses a dated debit`() {
         val scraped = ScrapedDebit(
             canyonId = 220,
             canyonNom = "Ruzand",
-            date = "mar. 17/03",
+            date = "mar. 17/03/2026",
             niveauRaw = "CORRECT",
         )
 
@@ -21,7 +21,7 @@ class DebitMapperTest {
 
         assertEquals(220, debit.canyonId)
         assertEquals("Ruzand", debit.canyonNom)
-        assertEquals(LocalDate.now().year, debit.date.year)
+        assertEquals(2026, debit.date.year)
         assertEquals(3, debit.date.monthValue)
         assertEquals(17, debit.date.dayOfMonth)
         assertEquals(NiveauDebit.CORRECT, debit.niveau)

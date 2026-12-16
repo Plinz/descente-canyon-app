@@ -216,7 +216,7 @@ def create_app(
         data = await _read_limited(request, 1024)
         try:
             value = json.loads(data or b"{}").get("value")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, RecursionError):
             value = None
         if not isinstance(value, int) or isinstance(value, bool):
             return _error("BAD_VOTE", 400)
@@ -254,7 +254,7 @@ def create_app(
             return _error("TOO_LARGE", 413)
         try:
             body = json.loads(data or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             return _error("BAD_REQUEST", 400)
         proposal = await run_in_threadpool(
             canyons().submit,
@@ -280,7 +280,7 @@ def create_app(
             return _error("TOO_LARGE", 413)
         try:
             body = json.loads(data or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             return _error("BAD_REQUEST", 400)
         message = await run_in_threadpool(
             feedback().submit,
@@ -305,7 +305,7 @@ def create_app(
             raise ShareError("TOO_LARGE", 413)
         try:
             return json.loads(data or b"{}")
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             raise ShareError("BAD_REQUEST", 400) from exc
 
     @app.post("/v1/shares")

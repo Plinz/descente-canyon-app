@@ -3,7 +3,6 @@ package fr.descentecanyon.app.data.network
 import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.AppException
-import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,9 +20,6 @@ interface ApiHttpClient {
     suspend fun <T> getJson(url: HttpUrl, deserializer: DeserializationStrategy<T>): T
 
     suspend fun getBytes(url: HttpUrl, maxBytes: Long = DEFAULT_MAX_BYTES): ByteArray
-
-    /** Streams the body to [read]; the connection is closed as soon as [read] returns. */
-    suspend fun <T> getStream(url: HttpUrl, read: (InputStream) -> T): T
 
     companion object {
         const val DEFAULT_MAX_BYTES = 32L * 1024 * 1024
@@ -55,14 +51,6 @@ class OkHttpApiHttpClient @Inject constructor(
         return response.use {
             val body = response.body
             withContext(ioDispatcher) { body.readBytesWithin(maxBytes) }
-        }
-    }
-
-    override suspend fun <T> getStream(url: HttpUrl, read: (InputStream) -> T): T {
-        val response = newCall(url).await().requireSuccess()
-        return response.use {
-            val body = response.body
-            withContext(ioDispatcher) { body.byteStream().use(read) }
         }
     }
 

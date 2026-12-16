@@ -97,7 +97,7 @@ class WeatherRepositoryImpl @Inject constructor(
 
     private suspend fun saveForOffline(key: String, forecast: CachedForecast) {
         // A failed write only costs the offline copy.
-        runCatching {
+        suspendRunCatching {
             keyValueDao.put(
                 KeyValueEntity(key, json.encodeToString(CachedForecast.serializer(), forecast), updatedAt = clock.millis()),
             )
