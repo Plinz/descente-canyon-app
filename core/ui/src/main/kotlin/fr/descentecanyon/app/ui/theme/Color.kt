@@ -31,9 +31,3 @@ val DebitCorrect = Color(0xFF0066FF)
 val DebitFilet = Color(0xFF00AA00)
 val DebitSec = Color(0xFF999999)
 val DebitInconnu = Color(0xFFCCCCCC)
-
-// Cotation difficulty colors
-val CotationFacile = Color(0xFF4CAF50)
-val CotationMoyen = Color(0xFFFF9800)
-val CotationDifficile = Color(0xFFF44336)
-val CotationTresDifficile = Color(0xFF9C27B0)
