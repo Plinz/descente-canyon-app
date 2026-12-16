@@ -753,6 +753,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="nearby_canyons_title">Nearby canyons</string>
     <string name="nearby_no_recent_report">No recent report</string>
     <string name="nearby_forbidden">Forbidden</string>
+    <string name="conditions_forbidden_title">Forbidden canyon</string>
+    <string name="conditions_forbidden_no_estimate">No flow estimate.</string>
     <string name="nearby_canyon_description">%1$s, %2$s away, %3$s</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d canyon within %2$d km</item>
