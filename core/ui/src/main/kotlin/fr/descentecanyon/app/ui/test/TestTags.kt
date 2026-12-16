@@ -52,6 +52,8 @@ object TestTags {
     const val EXPLORE_MODE_MAP = "explore_mode_map"
     const val OUTING_OFF_SEASON = "outing_off_season"
     const val DETAIL_LIST = "detail_list"
+    const val DETAIL_HERO_DEBIT = "detail_hero_debit"
+    const val DETAIL_REGULATIONS_LINE = "detail_regulations_line"
 
     /** A tab of the canyon page, by its position (topo, conditions, photos, flow reports). */
     fun detailTab(index: Int) = "detail_tab_$index"

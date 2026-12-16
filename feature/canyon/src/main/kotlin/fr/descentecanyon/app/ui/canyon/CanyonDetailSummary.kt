@@ -1,6 +1,7 @@
 package fr.descentecanyon.app.ui.canyon
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +40,9 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -75,6 +79,9 @@ internal fun SummaryCard(
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
     heroPhoto: CanyonPhoto? = detail.photos.firstOrNull(),
+    heroDebit: HeroDebit? = null,
+    onOpenDebit: () -> Unit = {},
+    onShowRegulations: () -> Unit = {},
 ) {
     val canyon = detail.canyon
     val colors = LocalDcColors.current
@@ -219,38 +226,57 @@ internal fun SummaryCard(
                     }
                 }
             }
+            heroDebit?.let { HeroDebitBlock(debit = it, onClick = onOpenDebit) }
             val regulationsInForce = detail.regulations.filter { it.isInForce }
             if (regulationsInForce.isNotEmpty()) {
                 RegulationsInForce(
                     regulations = regulationsInForce,
-                    modifier = Modifier.padding(start = spacing.lg, end = spacing.lg, top = spacing.lg),
+                    onClick = onShowRegulations,
+                    modifier = Modifier.padding(start = spacing.lg, end = spacing.md, top = spacing.xs),
                 )
             }
             SummaryStatsGrid(
                 detail = detail,
-                modifier = Modifier.padding(spacing.lg),
+                // The line of the texts is as tall as a touch target: it leaves its own room below.
+                modifier = Modifier.padding(
+                    start = spacing.lg,
+                    end = spacing.lg,
+                    top = if (regulationsInForce.isEmpty()) spacing.lg else 0.dp,
+                    bottom = spacing.lg,
+                ),
             )
         }
     }
 }
 
-/** The texts in force, before anything else: the full history stays in the topo. */
+/** The texts in force in one line, before the figures: their detail is at the end of the topo. */
 @Composable
-private fun RegulationsInForce(regulations: List<Regulation>, modifier: Modifier = Modifier) {
-    val colors = LocalDcColors.current
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        regulations.forEach { regulation ->
-            val tint = if (regulation.forbids) MaterialTheme.colorScheme.error else colors.warning
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Gavel, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                Text(
-                    text = stringResource(R.string.regulation_in_force_line, regulation.action.orEmpty().ifBlank { "-" }, regulation.title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tint,
-                )
-            }
-        }
+private fun RegulationsInForce(regulations: List<Regulation>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val tint = if (regulations.any { it.forbids }) MaterialTheme.colorScheme.error else LocalDcColors.current.warning
+    // "Arrêtés" only when they all are: the site also files conventions and notes among its texts.
+    val summary = if (regulations.all { it.title.startsWith("Arrêté", ignoreCase = true) }) {
+        R.plurals.regulations_in_force_orders
+    } else {
+        R.plurals.regulations_in_force_texts
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .testTag(TestTags.DETAIL_REGULATIONS_LINE),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Gavel, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(
+            text = pluralStringResource(summary, regulations.size, regulations.size),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = tint,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = tint)
     }
 }
 
