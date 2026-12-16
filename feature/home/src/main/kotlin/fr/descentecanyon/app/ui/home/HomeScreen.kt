@@ -118,9 +118,6 @@ fun HomeScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val debitKeys = remember(homeState.debitFeed.items) {
-                uniqueItemKeys(homeState.debitFeed.items, ::latestDebitItemKey)
-            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -180,7 +177,6 @@ fun HomeScreen(
                 when (selectedFeed) {
                     HomeFeedType.DEBITS -> homeDebitItems(
                         state = homeState,
-                        keys = debitKeys,
                         context = context,
                         onCanyonClick = onCanyonClick,
                     )

@@ -193,9 +193,13 @@ internal fun LazyListScope.homeFeedStateItems(
     }
 }
 
-internal fun LazyListScope.homeDebitItems(state: HomeUiState, keys: List<String>, context: Context, onCanyonClick: (Int) -> Unit) {
+internal fun LazyListScope.homeDebitItems(state: HomeUiState, context: Context, onCanyonClick: (Int) -> Unit) {
+    // Keys and items are read together: this content block sees new items before the screen recomposes, so keys
+    // computed outside it can be shorter than the list.
+    val debits = state.debitFeed.items
+    val keys = uniqueItemKeys(debits, ::latestDebitItemKey)
     itemsIndexed(
-        items = state.debitFeed.items,
+        items = debits,
         key = { index, _ -> keys[index] },
     ) { _, debit ->
         val isExternalOnly = state.isLocalCanyonCatalogLoaded &&
