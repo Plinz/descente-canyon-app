@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -219,6 +221,32 @@ fun DcFlowBadge(niveau: NiveauDebit, modifier: Modifier = Modifier, compact: Boo
             maxLines = 1,
             modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 4.dp else 6.dp),
         )
+    }
+}
+
+/**
+ * A flow level the model estimates: outlined, with a chart mark, where a reported flow is solid.
+ * [label] is left out where there is no room. A flood takes the colour of the text: black on black,
+ * the dark theme would not show it.
+ */
+@Composable
+fun DcEstimateBadge(niveau: NiveauDebit, label: String?, modifier: Modifier = Modifier) {
+    val color = dcFlowTextColor(niveau)
+    Surface(
+        modifier = modifier,
+        shape = LocalDcShapes.current.pill,
+        color = Color.Transparent,
+        contentColor = color,
+        border = BorderStroke(1.5.dp, color),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(13.dp))
+            label?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1) }
+        }
     }
 }
 

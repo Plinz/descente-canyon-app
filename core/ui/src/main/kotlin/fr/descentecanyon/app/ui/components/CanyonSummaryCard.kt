@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -61,11 +60,11 @@ import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.DcDarkColors
+import fr.descentecanyon.app.ui.design.DcEstimateBadge
 import fr.descentecanyon.app.ui.design.DcFlowBadge
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
-import fr.descentecanyon.app.ui.design.dcFlowTextColor
 import fr.descentecanyon.app.ui.design.gradeColor
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
@@ -267,39 +266,23 @@ fun EstimateThenReport(estimate: DailyDebitPrediction?, modifier: Modifier = Mod
 
 /**
  * The flow estimate of the day: what the canyon page shows (the level, or the range when the model
- * hesitates, in the colour of its higher end) after a chart mark, only outlined where a reported
- * flow is solid so that the two are not mixed up.
- * A flood takes the colour of the text: black on black, the dark theme would not show it.
+ * hesitates, in the colour of its higher end).
  */
 @Composable
 private fun EstimateBadge(estimate: DailyDebitPrediction, text: EstimateText) {
     val level = estimate.ordinalLevel ?: return
-    // A range takes the colour of its higher end, as on the canyon page.
-    val colorLevel = estimate.shownColorLevel() ?: level
-    val color = dcFlowTextColor(colorLevel)
     val shown = estimate.likelyRange()?.let { debitRangeLabel(it) } ?: debitLevelShortLabel(level)
     val description = stringResource(R.string.outing_conditions_estimate, shown)
-    Surface(
+    DcEstimateBadge(
+        // A range takes the colour of its higher end, as on the canyon page.
+        niveau = estimate.shownColorLevel() ?: level,
+        label = when (text) {
+            EstimateText.Shown -> shown
+            EstimateText.Level -> debitLevelShortLabel(level)
+            EstimateText.None -> null
+        },
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        shape = LocalDcShapes.current.pill,
-        color = Color.Transparent,
-        contentColor = color,
-        border = BorderStroke(1.5.dp, color),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(13.dp))
-            val label = when (text) {
-                EstimateText.Shown -> shown
-                EstimateText.Level -> debitLevelShortLabel(level)
-                EstimateText.None -> null
-            }
-            label?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1) }
-        }
-    }
+    )
 }
 
 /** "jeu. 30 oct.": the other day of the stay the canyon is planned for. */
@@ -505,6 +488,8 @@ fun CotationBadge(
     onPhoto: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
+    // The site gives no grade for some canyons: an empty tag would look like a fault.
+    if (cotation.isBlank()) return
     val colors = LocalDcColors.current
     val scale = if (onPhoto) DcDarkColors else colors
     val block = scale.gradeColor(cotation) ?: scale.textMuted

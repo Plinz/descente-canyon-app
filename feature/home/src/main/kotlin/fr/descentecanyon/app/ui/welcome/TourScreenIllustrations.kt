@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.ui.components.debitLevelShortLabel
-import fr.descentecanyon.app.ui.design.DcFlowBadge
+import fr.descentecanyon.app.ui.design.DcEstimateBadge
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 
@@ -81,7 +81,7 @@ private fun MiniCanyonRow(level: NiveauDebit, details: String) {
             SkeletonBar(widthFraction = 0.8f, height = 9.dp, color = colors.textPrimary.copy(alpha = 0.45f))
             Text(details, style = MaterialTheme.typography.labelSmall, color = colors.textMuted, maxLines = 1)
         }
-        DcFlowBadge(niveau = level, label = debitLevelShortLabel(level))
+        DcEstimateBadge(niveau = level, label = debitLevelShortLabel(level))
     }
 }
 
