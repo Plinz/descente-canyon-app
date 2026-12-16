@@ -14,6 +14,7 @@ import fr.descentecanyon.app.data.mapper.toSearchItem
 import fr.descentecanyon.app.data.mapper.toSummary
 import fr.descentecanyon.app.data.remote.scraper.CanyonScraper
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
+import fr.descentecanyon.app.domain.coroutines.DefaultDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.failure
@@ -26,10 +27,11 @@ import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.CanyonWatershed
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.FavoritesRepository
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,14 +52,16 @@ class CanyonRepositoryImpl @Inject constructor(
     private val scraper: CanyonScraper,
     private val favoritesRepository: FavoritesRepository,
     private val connectivityObserver: ConnectivityObserver,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val clock: Clock,
 ) : CanyonRepository {
 
-    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val repositoryScope = CoroutineScope(SupervisorJob() + defaultDispatcher)
 
     private val searchIndexFlow by lazy {
         searchIndexDao.observeAll()
             .map { rows -> rows.map { it.toSearchItem() } }
-            .flowOn(Dispatchers.Default)
+            .flowOn(defaultDispatcher)
             .shareIn(
                 scope = repositoryScope,
                 started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
@@ -72,7 +76,7 @@ class CanyonRepositoryImpl @Inject constructor(
         if (favoriteIds.isEmpty()) items else items.map { it.copy(isFavorite = it.id in favoriteIds) }
     }
         .distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
 
     override suspend fun getCanyonDetail(canyonId: Int): Result<CanyonDetail> {
         val localCanyon = canyonDao.getById(canyonId)
@@ -134,7 +138,7 @@ class CanyonRepositoryImpl @Inject constructor(
         localStore.loadLocalDetail(canyonId, stored)
     }
 
-    private fun CanyonEntity.isStale(): Boolean = System.currentTimeMillis() - lastUpdated > STALE_AFTER_MS
+    private fun CanyonEntity.isStale(): Boolean = clock.millis() - lastUpdated > STALE_AFTER_MS
 
     private companion object {
         /** Topos change rarely: refresh a detail at most monthly, which keeps the load on the site low. */

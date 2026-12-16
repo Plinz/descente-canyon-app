@@ -19,46 +19,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.ServerMessage
 import fr.descentecanyon.app.domain.model.ServerMessageLevel
-import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.common.openAppLink
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
-import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-data class ServerNoticesState(val updateRequired: Boolean = false, val messages: List<ServerMessage> = emptyList()) {
-    val isEmpty: Boolean get() = !updateRequired && messages.isEmpty()
-}
-
-@HiltViewModel
-class ServerNoticesViewModel @Inject constructor(private val repository: AppServerRepository) : ViewModel() {
-
-    val state: StateFlow<ServerNoticesState> = repository.observeState()
-        .map { server ->
-            if (server.isActive) ServerNoticesState(server.updateRequired, server.messages) else ServerNoticesState()
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ServerNoticesState())
-
-    fun dismiss(message: ServerMessage) {
-        viewModelScope.launch { repository.dismissMessage(message.id) }
-    }
-
-    private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
-    }
-}
 
 /** Messages of the app's server (incident on the site, maintenance...) and the "new version needed" notice. */
 @Composable

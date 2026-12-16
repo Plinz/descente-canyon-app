@@ -154,3 +154,8 @@ internal fun weatherIcon(condition: WeatherCondition): ImageVector = when (condi
     WeatherCondition.THUNDERSTORM -> Icons.Default.Thunderstorm
     WeatherCondition.UNKNOWN -> Icons.AutoMirrored.Filled.HelpOutline
 }
+
+/** "44.08000, 7.59000": a position in decimal degrees, five decimals. */
+internal fun coordinatesText(latitude: Double, longitude: Double): String = "${latitude.format5()}, ${longitude.format5()}"
+
+internal fun Double.format5(): String = String.format(Locale.ROOT, "%.5f", this)

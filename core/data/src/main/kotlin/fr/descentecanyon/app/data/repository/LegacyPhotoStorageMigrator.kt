@@ -7,10 +7,11 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.local.user.dao.PhotoDao
+import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 @Singleton
@@ -18,10 +19,11 @@ class LegacyPhotoStorageMigrator @Inject constructor(
     private val photoDao: PhotoDao,
     private val publicPhotoStorage: PublicPhotoStorage,
     @param:ApplicationContext private val context: Context,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     suspend fun migrateOrDeleteLegacyPhotos() {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val legacyRoot = File(context.filesDir, LEGACY_PHOTO_DIRECTORY)
             val photos = photoDao.getPhotosWithLocalPath()
 

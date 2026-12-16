@@ -23,11 +23,11 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator
-from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import db
+from ..util import iso_utc
 
 SESSION_S = 30 * 24 * 3600.0
 IDLE_S = 7 * 24 * 3600.0
@@ -40,10 +40,6 @@ TUNNEL = "tunnel"
 MAX_SESSIONS = 20
 
 _KIND = "admin-login:address"
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _hash(raw: str) -> str:
@@ -91,16 +87,8 @@ class AdminAuth:
         with self._lock:
             self._connection.close()
 
-    @contextlib.contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
-            self._connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield self._connection
-            except BaseException:
-                self._connection.execute("ROLLBACK")
-                raise
-            self._connection.execute("COMMIT")
+    def _transaction(self) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        return db.locked_transaction(self._connection, self._lock)
 
     # The token
 
@@ -177,9 +165,9 @@ class AdminAuth:
         return [
             {
                 "client": row["client"],
-                "createdAt": _iso(row["created_at"]),
-                "lastSeenAt": _iso(row["last_seen_at"]),
-                "expiresAt": _iso(min(row["created_at"] + SESSION_S, row["last_seen_at"] + IDLE_S)),
+                "createdAt": iso_utc(row["created_at"]),
+                "lastSeenAt": iso_utc(row["last_seen_at"]),
+                "expiresAt": iso_utc(min(row["created_at"] + SESSION_S, row["last_seen_at"] + IDLE_S)),
                 "current": row["id_hash"] == current_key,
             }
             for row in rows

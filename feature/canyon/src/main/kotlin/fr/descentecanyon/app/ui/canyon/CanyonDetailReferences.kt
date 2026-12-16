@@ -40,6 +40,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.BibliographyEntry
 import fr.descentecanyon.app.domain.model.BibliographyKind
 import fr.descentecanyon.app.domain.model.Regulation
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
@@ -61,7 +62,7 @@ internal fun BibliographySection(entries: List<BibliographyEntry>, modifier: Mod
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .expandToggle(expanded) { expanded = !expanded }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +168,7 @@ internal fun RegulationSection(regulations: List<Regulation>, modifier: Modifier
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .expandToggle(expanded) { expanded = !expanded }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -234,7 +235,7 @@ private fun RegulationItem(regulation: Regulation, modifier: Modifier = Modifier
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .expandToggle(expanded) { expanded = !expanded }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,

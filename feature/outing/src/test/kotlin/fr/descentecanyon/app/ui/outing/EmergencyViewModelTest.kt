@@ -1,6 +1,7 @@
 package fr.descentecanyon.app.ui.outing
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import fr.descentecanyon.app.domain.model.AccidentCircumstance
 import fr.descentecanyon.app.domain.model.AccidentReport
 import fr.descentecanyon.app.domain.model.Canyon
@@ -13,6 +14,7 @@ import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.Responsiveness
 import fr.descentecanyon.app.domain.model.VictimCheck
+import fr.descentecanyon.app.domain.repository.AccidentReportRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.usecase.FindCanyonsAroundUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonPreviewUseCase
@@ -30,6 +32,9 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -250,6 +255,32 @@ class EmergencyViewModelTest {
     }
 
     @Test
+    fun `an answer is still kept when the screen is left right after it, and in the order given`() = runTest {
+        val slow = object : AccidentReportRepository {
+            val saved = mutableListOf<AccidentReport?>()
+            override fun observe(): Flow<AccidentReport?> = flowOf(null)
+            override suspend fun save(report: AccidentReport) {
+                delay(100)
+                saved += report
+            }
+            override suspend fun clear() {
+                delay(10)
+                saved += null
+            }
+            override suspend fun deleteExpired() = Unit
+        }
+        val viewModel = viewModel(canyonId = 42, reports = slow)
+        advanceUntilIdle()
+
+        viewModel.updateReport { it.copy(injuredCount = 1) }
+        viewModel.updateReport { it.copy(injuredCount = 2) }
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2), slow.saved.map { it?.injuredCount })
+    }
+
+    @Test
     fun `an accident time still to come today is yesterday's`() = runTest {
         val viewModel = viewModel(canyonId = 42)
         advanceUntilIdle()
@@ -284,12 +315,12 @@ class EmergencyViewModelTest {
         assertNull(accidentReportRepository.report.value)
     }
 
-    private fun viewModel(canyonId: Int = 0) = EmergencyViewModel(
+    private fun viewModel(canyonId: Int = 0, reports: AccidentReportRepository = accidentReportRepository) = EmergencyViewModel(
         savedStateHandle = SavedStateHandle(mapOf(EmergencyViewModel.CANYON_ID_KEY to canyonId)),
         getCanyonPreviewUseCase = GetCanyonPreviewUseCase(canyonRepository),
         findCanyonsAroundUseCase = FindCanyonsAroundUseCase(canyonRepository),
         outingRepository = outingRepository,
-        accidentReportRepository = accidentReportRepository,
+        accidentReportRepository = reports,
         clock = clock,
     )
 

@@ -13,6 +13,7 @@ import fr.descentecanyon.app.data.remote.backend.BackendClient
 import fr.descentecanyon.app.data.remote.backend.ManifestMessageDto
 import fr.descentecanyon.app.data.remote.backend.ManifestPayloadDto
 import fr.descentecanyon.app.data.remote.backend.ManifestVerifier
+import fr.descentecanyon.app.data.util.sha256Hex
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.AppServerState
 import fr.descentecanyon.app.domain.model.CatalogSource
@@ -250,8 +251,5 @@ class AppServerRepositoryImpl @Inject constructor(
         const val FEATURE_MAP_TILES = "mapTiles"
         const val FEATURE_PREDICTIONS = "serverPredictions"
         const val MAX_PREDICTIONS_BYTES = 16L * 1024 * 1024
-
-        fun sha256Hex(bytes: ByteArray): String =
-            java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

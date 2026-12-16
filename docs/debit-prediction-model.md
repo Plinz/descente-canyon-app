@@ -1,7 +1,8 @@
-# Modèle de prédiction du débit (v4)
+# Modèle de prédiction du débit
 
-Modèle embarqué dans l'app (`modele_statistique/`), pipeline dans `scripts/debit_model/`
-(commandes : `scripts/debit_model/README.md`).
+Modèle calculé par le serveur de l'app, qui lit `modele_statistique/` (l'APK n'embarque que `metrics.json`,
+`canyon_reliability.json` et `canyon_flow_regulation.json`) ; pipeline dans `scripts/debit_model/`
+(commandes : `scripts/debit_model/README.md`). Ce document est le journal des versions, de la v3 à la dernière.
 
 ## Pourquoi une refonte
 

@@ -11,6 +11,8 @@
 		-Server
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
+		# One year, this host only: /admin is on the Internet, a downgrade to http must never be accepted.
+		Strict-Transport-Security "max-age=31536000"
 	}
 
 	# Access log kept 7 days, networks only (IPv4 /24, IPv6 /48), never the installation key. In

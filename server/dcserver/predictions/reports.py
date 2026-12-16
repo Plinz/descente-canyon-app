@@ -15,6 +15,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+from ..publish import atomic_write_bytes
 from .days import epoch_day
 
 GRID_URL = "https://www.descente-canyon.com/canyoning/derniers-debits"
@@ -73,7 +74,7 @@ class ReportStore:
         self._accumulated: dict[int, dict[int, int]] | None = None
 
     def save_grid(self, cells: list[tuple[int, int, int]], today: date) -> None:
-        (self.grid_dir / f"{today.isoformat()}.json").write_text(json.dumps(cells))
+        atomic_write_bytes(self.grid_dir / f"{today.isoformat()}.json", json.dumps(cells).encode("utf-8"))
         for path in self.grid_dir.glob("*.json"):
             try:
                 if (today - date.fromisoformat(path.stem)).days > GRID_KEEP_DAYS:
@@ -100,8 +101,7 @@ class ReportStore:
     def save_page(self, canyon_id: int, reports: list[tuple[int, int]], read_at: str) -> None:
         payload = {"readAt": read_at, "reports": sorted(set(reports))}
         path = self.debits_dir / f"{canyon_id}.json"
-        path.with_suffix(".part").write_text(json.dumps(payload))
-        path.with_suffix(".part").replace(path)
+        atomic_write_bytes(path, json.dumps(payload).encode("utf-8"))
 
     def page(self, canyon_id: int) -> list[tuple[int, int]] | None:
         path = self.debits_dir / f"{canyon_id}.json"

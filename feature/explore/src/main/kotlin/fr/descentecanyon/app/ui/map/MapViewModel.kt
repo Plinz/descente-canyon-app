@@ -18,6 +18,7 @@ import fr.descentecanyon.app.domain.usecase.SearchCanyonsUseCase
 import fr.descentecanyon.app.domain.usecase.ToggleFavoriteUseCase
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
+import fr.descentecanyon.app.ui.common.monotonicNowMs
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.abs
@@ -351,8 +352,6 @@ private const val MAP_CAMERA_ZOOM_KEY = "map_camera_zoom"
 private const val MAP_SELECTED_CANYON_ID_KEY = "map_selected_canyon_id"
 private const val MAP_FOCUS_LOCATION_REQUEST_ID_KEY = "map_focus_location_request_id"
 private const val MAP_FRAMED_SEARCH_NAME_KEY = "map_framed_search_name"
-
-private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000
 
 private fun loadCameraState(savedStateHandle: SavedStateHandle): MapCameraState? {
     val latitude = savedStateHandle.get<Double>(MAP_CAMERA_LATITUDE_KEY) ?: return null

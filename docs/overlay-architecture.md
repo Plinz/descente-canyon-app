@@ -1,98 +1,39 @@
-# Overlay Architecture
+# Overlay architecture
 
-## Goal
+The runtime catalog (the Room `catalog.db` generated at build time, and the bundles the server publishes
+between releases) merges the Descente-Canyon base with what the app adds. This page lists what is merged and from
+where; it replaces the first design, which planned per-canyon overlay folders (`data-overlay/dc/<id>/`, merged by
+`tools/overlay-merge`) and was never used.
 
-The app now supports two canyon sources merged into a single runtime catalog:
+## Sources
 
-- `dc:*`: imported from Descente-Canyon
-- `app:*`: proposed in the app, approved by the operator on the app's server (see
-  `server/README.md`, « Canyons proposés »), copied into `data-overlay/app-canyons.json`
+| Source | Where | Merged by |
+| --- | --- | --- |
+| `dc:*` canyons: the site's sheets | `offline-data/full/room-import/*.json` (scraped) | `scripts/app/generate_prepackaged_room_db.py` |
+| `app:*` canyons: proposed in the app, approved by the operator (`server/README.md`, « Canyons proposés ») | `data-overlay/app-canyons.json`, written by `dcserver canyons export` | `generate_prepackaged_room_db.py --app-canyons` (APK build), and the server's catalog job, which merges it with its own database (the database wins; a canyon it hides stays out) |
+| Reviewed passages from a canyon to the next one | `data-overlay/canyon-chains.json` (`scripts/app/canyon_chain_candidates.py` lists the pairs left to review after a new scrape) | `--canyon-chains` |
+| Geographic points recovered for canyons whose site sheet lost them | `data-overlay/recovered-geo-points.json` | `--recovered-geo-points` |
+| Watersheds | `watershed-results/` (latest world run + incremental runs) | `scripts/watersheds/export_room_import.py` into `room-import/watersheds.json` |
 
-The Android app still consumes a single Room dataset and displays all canyons the same way.
+The Android app reads a single dataset and shows every canyon the same way.
 
-## Source model
+## Identifiers
 
-### Descente-Canyon base
+- `dc:<id>` keeps the id of the site.
+- `app:<id>` ids are allocated by the server from `1000000`, above the highest id of the repository copy.
 
-The existing `offline-data/full/room-import` dataset remains the upstream source of truth for base canyon data.
+## `app:*` canyons
 
-### App overlay
+A complete sheet with the fields of a site sheet (no photo, no flow report, no watershed yet). They enter the
+catalog with `sourceType = APP`, `sourceKey = app:<id>` and no site URL. Their reference copy is the server's
+database (proposals, review, revisions); the repository file is the published snapshot the APK embeds.
 
-Repository-managed additions live under `data-overlay/`.
+## Updates between releases
 
-Current additive enrichments allowed for `dc:*` canyons:
+The server publishes per-canyon bundles (`server/README.md`); a proposal reviewed in the admin tool reaches the
+phones without an app release.
 
-- watershed area
-- watershed polygon
-- one or more GPX tracks
+## Not used any more
 
-No overrides of Descente-Canyon base fields are allowed yet.
-
-### App canyons
-
-`app:*` canyons are complete sheets with the fields of a site sheet. Their reference copy is the
-database of the app's server (proposals, review, revisions); `dcserver canyons export` writes the
-published ones to `data-overlay/app-canyons.json`, which the APK build embeds and the server catalog
-job merges with its database (the database wins, a canyon it hides stays out).
-
-## Runtime identifiers
-
-- `dc:<id>` keeps the existing runtime integer id from Descente-Canyon
-- `app:<id>` ids are allocated by the server from `1000000`, above the highest id of the repository copy
-
-## Repository layout
-
-```text
-data-overlay/
-  app-canyons.json
-  dc/
-    1234/
-      overlay.json
-      tracks/
-        main.gpx
-      watershed.geojson
-  schemas/
-    dc-overlay.schema.json
-```
-
-## Merge rules
-
-### `dc:*`
-
-- keep upstream base canyon fields unchanged
-- append or fill additive overlay data
-- allow multiple tracks
-- allow one watershed payload per canyon
-
-### `app:*`
-
-- the sheet is the full canyon source (no photo, no flow report, no watershed yet)
-- `scripts/app/generate_prepackaged_room_db.py --app-canyons` adds them to the catalog with
-  `sourceType = APP`, `sourceKey = app:<id>` and no site URL
-
-## Generated output
-
-The merge tool regenerates `offline-data/full/room-import` with:
-
-- `canyons.json`
-- `geo_points.json`
-- `bibliography_entries.json`
-- `canyon_bibliography.json`
-- `regulation_texts.json`
-- `canyon_regulations.json`
-- `watersheds.json`
-- `tracks.json`
-- `manifest.json`
-
-The Android importer consumes that merged dataset at app startup.
-
-## Submission flow
-
-The Cloudflare Worker form is gone. Canyons are proposed from the app to its server, reviewed by the
-operator in the review tool (`dcserver admin`), and published by the catalog job without an app
-release (`server/README.md`).
-
-## Notes
-
-- the app's server publishes catalog updates (per-canyon bundles) between releases
-- the overlay format is intentionally additive-first to avoid drifting from Descente-Canyon updates
+`tools/overlay-merge`, `data-overlay/dc/`, `data-overlay/app-canyons/`, `data-overlay/examples/` and
+`data-overlay/schemas/` belong to the first design above and have no consumer.

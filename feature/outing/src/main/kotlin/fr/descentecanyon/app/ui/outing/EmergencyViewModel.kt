@@ -29,6 +29,8 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** How the canyon of the emergency screen was found. */
 enum class EmergencyCanyonOrigin {
@@ -212,11 +217,23 @@ class EmergencyViewModel @Inject constructor(
         viewModelScope.launch { show(id, EmergencyCanyonOrigin.POSITION, outing = null, distanceKm = chosen.distanceKm) }
     }
 
+    private val writeLock = Mutex()
+
+    /**
+     * Writes of the report, in the order of the changes (the lock queues them) and never cut short: leaving the
+     * screen right after an answer clears this ViewModel, and the answer of an accident must still be kept.
+     */
+    private fun persist(write: suspend () -> Unit) {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { writeLock.withLock { write() } }
+        }
+    }
+
     /** Any answer of the report; each change is kept on the phone at once. */
     fun updateReport(change: (AccidentReport) -> AccidentReport) {
         val updated = change(_uiState.value.report)
         _uiState.update { it.copy(report = updated) }
-        viewModelScope.launch { accidentReportRepository.save(updated) }
+        persist { accidentReportRepository.save(updated) }
     }
 
     /** The accident happened at [time] today, or yesterday when that time is still to come. */
@@ -237,7 +254,7 @@ class EmergencyViewModel @Inject constructor(
     /** The accident is over: its report is forgotten. */
     fun clearReport() {
         _uiState.update { it.copy(report = AccidentReport()) }
-        viewModelScope.launch { accidentReportRepository.clear() }
+        persist { accidentReportRepository.clear() }
     }
 
     private fun Instant.truncatedToMinute(): Instant = Instant.ofEpochSecond(epochSecond - epochSecond % 60)

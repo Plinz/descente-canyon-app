@@ -104,3 +104,18 @@ object CanyonTimeZone {
         "japon" to "Asia/Tokyo",
     )
 }
+
+/** The canyon's time zone, offline, from its country and the position of its parking or first point. */
+fun CanyonDetail.timeZone(): ZoneId? {
+    val point = geoPoints.firstOrNull { it.type == GeoPointType.PARKING_AMONT } ?: geoPoints.firstOrNull()
+    return CanyonTimeZone.of(canyon.pays, point?.latitude, point?.longitude)
+}
+
+/** The zone of a canyon of the catalogue, from its country and its representative point; null if unknown. */
+fun CanyonSearchItem.timeZone(): ZoneId? = CanyonTimeZone.of(pays, representativeLat, representativeLng)
+
+/**
+ * The zone to show the times of this outing in: its canyon's when [zones] knows it, else the phone's (the
+ * canyon is not in the catalog, or the catalog is still loading).
+ */
+fun PlannedOuting.zoneIn(zones: Map<Int, ZoneId>): ZoneId = zones[canyonId] ?: ZoneId.systemDefault()

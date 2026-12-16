@@ -9,6 +9,7 @@ import fr.descentecanyon.app.data.local.catalog.CatalogInstaller
 import fr.descentecanyon.app.data.local.catalog.CatalogSync
 import fr.descentecanyon.app.data.local.catalog.CatalogUpdateStore
 import fr.descentecanyon.app.data.remote.backend.BackendTestServer
+import fr.descentecanyon.app.data.util.sha256Hex
 import fr.descentecanyon.app.domain.model.CatalogSource
 import fr.descentecanyon.app.domain.model.ServerMessageLevel
 import fr.descentecanyon.app.testutil.TestDatabases
@@ -185,7 +186,7 @@ class AppServerRepositoryImplTest {
     @Test
     fun `the estimates the manifest announces are downloaded once, checked and kept`() = runTest {
         val bytes = javaClass.classLoader!!.getResourceAsStream("backend/predictions.json.gz")!!.use { it.readBytes() }
-        val sha = AppServerRepositoryImpl.sha256Hex(bytes)
+        val sha = sha256Hex(bytes)
         val manifest = signed(
             """{"schema":1,"sequence":7,"predictions":{"path":"files/$sha.json.gz","sha256":"$sha","size":${bytes.size},"schemaVersion":1}}""",
         )

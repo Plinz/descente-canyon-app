@@ -194,7 +194,7 @@ private fun schedule(strings: OutingMessageStrings, data: OutingMessageData, aud
 
 /** Decimal coordinates readable over the phone, and a link that opens a map anywhere. */
 internal fun GeoPoint.coordinatesWithMapLink(): String {
-    val coordinates = String.format(Locale.ROOT, "%.5f, %.5f", latitude, longitude)
+    val coordinates = coordinatesText(latitude, longitude)
     val link = String.format(
         Locale.ROOT,
         "https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=15/%.5f/%.5f",

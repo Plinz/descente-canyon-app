@@ -2,6 +2,7 @@ package fr.descentecanyon.app.data.repository
 
 import fr.descentecanyon.app.data.local.user.dao.PlannedOutingDao
 import fr.descentecanyon.app.data.local.user.entity.PlannedOutingEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.CanyonLink
 import fr.descentecanyon.app.domain.model.GroupLevel
 import fr.descentecanyon.app.domain.model.NextCanyon
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Singleton
 class OutingRepositoryImpl @Inject constructor(private val dao: PlannedOutingDao, private val clock: Clock) : OutingRepository {
@@ -235,7 +235,7 @@ class OutingRepositoryImpl @Inject constructor(private val dao: PlannedOutingDao
     }
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+        val json = StoredJson.tolerant
 
         /** Steps by name; a step unknown to this version is dropped. */
         fun phasesOf(adjustments: Map<String, Int>): Map<OutingPhase, Int> = adjustments.mapNotNull { (name, minutes) ->

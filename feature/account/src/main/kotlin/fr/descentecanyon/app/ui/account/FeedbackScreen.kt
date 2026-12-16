@@ -62,8 +62,10 @@ import fr.descentecanyon.app.domain.model.FeedbackLimits
 import fr.descentecanyon.app.domain.model.FeedbackMessage
 import fr.descentecanyon.app.domain.model.FeedbackStatus
 import fr.descentecanyon.app.ui.common.asString
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.common.labelRes
 import fr.descentecanyon.app.ui.components.CompactAppBar
+import fr.descentecanyon.app.ui.components.DcCheckRow
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
@@ -81,7 +83,8 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val contentWidth = rememberDcContentWidth(maxWidth = 720.dp)
-    var deleting by remember { mutableStateOf<FeedbackMessage?>(null) }
+    // The id, not the message: it survives a rotation, which would otherwise close the question.
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val message = state.message?.asString()
     LaunchedEffect(message) {
@@ -90,19 +93,19 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
             viewModel.onMessageShown()
         }
     }
-    deleting?.let { target ->
+    state.messages.firstOrNull { it.id == deletingId }?.let { target ->
         AlertDialog(
-            onDismissRequest = { deleting = null },
+            onDismissRequest = { deletingId = null },
             text = {
                 Text(stringResource(if (target.isQueued) R.string.feedback_delete_queued_confirm else R.string.feedback_delete_confirm))
             },
             confirmButton = {
                 TextButton(onClick = {
-                    deleting = null
+                    deletingId = null
                     viewModel.delete(target)
                 }) { Text(stringResource(R.string.feedback_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -154,7 +157,7 @@ fun FeedbackScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewM
                         )
                     }
                     items(state.messages, key = { it.id }) { feedback ->
-                        FeedbackMessageCard(feedback = feedback, onDelete = { deleting = feedback })
+                        FeedbackMessageCard(feedback = feedback, onDelete = { deletingId = feedback.id })
                     }
                 }
             }
@@ -210,7 +213,7 @@ private fun FeedbackForm(
                     }
                 },
             )
-            CheckRow(
+            DcCheckRow(
                 checked = state.attachTechnical,
                 onChange = onAttachTechnical,
                 title = stringResource(R.string.feedback_attach_technical),
@@ -223,7 +226,7 @@ private fun FeedbackForm(
             when {
                 state.isLoadingContact -> Unit
 
-                contact != null -> CheckRow(
+                contact != null -> DcCheckRow(
                     checked = state.attachContact,
                     onChange = onAttachContact,
                     title = stringResource(R.string.feedback_attach_contact),
@@ -278,23 +281,6 @@ private fun FeedbackForm(
     }
 }
 
-/** A box ticked by default, its line explaining what goes with the message. */
-@Composable
-private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, title: String, detail: String?, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onChange(!checked) },
-        verticalAlignment = Alignment.Top,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 6.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            detail?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = LocalDcColors.current.textSecondary)
-            }
-        }
-    }
-}
-
 @Composable
 private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit) {
     val colors = LocalDcColors.current
@@ -323,7 +309,7 @@ private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit)
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.DeleteOutline,
                         contentDescription = stringResource(R.string.feedback_delete),
@@ -336,7 +322,7 @@ private fun FeedbackMessageCard(feedback: FeedbackMessage, onDelete: () -> Unit)
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth().expandToggle(expanded) { expanded = !expanded },
             )
             feedback.reply?.let { reply ->
                 Surface(

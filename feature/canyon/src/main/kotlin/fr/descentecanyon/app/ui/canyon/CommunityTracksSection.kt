@@ -5,10 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,24 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -49,14 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,17 +50,16 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CommunityTrack
 import fr.descentecanyon.app.domain.model.CommunityTracks
 import fr.descentecanyon.app.domain.model.TrackRole
-import fr.descentecanyon.app.domain.model.TrackStanding
 import fr.descentecanyon.app.domain.model.TrackVote
 import fr.descentecanyon.app.domain.model.toGpx
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.common.UiText
 import fr.descentecanyon.app.ui.common.asString
+import fr.descentecanyon.app.ui.common.expandToggle
 import fr.descentecanyon.app.ui.common.shareText
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
-import fr.descentecanyon.app.ui.map.trackColor
 import java.io.ByteArrayOutputStream
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -109,13 +92,14 @@ internal fun CommunityTracksSection(
     if (!state.isAvailable) return
 
     val context = LocalContext.current
-    val appLinks = LocalAppLinks.current
     val colors = LocalDcColors.current
     val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // The file read is kept out of the saved state: too big for it, so a rotation drops the dialog.
     var pendingUpload by remember { mutableStateOf<ByteArray?>(null) }
-    var exportTrack by remember { mutableStateOf<CommunityTrack?>(null) }
-    var deleteCandidate by remember { mutableStateOf<CommunityTrack?>(null) }
+    // Tracks are kept by id, which survives a rotation (the file picker is a screen of its own).
+    var exportTrackId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleteCandidateId by rememberSaveable { mutableStateOf<String?>(null) }
     var showDiscredited by rememberSaveable { mutableStateOf(false) }
     val roleLabels = TrackRole.entries.associateWith { trackRoleLabel(it) }
     val tracks = state.tracks
@@ -133,8 +117,8 @@ internal fun CommunityTracksSection(
         }
     }
     val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
-        val track = exportTrack
-        exportTrack = null
+        val track = ordered.firstOrNull { it.id == exportTrackId }
+        exportTrackId = null
         if (uri == null || track == null) return@rememberLauncherForActivityResult
         val gpx = track.toGpx("$canyonName – ${roleLabels.getValue(track.role)}")
         scope.launch {
@@ -147,172 +131,37 @@ internal fun CommunityTracksSection(
         }
     }
 
-    val firstTracks = mutableListOf<String>()
-    tracks?.visible?.take(2)?.forEach { firstTracks += "${roleLabels.getValue(it.role)} ${trackLength(it)}" }
-    val preview = when {
-        tracks == null && state.isLoading -> stringResource(R.string.tracks_loading)
-        tracks == null -> stringResource(R.string.tracks_unavailable)
-        tracks.visible.isEmpty() -> stringResource(R.string.tracks_empty)
-        else -> firstTracks.joinToString(" · ")
-    }
-
     DcCard(
         modifier = modifier.fillMaxWidth(),
         variant = if (expanded) DcCardVariant.Elevated else DcCardVariant.Surface,
         contentPadding = 0.dp,
     ) {
         Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.tracks_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (!expanded) {
-                        Text(
-                            text = if (ordered.isEmpty()) {
-                                preview
-                            } else {
-                                pluralStringResource(R.plurals.tracks_count, tracks!!.visible.size, tracks.visible.size) +
-                                    " · " +
-                                    preview
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            TracksHeader(
+                state = state,
+                roleLabels = roleLabels,
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+            )
             AnimatedVisibility(visible = expanded) {
                 Column {
                     HorizontalDivider(color = colors.borderSubtle)
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            stringResource(R.string.tracks_intro),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                        )
-                        when {
-                            tracks == null && state.isLoading -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-
-                            tracks == null -> Text(stringResource(R.string.tracks_unavailable), style = MaterialTheme.typography.bodyMedium)
-
-                            tracks.tracks.isEmpty() -> Text(
-                                stringResource(R.string.tracks_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        tracks?.visible?.forEach { track ->
-                            TrackRow(
-                                track = track,
-                                colorIndex = ordered.indexOf(track),
-                                roleLabel = roleLabels.getValue(track.role),
-                                enabled = state.isOnline && track.id !in state.busyTrackIds,
-                                onVote = { vote -> viewModel.vote(track, vote) },
-                                onExport = {
-                                    exportTrack = track
-                                    createFile.launch(exportFileName(canyonName, roleLabels.getValue(track.role)))
-                                },
-                                onShare = appLinks.canyonTrack(track.canyonId, canyonName, track.id)?.let { link ->
-                                    { context.shareText("${roleLabels.getValue(track.role)} — $canyonName\n$link") }
-                                },
-                                onDelete = { deleteCandidate = track },
-                            )
-                        }
-                        val discredited = tracks?.discredited.orEmpty()
-                        if (discredited.isNotEmpty()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    pluralStringResource(R.plurals.tracks_discredited, discredited.size, discredited.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { showDiscredited = !showDiscredited }) {
-                                    Text(
-                                        stringResource(
-                                            if (showDiscredited) R.string.tracks_hide_discredited else R.string.tracks_show_discredited,
-                                        ),
-                                    )
-                                }
-                            }
-                            if (showDiscredited) {
-                                discredited.forEach { track ->
-                                    TrackRow(
-                                        track = track,
-                                        colorIndex = ordered.indexOf(track),
-                                        roleLabel = roleLabels.getValue(track.role),
-                                        enabled = state.isOnline && track.id !in state.busyTrackIds,
-                                        onVote = { vote -> viewModel.vote(track, vote) },
-                                        onExport = null,
-                                        onDelete = { deleteCandidate = track },
-                                    )
-                                }
-                            }
-                        }
-                        if (tracks != null && !state.isOnline) {
-                            val locale = LocalConfiguration.current.locales[0]
-                            val readAt = remember(tracks.fetchedAt, locale) {
-                                DateTimeFormatter.ofLocalizedDate(
-                                    FormatStyle.MEDIUM,
-                                ).withLocale(locale).format(tracks.fetchedAt.atZone(ZoneId.systemDefault()))
-                            }
-                            Text(
-                                stringResource(R.string.tracks_read_at, readAt),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                        }
-                        state.message?.let { message ->
-                            Text(message.asString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                            LaunchedEffect(message) {
-                                delay(MESSAGE_DURATION_MS)
-                                viewModel.consumeMessage()
-                            }
-                        }
-                        if (state.isUploading) {
-                            Text(
-                                stringResource(R.string.track_uploading),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (onShowMap != null && tracks?.visible?.isNotEmpty() == true) {
-                                TextButton(onClick = onShowMap) {
-                                    Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Text(stringResource(R.string.show_map_points), modifier = Modifier.padding(start = 6.dp))
-                                }
-                            }
-                            TextButton(onClick = { pickFile.launch(GPX_MIME_TYPES) }, enabled = state.isOnline && !state.isUploading) {
-                                Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.tracks_add), modifier = Modifier.padding(start = 6.dp))
-                            }
-                        }
-                        if (!state.isOnline) {
-                            Text(
-                                stringResource(R.string.tracks_need_network),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
+                    TracksBody(
+                        state = state,
+                        roleLabels = roleLabels,
+                        canyonName = canyonName,
+                        showDiscredited = showDiscredited,
+                        onToggleDiscredited = { showDiscredited = !showDiscredited },
+                        onShowMap = onShowMap,
+                        onVote = viewModel::vote,
+                        onExport = { track ->
+                            exportTrackId = track.id
+                            createFile.launch(exportFileName(canyonName, roleLabels.getValue(track.role)))
+                        },
+                        onDelete = { deleteCandidateId = it.id },
+                        onPickFile = { pickFile.launch(GPX_MIME_TYPES) },
+                        onMessageShown = viewModel::consumeMessage,
+                    )
                 }
             }
         }
@@ -328,132 +177,208 @@ internal fun CommunityTracksSection(
             },
         )
     }
-    deleteCandidate?.let { track ->
+    ordered.firstOrNull { it.id == deleteCandidateId }?.let { track ->
         AlertDialog(
-            onDismissRequest = { deleteCandidate = null },
+            onDismissRequest = { deleteCandidateId = null },
             title = { Text(stringResource(R.string.track_delete_title)) },
             text = { Text(stringResource(R.string.track_delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
-                    deleteCandidate = null
+                    deleteCandidateId = null
                     viewModel.delete(track)
                 }) { Text(stringResource(R.string.track_delete_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deleteCandidateId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
-/** The colour of the track on the map: a dot in front of its name. */
+/** The title of the section and, folded, its summary: how many tracks and the first two. */
 @Composable
-internal fun TrackColorDot(colorIndex: Int, modifier: Modifier = Modifier) {
-    Box(modifier.size(12.dp).background(Color(trackColor(colorIndex)), CircleShape))
-}
-
-@Composable
-private fun TrackRow(
-    track: CommunityTrack,
-    colorIndex: Int,
-    roleLabel: String,
-    enabled: Boolean,
-    onVote: (TrackVote) -> Unit,
-    onExport: (() -> Unit)?,
-    onDelete: () -> Unit,
-    /** Sends the link that opens the map of the canyon on this track (in the app, or its page with the GPX file). */
-    onShare: (() -> Unit)? = null,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val colors = LocalDcColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TrackColorDot(colorIndex)
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(roleLabel, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(trackStandingLabel(track), style = MaterialTheme.typography.labelMedium, color = trackStandingColor(track.standing))
-            }
-            Text(trackFacts(track), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-            if (track.isMine) {
-                Text(stringResource(R.string.track_mine), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    VoteToggle(track = track, vote = TrackVote.UP, enabled = enabled, onVote = onVote)
-                    Text("${track.upVotes}", style = MaterialTheme.typography.labelLarge)
-                    VoteToggle(
-                        track = track,
-                        vote = TrackVote.DOWN,
-                        enabled = enabled,
-                        onVote = onVote,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                    Text("${track.downVotes}", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-        if (onExport != null || onShare != null || track.isMine) {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.track_actions))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (onExport != null) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.track_export)) }, onClick = {
-                            menuOpen = false
-                            onExport()
-                        })
-                    }
-                    if (onShare != null) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.track_share_link)) }, onClick = {
-                            menuOpen = false
-                            onShare()
-                        })
-                    }
-                    if (track.isMine) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.track_delete)) }, enabled = enabled, onClick = {
-                            menuOpen = false
-                            onDelete()
-                        })
-                    }
-                }
-            }
-        }
+private fun TracksHeader(state: CommunityTracksUiState, roleLabels: Map<TrackRole, String>, expanded: Boolean, onToggle: () -> Unit) {
+    val tracks = state.tracks
+    val firstTracks = mutableListOf<String>()
+    tracks?.visible?.take(2)?.forEach { firstTracks += "${roleLabels.getValue(it.role)} ${trackLength(it)}" }
+    val preview = when {
+        tracks == null && state.isLoading -> stringResource(R.string.tracks_loading)
+        tracks == null -> stringResource(R.string.tracks_unavailable)
+        tracks.visible.isEmpty() -> stringResource(R.string.tracks_empty)
+        else -> firstTracks.joinToString(" · ")
     }
-}
-
-@Composable
-private fun VoteToggle(
-    track: CommunityTrack,
-    vote: TrackVote,
-    enabled: Boolean,
-    onVote: (TrackVote) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val selected = track.myVote == vote
-    val up = vote == TrackVote.UP
-    val description = if (up) {
-        stringResource(R.string.track_vote_up_description, track.upVotes)
-    } else {
-        stringResource(R.string.track_vote_down_description, track.downVotes)
-    }
-    IconToggleButton(
-        checked = selected,
-        onCheckedChange = { onVote(vote) },
-        enabled = enabled,
-        modifier = modifier.semantics { contentDescription = description },
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expandToggle(expanded) { onToggle() }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.tracks_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (!expanded) {
+                Text(
+                    text = if (tracks == null || tracks.ordered.isEmpty()) {
+                        preview
+                    } else {
+                        pluralStringResource(R.plurals.tracks_count, tracks.visible.size, tracks.visible.size) + " · " + preview
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalDcColors.current.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
         Icon(
-            imageVector = when {
-                up && selected -> Icons.Filled.ThumbUp
-                up -> Icons.Outlined.ThumbUp
-                selected -> Icons.Filled.ThumbDown
-                else -> Icons.Outlined.ThumbDown
-            },
+            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
             contentDescription = null,
-            tint = when {
-                !selected -> LocalDcColors.current.textSecondary
-                up -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.error
-            },
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** What the unfolded section holds: the tracks, the set-aside ones on demand, the messages and the buttons. */
+@Composable
+private fun TracksBody(
+    state: CommunityTracksUiState,
+    roleLabels: Map<TrackRole, String>,
+    canyonName: String,
+    showDiscredited: Boolean,
+    onToggleDiscredited: () -> Unit,
+    onShowMap: (() -> Unit)?,
+    onVote: (CommunityTrack, TrackVote) -> Unit,
+    onExport: (CommunityTrack) -> Unit,
+    onDelete: (CommunityTrack) -> Unit,
+    onPickFile: () -> Unit,
+    onMessageShown: () -> Unit,
+) {
+    val context = LocalContext.current
+    val appLinks = LocalAppLinks.current
+    val colors = LocalDcColors.current
+    val tracks = state.tracks
+    val ordered = tracks?.ordered.orEmpty()
+    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.tracks_intro),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
+        when {
+            tracks == null && state.isLoading -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+            tracks == null -> Text(stringResource(R.string.tracks_unavailable), style = MaterialTheme.typography.bodyMedium)
+
+            tracks.tracks.isEmpty() -> Text(
+                stringResource(R.string.tracks_empty),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        tracks?.visible?.forEach { track ->
+            TrackRow(
+                track = track,
+                colorIndex = ordered.indexOf(track),
+                roleLabel = roleLabels.getValue(track.role),
+                enabled = state.isOnline && track.id !in state.busyTrackIds,
+                onVote = { vote -> onVote(track, vote) },
+                onExport = { onExport(track) },
+                onShare = appLinks.canyonTrack(track.canyonId, canyonName, track.id)?.let { link ->
+                    { context.shareText("${roleLabels.getValue(track.role)} — $canyonName\n$link") }
+                },
+                onDelete = { onDelete(track) },
+            )
+        }
+        val discredited = tracks?.discredited.orEmpty()
+        if (discredited.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pluralStringResource(R.plurals.tracks_discredited, discredited.size, discredited.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onToggleDiscredited) {
+                    Text(
+                        stringResource(
+                            if (showDiscredited) R.string.tracks_hide_discredited else R.string.tracks_show_discredited,
+                        ),
+                    )
+                }
+            }
+            if (showDiscredited) {
+                discredited.forEach { track ->
+                    TrackRow(
+                        track = track,
+                        colorIndex = ordered.indexOf(track),
+                        roleLabel = roleLabels.getValue(track.role),
+                        enabled = state.isOnline && track.id !in state.busyTrackIds,
+                        onVote = { vote -> onVote(track, vote) },
+                        onExport = null,
+                        onDelete = { onDelete(track) },
+                    )
+                }
+            }
+        }
+        if (tracks != null && !state.isOnline) {
+            ReadAtLine(tracks)
+        }
+        state.message?.let { message ->
+            Text(message.asString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            LaunchedEffect(message) {
+                delay(MESSAGE_DURATION_MS)
+                onMessageShown()
+            }
+        }
+        if (state.isUploading) {
+            Text(
+                stringResource(R.string.track_uploading),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        TracksActions(state, onShowMap, onPickFile)
+    }
+}
+
+/** Offline, the tracks are those of the last visit: this says from when. */
+@Composable
+private fun ReadAtLine(tracks: CommunityTracks) {
+    val locale = LocalConfiguration.current.locales[0]
+    val readAt = remember(tracks.fetchedAt, locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(locale)
+            .format(tracks.fetchedAt.atZone(ZoneId.systemDefault()))
+    }
+    Text(
+        stringResource(R.string.tracks_read_at, readAt),
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalDcColors.current.textSecondary,
+    )
+}
+
+@Composable
+private fun TracksActions(state: CommunityTracksUiState, onShowMap: (() -> Unit)?, onPickFile: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onShowMap != null && state.tracks?.visible?.isNotEmpty() == true) {
+            TextButton(onClick = onShowMap) {
+                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.show_map_points), modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        TextButton(onClick = onPickFile, enabled = state.isOnline && !state.isUploading) {
+            Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.tracks_add), modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+    if (!state.isOnline) {
+        Text(
+            stringResource(R.string.tracks_need_network),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalDcColors.current.textSecondary,
         )
     }
 }
@@ -498,69 +423,6 @@ private fun UploadTrackDialog(roleLabels: Map<TrackRole, String>, onDismiss: () 
         confirmButton = { TextButton(onClick = { onConfirm(role) }) { Text(stringResource(R.string.track_upload_send)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-@Composable
-internal fun trackRoleLabel(role: TrackRole): String = stringResource(
-    when (role) {
-        TrackRole.APPROACH -> R.string.track_role_approach
-        TrackRole.RETURN -> R.string.track_role_return
-        TrackRole.ESCAPE -> R.string.track_role_escape
-        TrackRole.FULL -> R.string.track_role_full
-    },
-)
-
-@Composable
-private fun trackRoleHint(role: TrackRole): String = stringResource(
-    when (role) {
-        TrackRole.APPROACH -> R.string.track_role_approach_hint
-        TrackRole.RETURN -> R.string.track_role_return_hint
-        TrackRole.ESCAPE -> R.string.track_role_escape_hint
-        TrackRole.FULL -> R.string.track_role_full_hint
-    },
-)
-
-@Composable
-internal fun trackStandingLabel(track: CommunityTrack): String = stringResource(
-    when {
-        track.isReference -> R.string.track_standing_reference
-        track.standing == TrackStanding.ENDORSED -> R.string.track_standing_endorsed
-        track.standing == TrackStanding.DISPUTED -> R.string.track_standing_disputed
-        track.standing == TrackStanding.DISCREDITED -> R.string.track_standing_discredited
-        else -> R.string.track_standing_new
-    },
-)
-
-@Composable
-internal fun trackStandingColor(standing: TrackStanding): Color = when (standing) {
-    TrackStanding.ENDORSED -> MaterialTheme.colorScheme.primary
-    TrackStanding.DISPUTED, TrackStanding.DISCREDITED -> MaterialTheme.colorScheme.error
-    TrackStanding.NEW -> LocalDcColors.current.textSecondary
-}
-
-@Composable
-private fun trackLength(track: CommunityTrack): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return if (track.lengthMeters < 1_000) {
-        stringResource(R.string.track_length_m, track.lengthMeters)
-    } else {
-        stringResource(R.string.track_length_km, String.format(locale, "%.1f", track.lengthMeters / 1_000.0))
-    }
-}
-
-/** "2,1 km · D+ 195 m · D− 12 m · relevée en juin 2026". */
-@Composable
-internal fun trackFacts(track: CommunityTrack): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val parts = buildList {
-        add(trackLength(track))
-        track.ascentMeters?.takeIf { it > 0 }?.let { add(stringResource(R.string.track_ascent, it)) }
-        track.descentMeters?.takeIf { it > 0 }?.let { add(stringResource(R.string.track_descent, it)) }
-        track.recordedMonth?.let { month ->
-            add(stringResource(R.string.track_recorded, month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))))
-        }
-    }
-    return parts.joinToString(" · ")
 }
 
 private fun exportFileName(canyonName: String, roleLabel: String): String =

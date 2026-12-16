@@ -6,6 +6,7 @@ import fr.descentecanyon.app.data.local.user.entity.RecentCanyonEntity
 import fr.descentecanyon.app.data.mapper.toSummary
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,8 +17,11 @@ import kotlinx.coroutines.flow.map
 
 /** Recently viewed canyons are user data (user database) pointing to canyons of the catalog. */
 @Singleton
-class RecentCanyonsRepositoryImpl @Inject constructor(private val recentCanyonDao: RecentCanyonDao, private val canyonDao: CanyonDao) :
-    RecentCanyonsRepository {
+class RecentCanyonsRepositoryImpl @Inject constructor(
+    private val recentCanyonDao: RecentCanyonDao,
+    private val canyonDao: CanyonDao,
+    private val clock: Clock,
+) : RecentCanyonsRepository {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeRecentCanyons(limit: Int): Flow<List<CanyonSummary>> =
@@ -35,7 +39,7 @@ class RecentCanyonsRepositoryImpl @Inject constructor(private val recentCanyonDa
 
     override suspend fun recordView(canyonId: Int) {
         recentCanyonDao.recordView(
-            RecentCanyonEntity(canyonId = canyonId, viewedAt = System.currentTimeMillis()),
+            RecentCanyonEntity(canyonId = canyonId, viewedAt = clock.millis()),
             keep = MAX_RECENT_CANYONS,
         )
     }

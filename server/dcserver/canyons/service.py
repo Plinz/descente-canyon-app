@@ -15,12 +15,13 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .. import db, netid
+from ..errors import ServiceError
 from ..ratelimit import RateLimiter
+from ..util import iso_utc
 from . import content as sheets
 from .content import FIRST_APP_CANYON_ID, ContentError
 
@@ -34,16 +35,8 @@ REJECTION_REASONS = ("DUPLICATE", "EXISTS_ON_SITE", "FORBIDDEN", "INCOMPLETE", "
 NOTE_MAX = 500
 
 
-class ProposalError(Exception):
-    def __init__(self, code: str, status: int, field: str | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.status = status
-        self.field = field
-
-
-def _iso(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+class ProposalError(ServiceError):
+    pass
 
 
 def _note(value: Any) -> str | None:
@@ -80,16 +73,8 @@ class CanyonService:
         with self._lock:
             self._connection.close()
 
-    @contextlib.contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
-            self._connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield self._connection
-            except BaseException:
-                self._connection.execute("ROLLBACK")
-                raise
-            self._connection.execute("COMMIT")
+    def _transaction(self) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        return db.locked_transaction(self._connection, self._lock)
 
     @contextlib.contextmanager
     def _read(self) -> Iterator[sqlite3.Connection]:
@@ -152,7 +137,7 @@ class CanyonService:
             connection.execute(
                 """INSERT INTO canyon_proposals(id, kind, canyon_id, base_revision, content, status, created_at,
                    author_key, author_net) VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)""",
-                (proposal_id, kind, canyon_id, base_revision, sheets.canonical(sheet), _iso(now), key_hash, net_hash),
+                (proposal_id, kind, canyon_id, base_revision, sheets.canonical(sheet), iso_utc(now), key_hash, net_hash),
             )
             row = connection.execute("SELECT * FROM canyon_proposals WHERE id = ?", (proposal_id,)).fetchone()
             return self._public(row)
@@ -180,7 +165,7 @@ class CanyonService:
             if row["status"] != "PENDING":
                 raise ProposalError("ALREADY_DECIDED", 409)
             connection.execute(
-                "UPDATE canyon_proposals SET status = 'WITHDRAWN', decided_at = ? WHERE id = ?", (_iso(self._clock()), proposal_id)
+                "UPDATE canyon_proposals SET status = 'WITHDRAWN', decided_at = ? WHERE id = ?", (iso_utc(self._clock()), proposal_id)
             )
 
     @staticmethod
@@ -295,7 +280,7 @@ class CanyonService:
                 revision = self._new_revision(connection, canyon_id, sheet, now, "PROPOSAL", proposal_id, note_text)
             connection.execute(
                 "UPDATE canyon_proposals SET status = 'APPROVED', decided_at = ?, canyon_id = ?, revision = ?, note = ? WHERE id = ?",
-                (_iso(now), canyon_id, revision, note_text, proposal_id),
+                (iso_utc(now), canyon_id, revision, note_text, proposal_id),
             )
             return self._canyon(connection, canyon_id)
 
@@ -311,14 +296,14 @@ class CanyonService:
                 raise ProposalError("ALREADY_DECIDED", 409)
             connection.execute(
                 "UPDATE canyon_proposals SET status = 'REJECTED', decided_at = ?, reason = ?, note = ? WHERE id = ?",
-                (_iso(self._clock()), reason, note_text, proposal_id),
+                (iso_utc(self._clock()), reason, note_text, proposal_id),
             )
             return self._public(connection.execute("SELECT * FROM canyon_proposals WHERE id = ?", (proposal_id,)).fetchone())
 
     def block_author(self, proposal_id: str) -> int:
         """Refuses every later proposal of the author of [proposal_id] and their pending ones; returns
         how many pending proposals were rejected."""
-        now = _iso(self._clock())
+        now = iso_utc(self._clock())
         with self._transaction() as connection:
             row = connection.execute("SELECT author_key FROM canyon_proposals WHERE id = ?", (proposal_id,)).fetchone()
             if row is None:
@@ -443,7 +428,7 @@ class CanyonService:
         with self._transaction() as connection:
             updated = connection.execute(
                 "UPDATE app_canyons SET status = ?, updated_at = ? WHERE id = ?",
-                ("HIDDEN" if hidden else "PUBLISHED", _iso(self._clock()), canyon_id),
+                ("HIDDEN" if hidden else "PUBLISHED", iso_utc(self._clock()), canyon_id),
             ).rowcount
             if not updated:
                 raise ProposalError("UNKNOWN_CANYON", 404)
@@ -502,7 +487,7 @@ class CanyonService:
     ) -> int:
         highest = connection.execute("SELECT MAX(id) FROM app_canyons").fetchone()[0] or 0
         canyon_id = max(FIRST_APP_CANYON_ID - 1, highest, self._id_floor()) + 1
-        stamp = _iso(now)
+        stamp = iso_utc(now)
         connection.execute(
             "INSERT INTO app_canyons(id, status, current_revision, created_at, updated_at) VALUES (?, 'PUBLISHED', 1, ?, ?)",
             (canyon_id, stamp, stamp),
@@ -530,7 +515,7 @@ class CanyonService:
             raise ProposalError("NO_CHANGE", 422)
         highest = connection.execute("SELECT MAX(revision) FROM app_canyon_revisions WHERE canyon_id = ?", (canyon_id,)).fetchone()[0]
         revision = highest + 1
-        stamp = _iso(now)
+        stamp = iso_utc(now)
         connection.execute(
             "INSERT INTO app_canyon_revisions(canyon_id, revision, content, created_at, origin, proposal_id, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (canyon_id, revision, sheets.canonical(sheet), stamp, origin, proposal_id, note),

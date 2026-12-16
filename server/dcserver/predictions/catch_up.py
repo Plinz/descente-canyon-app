@@ -17,6 +17,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ..publish import atomic_write_bytes
 from .days import epoch_day
 
 # UTC hours of the checks: from before the full run of 06:40 until the one of 12:40.
@@ -75,10 +76,7 @@ def _load(directory: Path) -> dict[str, Any]:
 
 
 def _save(directory: Path, state: dict[str, Any]) -> None:
-    directory.mkdir(parents=True, exist_ok=True)
-    part = directory / (STATE + ".part")
-    part.write_text(json.dumps(state))
-    part.replace(directory / STATE)
+    atomic_write_bytes(directory / STATE, json.dumps(state).encode("utf-8"))
 
 
 def due(directory: Path, now: float) -> bool:
@@ -102,9 +100,9 @@ def published(directory: Path, today: date, count: int) -> None:
 
 
 def log(directory: Path, now: float, run: str, coverage: Coverage) -> None:
-    directory.mkdir(parents=True, exist_ok=True)
     path = directory / ARRIVALS
     lines = path.read_text().splitlines() if path.exists() else []
     lines.append(json.dumps({"at": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="minutes"), "run": run,
                              "yesterday": {s: f"{have}/{total}" for s, (have, total) in sorted(coverage.items())}}))
-    path.write_text("\n".join(lines[-KEPT_LINES:]) + "\n")
+    # The whole file is rewritten anyway (the oldest lines go): written aside and renamed over.
+    atomic_write_bytes(path, ("\n".join(lines[-KEPT_LINES:]) + "\n").encode("utf-8"))

@@ -136,12 +136,6 @@ internal fun OutingPlanUiState.toPlannedOuting(): PlannedOuting? {
 internal fun PlannedOuting.followedTimes(): List<Any?> =
     listOf(start, expectedBack, latestBack, alertAt, departure, groupSize, choices?.nextCanyons?.map { it.from })
 
-/** The canyon's time zone, offline, from its country and the position of its parking or first point. */
-internal fun CanyonDetail.timeZone(): ZoneId? {
-    val point = geoPoints.firstOrNull { it.type == GeoPointType.PARKING_AMONT } ?: geoPoints.firstOrNull()
-    return CanyonTimeZone.of(canyon.pays, point?.latitude, point?.longitude)
-}
-
 /** Offline sunset at the start of the canyon (parking, else entry, else any point). */
 internal fun computedSunset(detail: CanyonDetail, date: LocalDate, zone: ZoneId): LocalTime? {
     val point = detail.geoPoints.firstOrNull { it.type == GeoPointType.PARKING_AMONT }

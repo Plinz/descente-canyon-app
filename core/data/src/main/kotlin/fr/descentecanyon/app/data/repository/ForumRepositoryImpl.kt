@@ -8,14 +8,18 @@ import fr.descentecanyon.app.domain.model.ForumActiveTopic
 import fr.descentecanyon.app.domain.model.ForumCategory
 import fr.descentecanyon.app.domain.model.ForumUserPost
 import fr.descentecanyon.app.domain.repository.ForumRepository
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 @Singleton
-class ForumRepositoryImpl @Inject constructor(private val scraper: CanyonScraper, private val snapshotStore: HomeFeedSnapshotStore) :
-    ForumRepository {
+class ForumRepositoryImpl @Inject constructor(
+    private val scraper: CanyonScraper,
+    private val snapshotStore: HomeFeedSnapshotStore,
+    private val clock: Clock,
+) : ForumRepository {
 
     override fun getActiveTopics(limit: Int): Flow<Result<List<ForumActiveTopic>>> = flow {
         emit(refreshActiveTopics(limit).map { it.items })
@@ -26,7 +30,7 @@ class ForumRepositoryImpl @Inject constructor(private val scraper: CanyonScraper
     override suspend fun refreshActiveTopics(limit: Int): Result<CachedItems<ForumActiveTopic>> =
         scraper.scrapeActiveForumTopics().map { scrapedTopics ->
             val topics = scrapedTopics.take(limit).map { it.toDomain() }
-            val syncedAtEpochMs = System.currentTimeMillis()
+            val syncedAtEpochMs = clock.millis()
             snapshotStore.writeActiveTopics(topics, syncedAtEpochMs)
             CachedItems(items = topics, syncedAtEpochMs = syncedAtEpochMs)
         }
@@ -36,7 +40,7 @@ class ForumRepositoryImpl @Inject constructor(private val scraper: CanyonScraper
     override suspend fun refreshCategories(): Result<CachedItems<ForumCategory>> =
         scraper.scrapeForumCategories().map { scrapedCategories ->
             val categories = scrapedCategories.map { it.toDomain() }
-            val syncedAtEpochMs = System.currentTimeMillis()
+            val syncedAtEpochMs = clock.millis()
             snapshotStore.writeForumCategories(categories, syncedAtEpochMs)
             CachedItems(items = categories, syncedAtEpochMs = syncedAtEpochMs)
         }

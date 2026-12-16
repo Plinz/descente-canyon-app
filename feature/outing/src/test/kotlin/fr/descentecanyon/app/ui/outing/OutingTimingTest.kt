@@ -7,6 +7,7 @@ import fr.descentecanyon.app.domain.model.OutingSettings
 import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.Stay
+import fr.descentecanyon.app.domain.model.timeZone
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime

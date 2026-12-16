@@ -30,13 +30,13 @@ from __future__ import annotations
 import base64
 import json
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from . import signing
 from .config import Settings
 from .publish import atomic_write_bytes
+from .util import iso_utc
 
 SCHEMA = 1
 ENVELOPE_FORMAT = 1
@@ -52,7 +52,7 @@ DEFAULT_FEATURES = {
 
 
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return iso_utc(time.time())
 
 
 def default_state() -> dict[str, Any]:
@@ -150,7 +150,8 @@ def publish(settings: Settings, state: dict[str, Any], now: float | None = None)
 
 
 def read_published_payload(v1_dir: Path, public_b64: str) -> dict[str, Any]:
-    """Reads and verifies the published manifest (used by tests and the `manifest show` command)."""
+    """Reads and verifies the published manifest. Only the tests call it (`manifest show` prints the
+    state, not what was published)."""
     envelope = json.loads((v1_dir / "manifest.json").read_text(encoding="utf-8"))
     payload = base64.b64decode(envelope["payload"])
     if not signing.verify(public_b64, payload, envelope["signature"]):

@@ -2,6 +2,7 @@ package fr.descentecanyon.app.data.repository
 
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.model.CachedItems
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.ForumActiveTopic
@@ -15,12 +16,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 @Singleton
 class HomeFeedSnapshotStore @Inject constructor(private val keyValueDao: KeyValueDao) {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson.tolerant
 
     suspend fun readLatestDebits(limit: Int): CachedItems<Debit> = parseLatestDebits(keyValueDao.get(LATEST_DEBITS_KEY), limit)
 

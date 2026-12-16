@@ -1,5 +1,6 @@
 package fr.descentecanyon.app.ui.home
 
+import androidx.lifecycle.viewModelScope
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CachedItems
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
@@ -40,9 +41,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -95,8 +100,8 @@ class HomeViewModelTest {
         coEvery { debitRepository.getCachedLatestDebits(any()) } returns CachedItems(emptyList(), null)
         coEvery { forumRepository.getCachedActiveTopics(any()) } returns CachedItems(emptyList(), null)
         coEvery { forumRepository.getCachedCategories() } returns CachedItems(emptyList(), null)
-        val today = LocalDate.now()
-        val start = today.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+        val today = TODAY
+        val start = today.atTime(9, 0).atZone(ZONE).toInstant()
         val later = start.plus(Duration.ofDays(2))
         every { outingRepository.observeAll() } returns flowOf(
             listOf(
@@ -110,8 +115,8 @@ class HomeViewModelTest {
             Stay(7, today.minusDays(2), today.plusDays(4), id = 3),
             Stay(7, today.plusDays(10), today.plusDays(12), id = 4),
         )
-        // A clock that does not move: the agenda of the outings stops waiting for the next change.
-        val viewModel = createViewModel(Clock.fixed(Instant.now(), ZoneId.systemDefault()))
+        // The default clock does not move: the agenda of the outings stops waiting for the next change.
+        val viewModel = createViewModel()
         advanceUntilIdle()
 
         val stay = viewModel.uiState.value.stay!!
@@ -127,6 +132,36 @@ class HomeViewModelTest {
         stayRepository.stays.value = listOf(Stay(7, today.plusDays(3), today.plusDays(5), id = 5))
         advanceUntilIdle()
         assertEquals(5L, viewModel.uiState.value.stay?.stay?.id)
+    }
+
+    @Test
+    fun `an app left open past midnight moves its stay card to the new day`() = runTest {
+        every { connectivityObserver.observe() } returns MutableStateFlow(false)
+        every { connectivityObserver.isCurrentlyOnline() } returns false
+        coEvery { debitRepository.getCachedLatestDebits(any()) } returns CachedItems(emptyList(), null)
+        coEvery { forumRepository.getCachedActiveTopics(any()) } returns CachedItems(emptyList(), null)
+        coEvery { forumRepository.getCachedCategories() } returns CachedItems(emptyList(), null)
+        stayRepository.stays.value = listOf(Stay(7, TODAY, TODAY.plusDays(1), id = 3))
+        val clock = VirtualClock(TODAY.atTime(23, 0).atZone(ZONE).toInstant(), ZONE, testScheduler)
+        val viewModel = createViewModel(clock)
+        runCurrent()
+
+        assertEquals(TODAY, viewModel.uiState.value.stay?.today)
+        assertEquals(listOf(TODAY, TODAY.plusDays(1)), viewModel.uiState.value.stay?.days?.map { it.date })
+
+        // Past midnight: the day is the next one, the stay card follows without any other change.
+        advanceTimeBy(Duration.ofHours(2).toMillis())
+        runCurrent()
+        assertEquals(TODAY.plusDays(1), viewModel.uiState.value.stay?.today)
+        assertEquals(listOf(TODAY.plusDays(1)), viewModel.uiState.value.stay?.days?.map { it.date })
+
+        // The stay is over the day after.
+        advanceTimeBy(Duration.ofDays(1).toMillis())
+        runCurrent()
+        assertNull(viewModel.uiState.value.stay)
+
+        // The clock of this test never stops: neither would the wait for the next day.
+        viewModel.viewModelScope.cancel()
     }
 
     @Test
@@ -545,7 +580,7 @@ class HomeViewModelTest {
         assertEquals(1234L, viewModel.uiState.value.debitFeed.lastSyncedAtEpochMs)
     }
 
-    private fun createViewModel(clock: Clock = Clock.systemDefaultZone()): HomeViewModel {
+    private fun createViewModel(clock: Clock = FIXED_CLOCK): HomeViewModel {
         every { canyonRepository.observeSearchCatalog() } returns searchCatalog
         every { notificationCenterRepository.observeState() } returns MutableStateFlow(NotificationCenterState())
         coEvery { notificationCenterRepository.toggleForumCategoryFollow(any(), any(), any()) } returns Unit
@@ -611,4 +646,17 @@ class HomeViewModelTest {
         forumName = "SUISSE",
         forumUrl = "https://www.descente-canyon.com/forums/viewforum.php?f=16",
     )
+
+    private companion object {
+        val ZONE: ZoneId = ZoneId.of("Europe/Paris")
+        val FIXED_CLOCK: Clock = Clock.fixed(Instant.parse("2026-06-15T10:00:00Z"), ZONE)
+        val TODAY: LocalDate = LocalDate.of(2026, 6, 15)
+    }
+}
+
+/** A clock that follows the virtual time of the test, from [start]. */
+private class VirtualClock(private val start: Instant, private val zone: ZoneId, private val scheduler: TestCoroutineScheduler) : Clock() {
+    override fun getZone(): ZoneId = zone
+    override fun withZone(zone: ZoneId): Clock = VirtualClock(start, zone, scheduler)
+    override fun instant(): Instant = start.plusMillis(scheduler.currentTime)
 }

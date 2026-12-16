@@ -79,8 +79,9 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/train.py fin
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_app_assets.py --final-dir build/debit-model/final-v4 --walkforward-dir build/debit-model/walkforward-v4
 #    River gauges read by the server (links, climatology, report-day flows, what the app shows)
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_river_gauges.py --dataset-dir build/debit-model/dataset
-#    SAIH Ebro rain gauges read by the server (signals, last 60 days)
-PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_saih_rain.py
+#    Rain gauge networks read by the server (SAIH Ebro, ARPAP, XEMA...: signals, last 60 days)
+PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_rain_networks.py \
+    --rain-cache build/debit-model/meteofrance-cache/rain_stations_v14e.pkl
 bash gradlew :core:data:testDebugUnitTest --tests '*DebitFeatureBuilderGoldenTest*'
 ```
 

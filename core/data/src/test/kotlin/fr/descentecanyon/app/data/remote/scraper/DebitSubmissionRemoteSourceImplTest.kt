@@ -16,6 +16,7 @@ import fr.descentecanyon.app.testutil.FakeSiteHttpClient
 import fr.descentecanyon.app.testutil.InMemoryCredentialStore
 import fr.descentecanyon.app.testutil.SitePages
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -32,7 +33,7 @@ class DebitSubmissionRemoteSourceImplTest {
     private val siteClient = FakeSiteHttpClient()
     private val store = InMemoryCredentialStore()
     private val sessionManager = SessionManager(siteClient, SiteCookieJar(), store)
-    private val remoteSource = DebitSubmissionRemoteSourceImpl(siteClient, sessionManager)
+    private val remoteSource = DebitSubmissionRemoteSourceImpl(siteClient, sessionManager, Dispatchers.Default)
 
     @Test
     fun `posts the form fields and is confirmed by the redirect to the observations`() = runTest {

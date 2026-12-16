@@ -4,12 +4,13 @@ import fr.descentecanyon.app.data.BackendConfig
 import fr.descentecanyon.app.data.remote.backend.BackendClient
 import fr.descentecanyon.app.data.remote.backend.CatalogIndexDto
 import fr.descentecanyon.app.data.remote.backend.ManifestFileDto
+import fr.descentecanyon.app.data.util.gunzipLimited
+import fr.descentecanyon.app.data.util.sha256Hex
 import fr.descentecanyon.app.domain.coroutines.IoDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.suspendRunCatching
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -126,21 +127,9 @@ class CatalogSync @Inject constructor(
         }
     }
 
-    private fun gunzip(packed: ByteArray): ByteArray = GZIPInputStream(packed.inputStream()).use { input ->
-        val output = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(BUFFER_BYTES)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            if (output.size() + read > MAX_UNPACKED_BYTES) appError(AppError.UnexpectedResponse)
-            output.write(buffer, 0, read)
-        }
-        output.toByteArray()
-    }
-
-    private fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-        "%02x".format(it)
-    }
+    private fun gunzip(packed: ByteArray): ByteArray = ByteArrayOutputStream().also {
+        gunzipLimited(packed.inputStream(), it, MAX_UNPACKED_BYTES)
+    }.toByteArray()
 
     private companion object {
         const val BUNDLE_SCHEMA = 1
@@ -148,7 +137,6 @@ class CatalogSync @Inject constructor(
         const val MAX_BUNDLES = 400
         const val PARALLEL_DOWNLOADS = 4
         const val MAX_BUNDLE_BYTES = 4L * 1024 * 1024
-        const val MAX_UNPACKED_BYTES = 16 * 1024 * 1024
-        const val BUFFER_BYTES = 64 * 1024
+        const val MAX_UNPACKED_BYTES = 16L * 1024 * 1024
     }
 }

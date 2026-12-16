@@ -234,7 +234,8 @@ def find_latest_world_run() -> Path | None:
     ]
     if not candidates:
         return None
-    return max(candidates, key=lambda path: (path.stat().st_mtime, path.name))
+    # Run names start with their date; file dates say nothing after a checkout.
+    return max(candidates, key=lambda path: path.name)
 
 
 def list_reference_runs(world_run_dir: Path | None) -> list[Path]:

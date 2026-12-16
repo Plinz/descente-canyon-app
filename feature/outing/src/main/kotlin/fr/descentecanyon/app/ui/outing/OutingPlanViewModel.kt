@@ -31,6 +31,7 @@ import fr.descentecanyon.app.domain.model.SharedPlace
 import fr.descentecanyon.app.domain.model.Stay
 import fr.descentecanyon.app.domain.model.agenda
 import fr.descentecanyon.app.domain.model.meetingParking
+import fr.descentecanyon.app.domain.model.timeZone
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository

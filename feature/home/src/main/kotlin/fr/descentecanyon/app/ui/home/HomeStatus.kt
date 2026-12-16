@@ -42,6 +42,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.ForumCategory
 import fr.descentecanyon.app.domain.model.HomeFeedType
 import fr.descentecanyon.app.domain.model.PlannedOuting
+import fr.descentecanyon.app.domain.model.zoneIn
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -50,6 +51,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 internal fun HomeFeedBanner(
@@ -116,7 +118,10 @@ internal fun HomeFeedBanner(
                 )
                 lastSyncedAtEpochMs?.let { syncedAt ->
                     Text(
-                        text = stringResource(R.string.home_last_sync, formatHomeSyncTimestamp(syncedAt)),
+                        text = stringResource(
+                            R.string.home_last_sync,
+                            formatHomeSyncTimestamp(syncedAt, LocalLocale.current.platformLocale),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -296,12 +301,10 @@ private fun HomeStatusCard(
     }
 }
 
-private fun formatHomeSyncTimestamp(epochMs: Long): String {
-    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
-    return Instant.ofEpochMilli(epochMs)
-        .atZone(ZoneId.systemDefault())
-        .format(formatter)
-}
+/** Date and time of a synchronisation, in the format of [locale]. */
+internal fun formatHomeSyncTimestamp(epochMs: Long, locale: Locale): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    .withLocale(locale)
+    .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 /** Reminds that debit reports written offline are still on the device. */
 @Composable
@@ -332,13 +335,13 @@ internal fun PendingDebitsBanner(count: Int, onClick: () -> Unit, modifier: Modi
 @Composable
 internal fun ActiveOutingCard(
     outing: PlannedOuting,
+    zone: ZoneId,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onEmergency: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val back = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(outing.expectedBack.atZone(zone))
     DcCard(
         variant = DcCardVariant.Condition,
@@ -413,12 +416,12 @@ internal fun HomeStayCard(stay: HomeStay, onOpen: () -> Unit, modifier: Modifier
 @Composable
 internal fun UpcomingOutingsCard(
     outings: List<PlannedOuting>,
+    zones: Map<Int, ZoneId>,
     onOpen: (PlannedOuting) -> Unit,
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val dayFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
     val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
     DcCard(modifier = modifier.fillMaxWidth().testTag(TestTags.HOME_UPCOMING_OUTINGS)) {
@@ -434,6 +437,7 @@ internal fun UpcomingOutingsCard(
             }
             outings.forEach { outing ->
                 // As in the Sorties tab: the time says what it is (leaving the place, or setting off on foot).
+                val zone = outing.zoneIn(zones)
                 val leaving = (outing.departure ?: outing.start).atZone(zone)
                 val times = if (outing.departure != null) R.string.outings_row_times else R.string.outings_row_times_walk
                 Row(

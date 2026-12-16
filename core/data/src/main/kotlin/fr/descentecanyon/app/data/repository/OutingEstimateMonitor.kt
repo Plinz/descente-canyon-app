@@ -2,6 +2,7 @@ package fr.descentecanyon.app.data.repository
 
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
+import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonTimeZone
@@ -24,7 +25,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The day of [outing] became a high-flow risk at [canyonName] (one of its canyons). */
 data class OutingFlowAlert(
@@ -194,6 +194,6 @@ class OutingEstimateMonitor @Inject constructor(
         /** A file read less than half an hour ago is not read again. */
         val ESTIMATES_MAX_AGE: Duration = Duration.ofMinutes(30)
 
-        val json = Json { ignoreUnknownKeys = true }
+        val json = StoredJson.tolerant
     }
 }

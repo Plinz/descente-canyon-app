@@ -290,7 +290,7 @@ private fun CardAction(icon: ImageVector, label: String, onClick: () -> Unit, mo
 
 @Composable
 private fun MemoEditButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+    IconButton(onClick = onClick) {
         Icon(
             Icons.Default.Edit,
             contentDescription = stringResource(R.string.personal_note_edit),

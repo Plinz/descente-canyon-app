@@ -5,6 +5,7 @@ import fr.descentecanyon.app.data.network.SiteHttpClient
 import fr.descentecanyon.app.data.network.SitePage
 import fr.descentecanyon.app.data.remote.SiteUrls
 import fr.descentecanyon.app.data.remote.auth.SessionManager
+import fr.descentecanyon.app.domain.coroutines.DefaultDispatcher
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.error.appError
 import fr.descentecanyon.app.domain.error.suspendRunCatching
@@ -16,6 +17,7 @@ import fr.descentecanyon.app.domain.model.ObservationType
 import fr.descentecanyon.app.domain.model.WaterTemperature
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jsoup.nodes.Element
 
 /**
@@ -30,6 +32,7 @@ import org.jsoup.nodes.Element
 class DebitSubmissionRemoteSourceImpl @Inject constructor(
     private val siteClient: SiteHttpClient,
     private val sessionManager: SessionManager,
+    @param:DefaultDispatcher private val parsingDispatcher: CoroutineDispatcher,
 ) : DebitSubmissionRemoteSource {
 
     override suspend fun submit(submission: DebitSubmission): Result<DebitDelivery> = suspendRunCatching {
@@ -70,7 +73,7 @@ class DebitSubmissionRemoteSourceImpl @Inject constructor(
     override suspend fun isPublished(submission: DebitSubmission): Boolean {
         val observations = suspendRunCatching {
             val document = siteClient.get(SiteUrls.canyonDebits(submission.canyonId)).document
-            parsing { DebitParser.parseCanyonDebits(document, submission.canyonId) }
+            parsing(parsingDispatcher) { DebitParser.parseCanyonDebits(document, submission.canyonId) }
         }.getOrNull() ?: return false
         val authors = setOfNotNull(submission.observerName.trim(), sessionManager.loggedInUsername?.trim())
             .filter { it.isNotEmpty() }
