@@ -12,7 +12,9 @@ Réunion), so every gauge is judged on its own:
 * zone: [ZONE_MIN] late gauges of a source near each other, stopped the same day;
 * starting: a source whose hours are kept but whose first complete day is not built yet (IPMA, which
   gives the last 24 hours only) is not down;
-* source down: none of its gauges of the last [ACTIVE_DAYS] days is up to date.
+* source down: none of its gauges of the last [ACTIVE_DAYS] days is up to date;
+* errors: a source that answers with errors in [ERROR_RUNS] consecutive runs, even though its gauges
+  are still up to date (an alert only then: one failed read is common and mends itself).
 
 The last day seen of each gauge is carried from one file to the next: the rain stores only keep a
 few weeks.
@@ -43,6 +45,8 @@ LAG_OF = {"rain:AEMET_": 5}
 MONTHLY_LAG_DAYS = 40
 # Gauges without a value for longer are listed apart and no longer raise anything.
 ACTIVE_DAYS = 90
+# Consecutive runs (6 hours apart) in which a source reports errors before they raise an alert.
+ERROR_RUNS = 3
 ZONE_MIN = 3
 ZONE_KM = 60.0
 ZONE_DAYS_APART = 1
@@ -440,8 +444,30 @@ def write(directory: Path, now: float, sources: list[Source], regions: dict[int,
     [site]: only given by the full run, else those of the last file are kept."""
     today = epoch_day(datetime.fromtimestamp(now, timezone.utc).date())
     previous = load(directory)
-    errors = {**(previous.get("errors") or {}), **errors_of(report)}
+    read_now = errors_of(report)
+    errors = {**(previous.get("errors") or {}), **read_now}
+    streaks: dict[str, dict[str, Any]] = {}
     summaries, alerts, gauges = [], [], {}
+
+    def streak(source_id: str, errored: bool, touched: bool) -> dict[str, Any] | None:
+        """Consecutive runs with errors: kept as is while the source was not read in this run."""
+        old = (previous.get("streaks") or {}).get(source_id)
+        if not touched:
+            return old
+        if not errored:
+            return None
+        return {"runs": int((old or {}).get("runs", 0)) + 1, "since": (old or {}).get("since") or _iso(today)}
+
+    def repeated(summary: dict[str, Any], canyons: int, gauges_count: int) -> None:
+        """Records the streak of [summary]'s source and raises the alert of errors that keep coming back."""
+        found = streaks.get(summary["id"])
+        if not found:
+            return
+        summary["errorRuns"], summary["errorSince"] = found["runs"], found["since"]
+        if summary["state"] == "ERRORS" and found["runs"] >= ERROR_RUNS:
+            alerts.append({"source": summary["id"], "label": summary["label"], "kind": summary["kind"], "level": "warn", "type": "ERRORS",
+                           "gauges": gauges_count, "canyons": canyons, "since": found["since"], "runs": found["runs"],
+                           "error": next(iter(summary["errors"]), None)})
     for source in sources:
         for old in (previous.get("gauges") or {}).get(source.id, []):
             gauge = source.gauges.get(old["code"])
@@ -453,6 +479,10 @@ def write(directory: Path, now: float, sources: list[Source], regions: dict[int,
         summary, gauges[source.id], found = judge(source, today, regions, errors.get(source.id, []))
         summaries.append(summary)
         alerts.extend(found)
+        kept = streak(source.id, bool(errors.get(source.id)), source.id in read_now)
+        if kept:
+            streaks[source.id] = kept
+        repeated(summary, len(set().union(*(g.canyons for g in source.gauges.values()))) if source.gauges else 0, len(source.gauges))
 
     history = dict(previous.get("history") or {})
     kept_summaries = {s["id"]: s for s in previous.get("sources") or []}
@@ -465,6 +495,10 @@ def write(directory: Path, now: float, sources: list[Source], regions: dict[int,
         else:
             continue
         summaries.append(summary)
+        kept = streak(source_id, bool(summary["errors"]), given is not None)
+        if kept:
+            streaks[source_id] = kept
+        repeated(summary, 0, 0)
         if summary["level"] != "ok" and summary["state"] != "ERRORS":
             alerts.append({"source": source_id, "label": summary["label"], "kind": summary["kind"], "level": summary["level"],
                            "type": summary["state"], "gauges": 0, "canyons": 0, "error": next(iter(summary["errors"]), None)})
@@ -480,6 +514,7 @@ def write(directory: Path, now: float, sources: list[Source], regions: dict[int,
         "alerts": alerts,
         "gauges": gauges,
         "errors": errors,
+        "streaks": streaks,
         "history": history,
     }
     directory.mkdir(parents=True, exist_ok=True)

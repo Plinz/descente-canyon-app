@@ -138,6 +138,8 @@ class ShareService:
         net_hash = netid.hash_network(self._pepper, ip)
         now = self._now()
         with self._transaction() as connection:
+            if connection.execute("SELECT 1 FROM blocked_authors WHERE author_key = ?", (key_hash,)).fetchone():
+                raise ShareError("BLOCKED", 403)
             if not self._limiter.allow(connection, [("share:key", key_hash), ("share:net", net_hash)], now=self._clock()):
                 raise ShareError("RATE_LIMITED", 429)
             self._maybe_prune(connection)
@@ -177,6 +179,8 @@ class ShareService:
                 raise ShareError("NOT_AUTHOR", 403)
             if row["kind"] != kind:
                 raise ShareError("BAD_KIND", 400)
+            if connection.execute("SELECT 1 FROM blocked_authors WHERE author_key = ?", (key_hash,)).fetchone():
+                raise ShareError("BLOCKED", 403)
             if not self._limiter.allow(connection, [("share-update:key", key_hash)], now=self._clock()):
                 raise ShareError("RATE_LIMITED", 429)
             serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

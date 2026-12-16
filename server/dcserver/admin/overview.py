@@ -50,6 +50,61 @@ def latest_report(settings: Settings, job: str, keys: tuple[str, ...] = CATALOG_
     return None
 
 
+HISTORY_JOBS = {"catalog": CATALOG_KEYS, "predictions": PREDICTION_KEYS}
+HISTORY_LIMIT = 30
+
+
+def _seconds(start: Any, end: Any) -> int | None:
+    try:
+        return max(0, round((datetime.fromisoformat(str(end)) - datetime.fromisoformat(str(start))).total_seconds()))
+    except ValueError:
+        return None
+
+
+def job_history(settings: Settings, job: str, limit: int = HISTORY_LIMIT) -> list[dict]:
+    """The last [limit] runs of [job] (catalog or predictions), newest first: when, how long, how it
+    ended and the numbers that tell a drift (sheets read, canyons estimated, size). The quarter-hour
+    jobs keep only their latest report, so they have no history."""
+    keys = HISTORY_JOBS[job]
+    if not settings.reports_dir.exists():
+        return []
+    runs = []
+    for path in sorted(settings.reports_dir.glob(f"{job}-*.json"), reverse=True)[:limit]:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            runs.append({"file": path.name, "outcome": "UNREADABLE"})
+            continue
+        if not isinstance(report, dict):
+            runs.append({"file": path.name, "outcome": "UNREADABLE"})
+            continue
+        outcome = "ABORTED" if report.get("aborted") else "DRY" if report.get("dryRun") else "UNCHANGED" if report.get("unchanged") else "OK"
+        counts = report.get("counts") if isinstance(report.get("counts"), dict) else {}
+        run = {
+            "file": path.name,
+            "startedAt": report.get("startedAt"),
+            "finishedAt": report.get("finishedAt"),
+            "seconds": _seconds(report.get("startedAt"), report.get("finishedAt")),
+            "outcome": outcome,
+            "aborted": report.get("aborted"),
+            "detail": report.get("detail"),
+            "published": report.get("published"),
+        }
+        errors = [report.get(key) for key in ("gridError", "gaugeError") if report.get(key)]
+        if errors:
+            run["errors"] = [str(e)[:200] for e in errors]
+        for key in ("estimated", "ready", "size", "appCanyons", "dataVersion", "modelVersion"):
+            if key in keys and key in report:
+                run[key] = report[key]
+        if counts.get("canyons") is not None:
+            run["canyons"] = counts["canyons"]
+        changes = report.get("catalogChanges")
+        if changes is not None:
+            run["catalogChanges"] = len(changes) if isinstance(changes, list) else changes
+        runs.append(run)
+    return runs
+
+
 def latest_journal(settings: Settings, look_back: int = 12) -> dict | None:
     """The journal of the estimates (predictions/journal.py) as the latest predictions run that
     reached it left it, with the published and shadow model versions."""

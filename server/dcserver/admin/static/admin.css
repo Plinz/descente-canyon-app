@@ -254,3 +254,19 @@ tr.zone th { padding-top: 12px; text-align: left; color: var(--text); }
   .kpi .v { font-size: 24px; }
   .page-head .meta { display: none; }
 }
+
+/* Search of the whole tool, usage charts, meters */
+.side-search { display: flex; align-items: center; gap: 6px; margin: 0 10px 6px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
+.side-search:focus-within { border-color: var(--accent); }
+.side-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; font: inherit; color: var(--text); outline: none; }
+.side-search svg { color: var(--faint); }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding-top: 4px; border-bottom: 1px solid var(--border); }
+.bar { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.bar:hover { filter: brightness(1.15); }
+.bars-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.hbar { display: inline-block; height: 8px; max-width: 100%; border-radius: 4px; background: var(--accent); vertical-align: middle; }
+.meter { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--border); vertical-align: middle; overflow: hidden; }
+.meter .fill { display: block; height: 100%; background: var(--ok); }
+.meter .fill.warn { background: #e8952f; }
+.meter .fill.bad { background: var(--danger); }
+.item.muted .title { color: var(--muted); }

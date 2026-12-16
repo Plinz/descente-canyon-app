@@ -69,6 +69,9 @@ class Settings:
     key and, for the copies installed from Google Play, the Play app signing key."""
     android_debug_cert_sha256: tuple[str, ...] = ()
     """Debug keys allowed for the debug build (package suffixed with .debug), for tests on a phone."""
+    logs_dir: Path = Path("/srv/dc/logs")
+    """Caddy's access log (access.log and its rolled copies), read by the admin tool to count the use of
+    the app; the log itself keeps 7 days and never holds the installation key."""
 
     @property
     def database_path(self) -> Path:
@@ -201,4 +204,5 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         android_package=(env.get("DC_ANDROID_PACKAGE") or DEFAULT_ANDROID_PACKAGE).strip(),
         android_cert_sha256=_fingerprints(env.get("DC_ANDROID_CERT_SHA256"), (RELEASE_CERT_SHA256,)),
         android_debug_cert_sha256=_fingerprints(env.get("DC_ANDROID_DEBUG_CERT_SHA256"), ()),
+        logs_dir=Path(env.get("DC_LOGS_DIR", "/srv/dc/logs")),
     )

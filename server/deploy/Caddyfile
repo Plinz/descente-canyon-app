@@ -13,9 +13,12 @@
 		Referrer-Policy no-referrer
 	}
 
-	# Access log kept 7 days, networks only (IPv4 /24, IPv6 /48), never the installation key.
+	# Access log kept 7 days, networks only (IPv4 /24, IPv6 /48), never the installation key. In
+	# /srv/dc/logs (mounted in compose), readable by the admin tool, which counts the use of the app
+	# from it (dcserver/admin/usage.py).
 	log {
-		output file /data/logs/access.log {
+		output file /var/log/caddy/access.log {
+			mode 0644
 			roll_size 10MiB
 			roll_keep 7
 			roll_keep_for 168h

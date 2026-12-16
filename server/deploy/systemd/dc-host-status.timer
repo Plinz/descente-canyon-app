@@ -1,0 +1,10 @@
+[Unit]
+Description=State of the jobs and containers for the admin tool (every 2 minutes)
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/2
+Persistent=false
+
+[Install]
+WantedBy=timers.target

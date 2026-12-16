@@ -3,7 +3,7 @@ with what has happened since it was written."""
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from ..config import Settings
@@ -28,6 +28,14 @@ def _last_grid_error(settings: Settings, since: str) -> str | None:
     return str(report["gridError"]) if newer and report.get("gridError") else None
 
 
+def _days_since(since: Any, now: datetime) -> int | None:
+    """Whole days from the day of [since] (a date or a timestamp) to today (UTC)."""
+    try:
+        return max(0, (now.date() - date.fromisoformat(str(since)[:10])).days)
+    except ValueError:
+        return None
+
+
 def summary(settings: Settings, now: datetime | None = None) -> dict[str, Any]:
     """The sources and the alerts; ``computedAt`` None before the first run."""
     data = _read(settings)
@@ -35,11 +43,14 @@ def summary(settings: Settings, now: datetime | None = None) -> dict[str, Any]:
         return {"computedAt": None, "stale": False, "sources": [], "alerts": []}
     sources, alerts = data["sources"], list(data["alerts"])
     now = now or datetime.now(timezone.utc)
+    for alert in alerts:
+        if alert.get("since"):
+            alert["days"] = _days_since(alert["since"], now)
     computed = datetime.fromisoformat(data["computedAt"].replace("Z", "+00:00"))
     stale = (now - computed).total_seconds() > STALE_H * 3600
     if stale:
         alerts.insert(0, {"source": None, "label": "Tâche des estimations", "kind": "job", "level": "bad", "type": "STALE",
-                          "gauges": 0, "canyons": 0, "since": data["computedAt"]})
+                          "gauges": 0, "canyons": 0, "since": data["computedAt"], "days": _days_since(data["computedAt"], now)})
     error = _last_grid_error(settings, data["computedAt"])
     if error and not any(a["source"] == health.SITE and a["level"] == "bad" for a in alerts):
         alerts.append({"source": health.SITE, "label": "descente-canyon.com", "kind": "site", "level": "warn", "type": "GRID",
