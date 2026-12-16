@@ -409,15 +409,19 @@ class SearchViewModel @Inject constructor(
 
     private fun estimateRequest(state: SearchUiState, dayOffset: Int): EstimateRequest? {
         // Nothing listed before a query or a filter: the canyons offered instead get their estimate too.
-        val ids = if (state.isResultListDeferred) state.offeredCanyonIds() else state.results.map { it.id }
+        // A forbidden canyon has no estimate to show, and so never fits a flow range.
+        val ids = if (state.isResultListDeferred) state.offeredCanyonIds() else state.results.filterNot { it.isForbidden }.map { it.id }
         if (ids.isEmpty()) return null
         val day = estimateDayOf(dayOffset).takeIf { it.isEstimated } ?: return null
         return EstimateRequest(day.date, day.dayOffset, ids = ids)
     }
 
     /** The canyons shown before any query or filter: favorites, the nearest, those opened recently. */
-    private fun SearchUiState.offeredCanyonIds(): List<Int> =
-        (favorites.map { it.id } + nearby.map { it.id } + recentCanyons.map { it.id }).distinct()
+    private fun SearchUiState.offeredCanyonIds(): List<Int> = (
+        favorites.filterNot { it.isForbidden }.map { it.id } +
+            nearby.filterNot { it.isForbidden }.map { it.id } +
+            recentCanyons.filterNot { it.isForbidden }.map { it.id }
+        ).distinct()
 
     /** Shows the estimates of today plus [dayOffset] days (0 to 2). */
     fun selectEstimateDay(dayOffset: Int) {

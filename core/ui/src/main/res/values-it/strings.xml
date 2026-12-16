@@ -764,6 +764,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="nearby_canyons_title">Forre vicine</string>
     <string name="nearby_no_recent_report">Nessuna segnalazione recente</string>
     <string name="nearby_forbidden">Vietato</string>
+    <string name="conditions_forbidden_title">Forra vietata</string>
+    <string name="conditions_forbidden_no_estimate">Nessuna stima della portata.</string>
     <string name="nearby_canyon_description">%1$s, a %2$s, %3$s</string>
     <plurals name="nearby_canyons_subtitle">
         <item quantity="one">%1$d forra entro %2$d km</item>

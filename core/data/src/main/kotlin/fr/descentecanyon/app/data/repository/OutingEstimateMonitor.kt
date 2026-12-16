@@ -52,7 +52,8 @@ data class OutingDamAlert(
  * Keeps the flow estimates of the planned outings fresh, in the background: the evening before and
  * the morning of an outing, the server's file is read again and kept (the plan shows it offline, in
  * the mountains). When the day of an outing becomes a high-flow risk at one of its canyons, it is
- * told once; the risk falling back re-arms the alert. On the day of an outing, the EDF status of the
+ * told once; the risk falling back re-arms the alert. A forbidden canyon has no estimate, so no such
+ * alert. On the day of an outing, the EDF status of the
  * canyons below a dam (Ma Rivière et moi) is read too: the red zone is told the same way.
  */
 @Singleton
@@ -86,7 +87,9 @@ class OutingEstimateMonitor @Inject constructor(
             val flagged = mutableSetOf<Int>()
             var day: LocalDate? = null
             for (canyonId in outing.canyonIds.distinct()) {
-                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull()?.takeIf { it.isLocated } ?: continue
+                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull()
+                    ?.takeIf { it.isLocated && !it.canyon.isForbidden }
+                    ?: continue
                 val zone = detail.zone()
                 val outingDay = outing.dayIn(zone)
                 val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(zone)), outingDay).toInt()

@@ -163,7 +163,8 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
         sunset = sunset,
         daylight = schedule?.let { DaylightCheck.of(it, sunset) } ?: DaylightCheck.Unknown,
         dayWeather = dayWeather,
-        estimate = sources.predictions?.predictions?.firstOrNull { it.date == current.date },
+        // None for a forbidden canyon, on the plan nor in the message shared.
+        estimate = sources.predictions?.predictions?.takeUnless { canyon?.isForbidden == true }?.firstOrNull { it.date == current.date },
         lastReport = sources.lastReport,
         emergencyNumbers = canyon?.pays?.let(EmergencyNumbers::forCountries) ?: listOf(EmergencyNumbers.EUROPEAN),
         downstreamParking = lastDetail?.geoPoints?.firstOrNull { it.type == GeoPointType.PARKING_AVAL },

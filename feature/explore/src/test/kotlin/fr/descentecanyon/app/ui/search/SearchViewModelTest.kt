@@ -585,6 +585,33 @@ class SearchViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a forbidden canyon gets no flow estimate, so never fits a flow range`() = runTest {
+        every { canyonRepository.observeSearchCatalog() } returns
+            flowOf(listOf(canyon(id = 1, nom = "Alpha"), canyon(id = 2, nom = "Beta").copy(isForbidden = true)))
+        val today = LocalDate.of(2026, 7, 14)
+        every { predictions.observeServerEstimates(listOf(1), today) } returns flowOf(mapOf(1 to daily(today, NiveauDebit.CORRECT)))
+        val viewModel = SearchViewModel(
+            searchCanyonsUseCase,
+            SavedStateHandle(),
+            mainDispatcherRule.dispatcher,
+            recentCanyonsRepository,
+            stayChoice(),
+            predictions,
+            clock,
+            preferences,
+        )
+        backgroundScope.launch { viewModel.estimates.collect {} }
+        viewModel.onCriteriaChanged(SearchCriteria(predictedFlowMin = NiveauDebit.FILET))
+        advanceTimeBy(250)
+        advanceUntilIdle()
+
+        assertEquals(setOf(1, 2), viewModel.uiState.value.results.map { it.id }.toSet())
+        assertEquals(listOf(1), viewModel.estimates.value!!.candidateIds)
+        assertEquals(listOf(1), viewModel.listed().map { it.id })
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `before any query or filter, the canyons opened recently get the estimate of the day`() = runTest {
         every { canyonRepository.observeSearchCatalog() } returns flowOf(listOf(canyon(id = 1, nom = "Alpha")))
         recentCanyons.value =
