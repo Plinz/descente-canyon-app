@@ -259,9 +259,26 @@ private fun LinkifiedSectionText(content: String, modifier: Modifier = Modifier)
 
 private val HtmlLineBreakRegex = Regex("""(?i)<br\s*/?>""")
 
-private fun normalizeSectionText(content: String): String = content
-    .replace("\r\n", "\n")
-    .replace(HtmlLineBreakRegex, "\n")
+/**
+ * The site's text with its line breaks, and no more than one blank line in a row: authors and the page leave
+ * several, sometimes holding spaces, which unfold into screens of nothing.
+ */
+internal fun normalizeSectionText(content: String): String {
+    val lines = content.replace("\r\n", "\n").replace(HtmlLineBreakRegex, "\n").split('\n')
+    val kept = mutableListOf<String>()
+    var afterBlank = false
+    for (line in lines) {
+        // isSpaceChar adds the non breaking spaces of the site's pages.
+        if (line.all { it.isWhitespace() || Character.isSpaceChar(it) }) {
+            afterBlank = true
+        } else {
+            if (afterBlank && kept.isNotEmpty()) kept += ""
+            kept += line
+            afterBlank = false
+        }
+    }
+    return kept.joinToString("\n")
+}
 
 private fun buildLinkifiedAnnotatedString(content: String, linkColor: Color): AnnotatedString {
     val matcher = Patterns.WEB_URL.matcher(content)

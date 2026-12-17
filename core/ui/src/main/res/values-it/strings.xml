@@ -222,7 +222,6 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="debit_type_not_descended">Canyon non percorso</string>
     <string name="debit_type_descended">Canyon percorso</string>
     <string name="debit_level_title">Portata</string>
-    <string name="debit_latest_badge">Ultima portata</string>
     <string name="debit_level_crue">Troppa acqua</string>
     <string name="debit_level_crue_description">Il canyon non era praticabile.</string>
     <string name="debit_level_tres_gros">Portata molto alta</string>
@@ -305,6 +304,9 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="interest_rating_guide_0_title">O si è usciti dal campo del canyon, oppure si accumulano criteri che rendono il percorso del tutto privo di interesse.</string>
     <string name="interest_rating_guide_0_description">Niente cascate, niente incassamento, canyon corto, pieno di tronchi e blocchi instabili, con un lungo avvicinamento da cinghiale tra rovi spinosi… In breve, da evitare assolutamente.</string>
     <string name="no_debits">Nessuna portata segnalata</string>
+    <string name="debit_filter_with_comment">Con commento</string>
+    <string name="debit_filter_this_month">Questo mese (%1$s)</string>
+    <string name="debit_filter_no_match">Nessuna portata con questi filtri</string>
     <string name="no_photos">Nessuna foto disponibile</string>
     <string name="no_offline_photos_without_network">Nessuna foto salvata per questo canyon e nessuna rete per caricare quelle di Descente-Canyon.</string>
     <string name="user_account">Il mio account</string>

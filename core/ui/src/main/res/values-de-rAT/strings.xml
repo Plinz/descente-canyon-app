@@ -142,7 +142,6 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="debit_type_not_descended">Canyon nicht begangen</string>
     <string name="debit_type_descended">Canyon begangen</string>
     <string name="debit_level_title">Wasserstand</string>
-    <string name="debit_latest_badge">Letzter Wasserstand</string>
     <string name="debit_level_crue">Zu viel Wasser</string>
     <string name="debit_level_crue_description">Der Canyon war nicht begehbar.</string>
     <string name="debit_level_tres_gros">Sehr hoher Wasserstand</string>
@@ -219,6 +218,9 @@ Suche einen Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="interest_rating_guide_0_title">Entweder handelt es sich kaum noch um einen Canyon, oder mehrere Kriterien machen die Route völlig uninteressant.</string>
     <string name="interest_rating_guide_0_description">Keine Wasserfälle, keine Schlucht, kurzer Canyon voller Baumstämme und instabiler Blöcke, mit einem langen Wildschwein-Zustieg durch Dornenbüsche… Kurz gesagt: auf keinen Fall machen.</string>
     <string name="no_debits">Kein Wasserstand gemeldet</string>
+    <string name="debit_filter_with_comment">Mit Kommentar</string>
+    <string name="debit_filter_this_month">Dieser Monat (%1$s)</string>
+    <string name="debit_filter_no_match">Kein Wasserstand mit diesen Filtern</string>
     <string name="no_photos">Keine Fotos verfügbar</string>
     <string name="no_offline_photos_without_network">Für diesen Canyon sind keine Fotos gespeichert und es gibt kein Netz, um jene von Descente-Canyon zu laden.</string>
     <string name="user_account">Mein Konto</string>
