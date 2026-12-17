@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,6 +83,7 @@ internal class SearchListActions(
     val onClearPredictedFlow: () -> Unit,
     val onClearRecentCanyons: () -> Unit,
     val onSelectEstimateDay: (Int) -> Unit,
+    val onZoneSelected: (String?, String?) -> Unit,
 )
 
 /** The list of Explorer: the search field, the filter and sort controls, then the canyons found (or what to start from). */
@@ -162,18 +164,18 @@ internal fun SearchListPane(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            SearchControls(uiState, onOpenFilters, onOpenSort)
+            CompactTouchTargets {
+                SearchControls(uiState, onOpenFilters, onOpenSort)
 
-            if (activeFilters.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                ActiveFilterChips(activeFilters, actions.onClearAllFilters)
+                if (activeFilters.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ActiveFilterChips(activeFilters, actions.onClearAllFilters)
+                }
+
+                ResultsCountLine(uiState, estimates, estimateDay, listedResults.size, actions.onSelectEstimateDay)
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            ResultsCountLine(uiState, estimates, estimateDay, listedResults.size, actions.onSelectEstimateDay)
-
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (uiState.isLoading) {
                 SearchCatalogLoadingHint(
@@ -203,6 +205,8 @@ internal fun SearchListPane(
                     onClearRecentCanyons = actions.onClearRecentCanyons,
                     onAroundMe = onAroundMe,
                     isLocating = uiState.isLocating,
+                    zones = uiState.zones,
+                    onZoneSelected = actions.onZoneSelected,
                     bottomPadding = listBottomPadding,
                     modifier = Modifier.weight(1f),
                 )
@@ -261,19 +265,11 @@ private fun SearchQueryField(uiState: SearchUiState, actions: SearchListActions,
 private fun SearchControls(uiState: SearchUiState, onOpenFilters: () -> Unit, onOpenSort: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val filters = stringResource(R.string.search_filters)
         SearchControlButton(
-            title = stringResource(R.string.search_filters),
-            value = if (uiState.activeFilterCount > 0) {
-                pluralStringResource(
-                    R.plurals.search_filters_active_count,
-                    uiState.activeFilterCount,
-                    uiState.activeFilterCount,
-                )
-            } else {
-                stringResource(R.string.search_filters_none)
-            },
+            text = if (uiState.activeFilterCount > 0) "$filters · ${uiState.activeFilterCount}" else filters,
             leadingIcon = Icons.Default.Tune,
             active = uiState.activeFilterCount > 0,
             onClick = onOpenFilters,
@@ -281,9 +277,9 @@ private fun SearchControls(uiState: SearchUiState, onOpenFilters: () -> Unit, on
         )
 
         SearchControlButton(
-            title = stringResource(R.string.search_sort_title),
-            value = sortLabel(uiState.criteria.sortField),
+            text = sortLabel(uiState.criteria.sortField),
             leadingIcon = Icons.AutoMirrored.Filled.Sort,
+            leadingDescription = stringResource(R.string.search_sort_title),
             trailingIcon = when {
                 uiState.criteria.sortField == SearchSortField.RELEVANCE -> Icons.Default.ExpandMore
                 uiState.criteria.sortDirection == SortDirection.ASC -> Icons.Default.ArrowUpward
@@ -299,7 +295,7 @@ private fun SearchControls(uiState: SearchUiState, onOpenFilters: () -> Unit, on
 private fun ActiveFilterChips(filters: List<ActiveFilterAction>, onClearAll: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         filters.forEach { filter ->
             FilterChip(
@@ -309,7 +305,12 @@ private fun ActiveFilterChips(filters: List<ActiveFilterAction>, onClearAll: () 
                 trailingIcon = { Icon(Icons.Default.Clear, contentDescription = null) },
             )
         }
-        TextButton(onClick = onClearAll) {
+        // Lower than a button on its own: it often wraps under the chips.
+        TextButton(
+            onClick = onClearAll,
+            modifier = Modifier.heightIn(min = 32.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) {
             Text(stringResource(R.string.search_clear_filters))
         }
     }
@@ -357,7 +358,7 @@ private fun ResultsCountLine(
             },
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.padding(top = 6.dp, end = 8.dp, bottom = 6.dp),
         )
         // The flow filter itself is in the filters, on this day.
         estimateDay.dayOffset?.takeIf { estimates != null || flowFilter }?.let { offset ->

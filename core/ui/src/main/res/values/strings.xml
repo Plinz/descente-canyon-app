@@ -139,17 +139,19 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="search_filter_favorites">Favoris</string>
     <string name="search_filter_option_no_results">Aucun résultat dans cette liste</string>
     <string name="search_filters">Filtres</string>
-    <string name="search_filters_none">Aucun filtre</string>
     <string name="search_filters_title">Filtres avancés</string>
     <string name="search_filters_show_results">Voir les résultats</string>
     <string name="search_clear_filters">Réinitialiser</string>
     <string name="search_broad_results_hint">Saisissez au moins 2 caractères ou appliquez un filtre pour afficher les canyons.</string>
+    <string name="search_zone_start_hint">Cherchez par nom, ou partez d\'une zone.</string>
+    <string name="search_zone_choose">Choisir une zone</string>
     <string name="search_catalog_loading_idle">Le catalogue local se prépare. Vous pouvez déjà saisir un canyon.</string>
     <string name="search_catalog_loading_with_query">La recherche est prête. Les résultats apparaîtront dès que le catalogue local sera chargé.</string>
     <string name="search_filter_cotation">Cotation</string>
     <string name="search_filter_vertical">Verticalité</string>
     <string name="search_filter_aquatic">Aquatique</string>
     <string name="search_filter_engagement">Engagement</string>
+    <string name="search_filter_flow_level">Niveau</string>
     <string name="search_filter_min">Min</string>
     <string name="search_filter_max">Max</string>
     <string name="search_filter_any">Indifférent</string>
@@ -645,6 +647,11 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
         <item quantity="one">%1$d canyon dans le catalogue</item>
         <item quantity="many">%1$,d canyons dans le catalogue</item>
         <item quantity="other">%1$,d canyons dans le catalogue</item>
+    </plurals>
+    <plurals name="zone_canyon_count">
+        <item quantity="one">%1$,d canyon</item>
+        <item quantity="many">%1$,d canyons</item>
+        <item quantity="other">%1$,d canyons</item>
     </plurals>
     <string name="favorite_removed">« %1$s » retiré des favoris</string>
     <string name="undo">Annuler</string>

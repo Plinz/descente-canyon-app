@@ -139,17 +139,19 @@ Search for a canyon and add it to your favorites.</string>
     <string name="search_filter_favorites">Favorites</string>
     <string name="search_filter_option_no_results">No results in this list</string>
     <string name="search_filters">Filters</string>
-    <string name="search_filters_none">No filters</string>
     <string name="search_filters_title">Advanced filters</string>
     <string name="search_filters_show_results">Show results</string>
     <string name="search_clear_filters">Reset</string>
     <string name="search_broad_results_hint">Enter at least 2 characters or apply a filter to show canyons.</string>
+    <string name="search_zone_start_hint">Search by name, or start from an area.</string>
+    <string name="search_zone_choose">Choose an area</string>
     <string name="search_catalog_loading_idle">The local catalog is being prepared. You can already enter a canyon.</string>
     <string name="search_catalog_loading_with_query">Search is ready. Results will appear as soon as the local catalog is loaded.</string>
     <string name="search_filter_cotation">Rating</string>
     <string name="search_filter_vertical">Verticality</string>
     <string name="search_filter_aquatic">Aquatic</string>
     <string name="search_filter_engagement">Commitment</string>
+    <string name="search_filter_flow_level">Level</string>
     <string name="search_filter_min">Min</string>
     <string name="search_filter_max">Max</string>
     <string name="search_filter_any">Any</string>
@@ -635,6 +637,10 @@ Search for a canyon and add it to your favorites.</string>
     <plurals name="search_catalog_count">
         <item quantity="one">%1$d canyon in the catalog</item>
         <item quantity="other">%1$,d canyons in the catalog</item>
+    </plurals>
+    <plurals name="zone_canyon_count">
+        <item quantity="one">%1$,d canyon</item>
+        <item quantity="other">%1$,d canyons</item>
     </plurals>
     <string name="favorite_removed">“%1$s” removed from favorites</string>
     <string name="undo">Undo</string>
