@@ -395,7 +395,18 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="resources_with_count">Webressourcen (%1$d)</string>
     <string name="regulations_with_count">Regelung (%1$d)</string>
     <string name="regulations_in_force_count">Regelung: %1$d von %2$d in Kraft</string>
-    <string name="regulation_in_force_line">In Kraft: %1$s · %2$s</string>
+    <string name="hero_debit_estimate_title">Geschätzter Abfluss heute</string>
+    <string name="hero_debit_report_title">Zuletzt gemeldeter Abfluss</string>
+    <string name="hero_debit_reported">gemeldet %1$s</string>
+    <string name="hero_debit_reported_on">gemeldet am %1$s</string>
+    <plurals name="regulations_in_force_orders">
+        <item quantity="one">%1$d Verordnung in Kraft</item>
+        <item quantity="other">%1$d Verordnungen in Kraft</item>
+    </plurals>
+    <plurals name="regulations_in_force_texts">
+        <item quantity="one">%1$d Text in Kraft</item>
+        <item quantity="other">%1$d Texte in Kraft</item>
+    </plurals>
     <string name="bibliography_authors">Autor(en): %1$s</string>
     <string name="open_reference">Referenzbeschreibung öffnen</string>
     <string name="regulation_status">Status: %1$s</string>

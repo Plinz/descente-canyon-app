@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -170,6 +172,8 @@ internal fun CanyonDetailContent(
         predictionError = predictionError,
         seasonality = seasonality,
     )
+    var regulationsExpanded by rememberSaveable { mutableStateOf(false) }
+    val hero = heroDebit(detail, predictions, isLoadingPredictions, isLoadingDebits)
     var openSheet by rememberSaveable { mutableStateOf<ConditionsSheet?>(null) }
     openSheet?.let { sheet ->
         ConditionsDetailSheet(
@@ -195,6 +199,31 @@ internal fun CanyonDetailContent(
         }
     }
 
+    /** From the flow at the top of the page: the tabs may be below the screen, they are brought up with their content. */
+    fun openFromSummary(tab: Int) {
+        selectedTab = tab
+        // Every item above the tabs.
+        val header = listOf(!isOnline, isRefreshingDetail && isOnline, true, hasMyCanyon(personalNote, logbook)).count { it }
+        scope.launch {
+            withFrameNanos {}
+            listState.animateScrollToItem(header)
+        }
+    }
+
+    fun showRegulations() {
+        selectedTab = TAB_TOPO
+        regulationsExpanded = true
+        scope.launch {
+            // Once the topo is laid out: the texts are its last item but one, before the room of the button.
+            withFrameNanos {}
+            withFrameNanos {}
+            listState.scrollToItem((listState.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+            // Below the tabs, pinned at the top of the list.
+            val tabsHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == TABS_HEADER_KEY }?.size ?: 0
+            listState.scrollBy(-tabsHeight.toFloat())
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize().testTag(TestTags.DETAIL_LIST),
@@ -214,6 +243,9 @@ internal fun CanyonDetailContent(
                 heroPhoto = heroPhoto,
                 onPersistedPhotoMissing = onPersistedPhotoMissing,
                 onShowMap = onShowMap,
+                heroDebit = hero,
+                onOpenDebit = { openFromSummary(if (hero?.hasEstimate == true) TAB_CONDITIONS else TAB_DEBITS) },
+                onShowRegulations = ::showRegulations,
             )
         }
         // The user's own memo and descents, whatever the tab; nothing yet, the ⋮ menu offers to add them.
@@ -288,7 +320,12 @@ internal fun CanyonDetailContent(
                         }
                     }
                 }
-                topoItems(detail, onShowMap)
+                topoItems(
+                    detail = detail,
+                    onShowMap = onShowMap,
+                    regulationsExpanded = regulationsExpanded,
+                    onRegulationsExpandedChange = { regulationsExpanded = it },
+                )
             }
 
             TAB_PHOTOS -> photosItems(
