@@ -71,6 +71,13 @@ fun relativeDayPhrase(date: LocalDate, today: LocalDate = LocalDate.now()): Stri
     return relativeDayLabel(date, today).replaceFirstChar { it.lowercase(locale) }
 }
 
+/** "signalé hier", "signalé le 18/09/2026": when a flow was reported, in a sentence. */
+@Composable
+fun reportedDayPhrase(date: LocalDate, today: LocalDate = LocalDate.now()): String {
+    val isDated = ChronoUnit.DAYS.between(date, today) >= RELATIVE_DAYS_LIMIT
+    return stringResource(if (isDated) R.string.hero_debit_reported_on else R.string.hero_debit_reported, relativeDayPhrase(date, today))
+}
+
 /** "auj.", "hier", "3 j", then the short date: [relativeDayLabel] where room is short, as in a badge. */
 @Composable
 fun shortRelativeDayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String {

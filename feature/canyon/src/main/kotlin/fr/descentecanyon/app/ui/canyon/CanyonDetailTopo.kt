@@ -47,7 +47,13 @@ import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.DcCardVariant
 import fr.descentecanyon.app.ui.design.LocalDcColors
 
-internal fun LazyListScope.topoItems(detail: CanyonDetail, onShowMap: (() -> Unit)? = null) {
+internal fun LazyListScope.topoItems(
+    detail: CanyonDetail,
+    onShowMap: (() -> Unit)? = null,
+    /** The texts, open or not: the line at the top of the page opens them. */
+    regulationsExpanded: Boolean = false,
+    onRegulationsExpandedChange: (Boolean) -> Unit = {},
+) {
     val sectionModifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     item {
         LocationCard(detail = detail, modifier = sectionModifier)
@@ -162,6 +168,8 @@ internal fun LazyListScope.topoItems(detail: CanyonDetail, onShowMap: (() -> Uni
         item {
             RegulationSection(
                 regulations = detail.regulations,
+                expanded = regulationsExpanded,
+                onExpandedChange = onRegulationsExpandedChange,
                 modifier = sectionModifier,
             )
         }

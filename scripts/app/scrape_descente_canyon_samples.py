@@ -184,63 +184,6 @@ def normalize_interest(value: float | None) -> float | None:
     return value if 0.0 <= value <= 4.0 else None
 
 
-def is_active_regulation_status(value: str | None) -> bool:
-    return normalize_label(value or "") in {"", "actif", "indefini"}
-
-
-def rule_text(rule: dict[str, Any]) -> str:
-    parts = [rule.get("summary"), rule.get("remark"), rule.get("details")]
-    return normalize_label(" ".join(part for part in parts if part))
-
-
-def infer_canyon_forbidden(canyon: dict[str, Any]) -> bool:
-    regulation = canyon["reglementation"]
-    rating = canyon["rating"]
-    timings = canyon["timings"]
-    topo = canyon["topo"]
-
-    explicit_forbidden = any(
-        is_active_regulation_status(rule.get("status")) and (
-            normalize_label(rule.get("action") or "") == "interdit" or
-            any(
-                phrase in rule_text(rule)
-                for phrase in (
-                    "pratique du canyon y est donc interdite",
-                    "pratique du canyoning est interdite",
-                    "descente du canyon interdite",
-                    "descente interdite du canyon",
-                    "canyon interdit",
-                )
-            )
-        )
-        for rule in regulation.get("rules", [])
-    )
-
-    has_practical_info = any(
-        clean_text(value)
-        for value in (
-            rating.get("cotation"),
-            timings.get("approche"),
-            timings.get("descente"),
-            timings.get("retour"),
-            topo.get("accesAval"),
-            topo.get("accesAmont"),
-            topo.get("approche"),
-            topo.get("descente"),
-            topo.get("retour"),
-            topo.get("engagement"),
-            topo.get("periode"),
-        )
-    )
-    missing_practical_info = (
-        regulation.get("hasSpecificRegulation") and
-        not has_practical_info and
-        normalize_interest(rating.get("interet")) is None and
-        int(rating.get("nbVotes") or 0) == 0
-    )
-    return explicit_forbidden or missing_practical_info
-
-
 def enrich_canyon_flags(payload: dict[str, Any]) -> dict[str, Any]:
     canyon = payload.get("canyon")
     if not canyon:
@@ -248,7 +191,6 @@ def enrich_canyon_flags(payload: dict[str, Any]) -> dict[str, Any]:
 
     rating = canyon.setdefault("rating", {})
     rating["interet"] = normalize_interest(rating.get("interet"))
-    canyon.setdefault("reglementation", {})["isForbidden"] = infer_canyon_forbidden(canyon)
     return payload
 
 
@@ -433,6 +375,17 @@ def fetch_map_canyon_ids() -> list[int]:
     return parse_map_index_ids(fetch_text(MAP_INDEX_URL))
 
 
+def is_marked_forbidden(soup: BeautifulSoup) -> bool:
+    """The site's own word for it: the red warning "signalé comme INTERDIT" of the canyon page.
+
+    Never guessed from the regulation texts: a by-law over, or one reopening a canyon, names a ban too.
+    """
+    return any(
+        "signale comme interdit" in normalize_label(alert.get_text(" ", strip=True))
+        for alert in soup.select("div.alert-danger")
+    )
+
+
 def parse_summary_page(canyon_id: int, html: str) -> dict[str, Any]:
     soup = BeautifulSoup(html, "html.parser")
 
@@ -526,6 +479,7 @@ def parse_summary_page(canyon_id: int, html: str) -> dict[str, Any]:
         "navette": badge_value(fiche, "picto-navette"),
         "url": canonical.get("href") if canonical is not None else f"{BASE_URL}/canyoning/canyon/{canyon_id}/",
         "hasSpecificRegulation": regulation_link is not None,
+        "isForbidden": is_marked_forbidden(soup),
         "regulationUrl": absolute_url(regulation_link.get("href")) if regulation_link is not None else None,
     }
 
@@ -901,8 +855,10 @@ def scrape_canyon(canyon_id: int) -> dict[str, Any]:
     bibliography = parse_bibliography_page(fetch_optional_text(bibliography_url))
     regulation = parse_canyon_regulation_page(canyon_id, fetch_optional_text(summary["regulationUrl"]) if summary["regulationUrl"] else None)
 
+    regulation["isForbidden"] = summary["isForbidden"]
+
     return enrich_canyon_flags({
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "scrapedAt": datetime.now(timezone.utc).isoformat(),
         "source": {
             "site": "descente-canyon.com",

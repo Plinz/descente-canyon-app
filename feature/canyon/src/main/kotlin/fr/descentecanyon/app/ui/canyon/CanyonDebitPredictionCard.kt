@@ -226,7 +226,7 @@ internal fun FlowRegulationLine(regulation: FlowRegulation, modifier: Modifier =
 
 /** Shown with the days still to come of an earlier file: no network, or no newer one yet. */
 @Composable
-private fun EarlierEstimateLine(predictions: CanyonDebitPredictions, isRefreshing: Boolean) {
+internal fun EarlierEstimateLine(predictions: CanyonDebitPredictions, isRefreshing: Boolean) {
     val computedAt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
         .withLocale(LocalLocale.current.platformLocale)
         .format(predictions.computedAt.atZone(ZoneId.systemDefault()))
@@ -334,7 +334,7 @@ private fun PredictionCompactTile(label: String, value: String, level: NiveauDeb
 }
 
 @Composable
-private fun predictionSummaryValue(prediction: DailyDebitPrediction): String = prediction.likelyRange()?.let { debitRangeLabel(it) }
+internal fun predictionSummaryValue(prediction: DailyDebitPrediction): String = prediction.likelyRange()?.let { debitRangeLabel(it) }
     ?: prediction.ordinalLevel?.let { debitLevelShortLabel(it) }
     ?: levelLabel(prediction.level)
 
@@ -456,7 +456,7 @@ private fun ConfidenceLine(confidence: PredictionConfidence) {
 
 /** The six levels as equal segments with the marker at the display score; the level names below when [showLabels]. */
 @Composable
-private fun DebitOrdinalGauge(score: Double, ordinalCutpoints: List<Double>, showLabels: Boolean, modifier: Modifier = Modifier) {
+internal fun DebitOrdinalGauge(score: Double, ordinalCutpoints: List<Double>, showLabels: Boolean, modifier: Modifier = Modifier) {
     val trackShape = RoundedCornerShape(999.dp)
     val markerWidth = 6.dp
     Column(
@@ -538,7 +538,7 @@ private fun levelLabel(level: PredictedDebitLevel): String = when (level) {
 }
 
 @Composable
-private fun levelColor(level: PredictedDebitLevel): Color = when (level) {
+internal fun levelColor(level: PredictedDebitLevel): Color = when (level) {
     PredictedDebitLevel.LOW -> MaterialTheme.colorScheme.primary
     PredictedDebitLevel.MEDIUM -> dcFlowTextColor(NiveauDebit.CORRECT)
     PredictedDebitLevel.HIGH -> dcFlowTextColor(NiveauDebit.TRES_GROS)

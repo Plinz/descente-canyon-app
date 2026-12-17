@@ -477,7 +477,7 @@
       "interet": null,
       "url": "https://www.descente-canyon.com/canyoning/canyon/223/Trefond-Pernaz.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "ENTREE",
         "latitude": 45.821682,
@@ -4197,7 +4197,7 @@
       "interet": null,
       "url": "https://www.descente-canyon.com/canyoning/canyon/2217/Turzon.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "ENTREE",
         "latitude": 44.854706,
@@ -4701,7 +4701,7 @@
       "interet": 2.0,
       "url": "https://www.descente-canyon.com/canyoning/canyon/2257/Tramouillon-inferieur.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "PARKING_AMONT",
         "latitude": 44.712223,
@@ -7626,7 +7626,7 @@
       "interet": 1.7,
       "url": "https://www.descente-canyon.com/canyoning/canyon/2404/Amondans.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "ENTREE",
         "latitude": 47.062389,
@@ -23223,7 +23223,7 @@
       "interet": null,
       "url": "https://www.descente-canyon.com/canyoning/canyon/21193/Ailhet-d-Estaube.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": null
     },
     {
@@ -30149,7 +30149,7 @@
       "interet": 2.5,
       "url": "https://www.descente-canyon.com/canyoning/canyon/21534/Viboli.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "ENTREE",
         "latitude": 43.182678,
@@ -37584,7 +37584,7 @@
       "interet": 2.4,
       "url": "https://www.descente-canyon.com/canyoning/canyon/21897/Tramouillon-superieur.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "PARKING_AVAL",
         "latitude": 44.709167,
@@ -69644,7 +69644,7 @@
       "interet": 2.4,
       "url": "https://www.descente-canyon.com/canyoning/canyon/23470/Barlatte-amont.html",
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "representativePoint": {
         "type": "PARKING_AVAL",
         "latitude": 44.140446,
