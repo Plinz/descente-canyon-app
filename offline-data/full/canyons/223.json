@@ -111,7 +111,7 @@
     },
     "reglementation": {
       "hasSpecificRegulation": true,
-      "isForbidden": true,
+      "isForbidden": false,
       "rules": [
         {
           "id": 623,

@@ -397,7 +397,18 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="resources_with_count">Risorse web (%1$d)</string>
     <string name="regulations_with_count">Regolamentazione (%1$d)</string>
     <string name="regulations_in_force_count">Regolamentazione: %1$d in vigore su %2$d</string>
-    <string name="regulation_in_force_line">In vigore: %1$s · %2$s</string>
+    <string name="hero_debit_estimate_title">Portata stimata oggi</string>
+    <string name="hero_debit_report_title">Ultima portata segnalata</string>
+    <string name="hero_debit_reported">segnalata %1$s</string>
+    <string name="hero_debit_reported_on">segnalata il %1$s</string>
+    <plurals name="regulations_in_force_orders">
+        <item quantity="one">%1$d ordinanza in vigore</item>
+        <item quantity="other">%1$d ordinanze in vigore</item>
+    </plurals>
+    <plurals name="regulations_in_force_texts">
+        <item quantity="one">%1$d testo in vigore</item>
+        <item quantity="other">%1$d testi in vigore</item>
+    </plurals>
     <string name="bibliography_authors">Autore/i: %1$s</string>
     <string name="open_reference">Apri la scheda di riferimento</string>
     <string name="regulation_status">Stato: %1$s</string>

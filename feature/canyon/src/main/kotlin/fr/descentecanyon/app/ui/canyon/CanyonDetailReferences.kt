@@ -160,15 +160,18 @@ private fun BibliographyGroup(title: String, entries: List<BibliographyEntry>) {
 }
 
 @Composable
-internal fun RegulationSection(regulations: List<Regulation>, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-
+internal fun RegulationSection(
+    regulations: List<Regulation>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     DcCard(modifier = modifier.fillMaxWidth(), variant = DcCardVariant.Warning, contentPadding = 0.dp) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .expandToggle(expanded) { expanded = !expanded }
+                    .expandToggle(expanded) { onExpandedChange(!expanded) }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,

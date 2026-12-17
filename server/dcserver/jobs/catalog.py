@@ -40,6 +40,8 @@ GENERATOR = Path("scripts/app/generate_prepackaged_room_db.py")
 SCHEMAS = Path("core/data/schemas/fr.descentecanyon.app.data.local.catalog.CatalogDatabase")
 ROOM_IMPORT = Path("offline-data/full/room-import")
 REPO_CANYONS = Path("offline-data/full/canyons")
+# From this version of a canyon file, "forbidden" is what the site says; before, a guess from the texts.
+SITE_FORBIDDEN_SCHEMA = 3
 CHAINS = Path("data-overlay/canyon-chains.json")
 RECOVERED_POINTS = Path("data-overlay/recovered-geo-points.json")
 BUNDLES = Path("scripts/app/catalog_bundles.py")
@@ -204,6 +206,18 @@ def _iso_to_ms(value: str) -> int | None:
         return None
 
 
+def keep_repo_forbidden_flags(canyons: list[dict[str, Any]], repo: Path, files: dict[int, Path]) -> None:
+    """A sheet the server read with the older scraper takes the repository's word on "forbidden",
+    until its next reading."""
+    for item in canyons:
+        canyon_id = item["canyon"]["id"]
+        repo_file = repo / REPO_CANYONS / f"{canyon_id}.json"
+        if item.get("schemaVersion", 0) >= SITE_FORBIDDEN_SCHEMA or files[canyon_id] == repo_file or not repo_file.exists():
+            continue
+        repo_regulation = _read_json(repo_file)["canyon"]["reglementation"]
+        item["canyon"]["reglementation"]["isForbidden"] = repo_regulation.get("isForbidden", False)
+
+
 def build_room_import(scraper: ModuleType, repo: Path, files: dict[int, Path], work: Path) -> Path:
     """Room-import tables from the chosen canyon files; the other tables (watersheds, members...)
     come from the repository as they are."""
@@ -214,6 +228,7 @@ def build_room_import(scraper: ModuleType, repo: Path, files: dict[int, Path], w
         os.symlink(path.resolve(), canyon_dir / f"{canyon_id}.json")
     shutil.copytree(repo / ROOM_IMPORT, full / "room-import")
     canyons = scraper.load_canyons_from_output(full)
+    keep_repo_forbidden_flags(canyons, repo, files)
     records = scraper.build_room_import_records(canyons)
     # The build stamps every row with "now": keep the real reading time of each sheet instead, so
     # the app refreshes a sheet from the site only when the server copy itself is old.
