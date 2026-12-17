@@ -76,6 +76,7 @@ import fr.descentecanyon.app.ui.components.debitLevelLabel
 import fr.descentecanyon.app.ui.components.relativeDayPhrase
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
+import java.time.Month
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -189,6 +190,12 @@ internal fun CanyonDetailContent(
             },
             onDismiss = { openSheet = null },
         )
+    }
+    var debitsWithComment by rememberSaveable { mutableStateOf(false) }
+    var debitsOfThisMonth by rememberSaveable { mutableStateOf(false) }
+    val currentMonth = LocalDate.now().month
+    val debitList = remember(detail.debits, debitsWithComment, debitsOfThisMonth, currentMonth) {
+        debitMonths(detail.debits, debitsWithComment, debitsOfThisMonth, currentMonth)
     }
     fun selectTab(index: Int) {
         selectedTab = index
@@ -339,7 +346,16 @@ internal fun CanyonDetailContent(
             )
 
             // The flows of each month are in the Saison row of the Conditions tab.
-            TAB_DEBITS -> debitItems(detail.debits, isLoadingDebits, debitError, memberAuthors, onUserClick)
+            TAB_DEBITS -> debitItems(
+                list = debitList,
+                month = currentMonth,
+                onWithComment = { debitsWithComment = !debitList.withCommentSelected },
+                onThisMonth = { debitsOfThisMonth = !debitList.thisMonthSelected },
+                isLoadingDebits = isLoadingDebits,
+                debitError = debitError,
+                memberAuthors = memberAuthors,
+                onUserClick = onUserClick,
+            )
         }
     }
 }
@@ -416,17 +432,22 @@ private fun DetailRefreshingBanner(modifier: Modifier = Modifier) {
 }
 
 private fun LazyListScope.debitItems(
-    debits: List<Debit>,
+    list: DebitMonths,
+    month: Month,
+    onWithComment: () -> Unit,
+    onThisMonth: () -> Unit,
     isLoadingDebits: Boolean,
     debitError: String?,
     memberAuthors: Set<String>,
     onUserClick: (String) -> Unit,
 ) {
-    if (isLoadingDebits && debits.isEmpty()) {
+    // Filters are offered only when some report passes them: with none shown, unfiltered, there is no report.
+    val noReport = list.size == 0 && !list.isFiltered
+    if (isLoadingDebits && noReport) {
         item {
             LoadingSectionItem(text = stringResource(R.string.loading_debits))
         }
-    } else if (debits.isEmpty()) {
+    } else if (noReport) {
         item {
             Box(
                 modifier = Modifier
@@ -450,20 +471,44 @@ private fun LazyListScope.debitItems(
                 )
             }
         }
-        items(
-            items = debits,
-            key = { it.id },
-        ) { debit ->
-            DebitListItem(
-                debit = debit,
-                isLatest = debit == debits.first(),
-                // A name typed without an account has no profile.
-                onAuthorClick = onUserClick.takeIf { debit.auteur in memberAuthors },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+        if (list.offersWithComment || list.offersThisMonth) {
+            item(key = "debit_filters") {
+                DebitFilterChips(list = list, month = month, onWithComment = onWithComment, onThisMonth = onThisMonth)
+            }
+        }
+        // Both filters together can leave nothing, each of them having reports of its own.
+        if (list.size == 0) {
+            item(key = "debit_no_match") {
+                Text(
+                    text = stringResource(R.string.debit_filter_no_match),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                )
+            }
+        }
+        list.months.forEach { (yearMonth, reports) ->
+            item(key = "debits_$yearMonth") { DebitMonthHeader(yearMonth) }
+            items(
+                items = reports,
+                key = { it.id },
+            ) { debit ->
+                DebitListItem(
+                    debit = debit,
+                    // A name typed without an account has no profile.
+                    onAuthorClick = onUserClick.takeIf { debit.auteur in memberAuthors },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
         }
         item {
-            Spacer(modifier = Modifier.height(96.dp))
+            // A few filtered reports keep room below them: without it the page jumps back to its header
+            // and the filter that was just touched moves away.
+            if (list.isFiltered && list.size < FEW_REPORTS) {
+                Spacer(modifier = Modifier.fillParentMaxHeight())
+            } else {
+                Spacer(modifier = Modifier.height(96.dp))
+            }
         }
     }
 }
@@ -515,6 +560,9 @@ internal fun InlineLoadingBanner(text: String, modifier: Modifier = Modifier) {
 
 private const val TABS_HEADER_KEY = "canyon_tabs"
 private const val RECENT_REPORT_DAYS = 14L
+
+/** Under this many reports a filtered list may not fill the screen. */
+private const val FEW_REPORTS = 6
 
 /** The tab of [section]; photos and flow reports live on the site, so a canyon added in the app opens on its topo. */
 private fun initialTab(section: CanyonSection?, isAddedInApp: Boolean): Int = when (section) {

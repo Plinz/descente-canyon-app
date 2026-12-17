@@ -36,6 +36,8 @@ object TestTags {
     const val DETAIL_HERO_MAP = "detail_hero_map"
     const val DETAIL_TOPO_MAP = "detail_topo_map"
     const val DETAIL_LATEST_DEBIT = "detail_latest_debit"
+    const val DETAIL_DEBIT_FILTER_COMMENT = "detail_debit_filter_comment"
+    const val DETAIL_DEBIT_FILTER_MONTH = "detail_debit_filter_month"
     const val DETAIL_CONDITIONS_ALERTS = "detail_conditions_alerts"
     const val DETAIL_FORBIDDEN_ESTIMATE = "detail_forbidden_estimate"
     const val DETAIL_CONDITIONS_ESTIMATE = "detail_conditions_estimate"
