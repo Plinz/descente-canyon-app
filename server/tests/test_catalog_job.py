@@ -47,6 +47,40 @@ def test_a_shrinking_catalog_is_not_published():
     assert error.value.reason == "CATALOG_SHRANK"
 
 
+def test_forbidden_is_what_the_site_says():
+    scraper = catalog.load_scraper(REPO, "test", 0)
+
+    def marked(html: str) -> bool:
+        return scraper.is_marked_forbidden(scraper.BeautifulSoup(html, "html.parser"))
+
+    assert marked(
+        '<div class="alert alert-danger"><strong>Attention !</strong> Ce canyon est signalé comme <b>INTERDIT</b> '
+        "par une réglementation spécifique&nbsp;!</div>"
+    )
+    assert not marked(
+        '<div class="alert alert-warning">Ce canyon est soumis à une <b>réglementation spécifique</b>.</div>'
+        "<p>La ré-ouverture officielle de ce canyon, interdit depuis près de 25 ans.</p>"
+    )
+
+
+def test_a_sheet_read_with_the_older_scraper_takes_the_repository_word_on_forbidden(tmp_path):
+    repo_dir = tmp_path / "repo" / catalog.REPO_CANYONS
+    repo_dir.mkdir(parents=True)
+    for canyon_id in (1, 2):
+        (repo_dir / f"{canyon_id}.json").write_text(json.dumps({"canyon": {"reglementation": {"isForbidden": False}}}))
+
+    def sheet(canyon_id: int, version: int) -> dict:
+        return {"schemaVersion": version, "canyon": {"id": canyon_id, "reglementation": {"isForbidden": True}}}
+
+    older, newer = sheet(1, 2), sheet(2, catalog.SITE_FORBIDDEN_SCHEMA)
+    files = {1: tmp_path / "scraped" / "1.json", 2: tmp_path / "scraped" / "2.json"}
+
+    catalog.keep_repo_forbidden_flags([older, newer], tmp_path / "repo", files)
+
+    assert older["canyon"]["reglementation"]["isForbidden"] is False
+    assert newer["canyon"]["reglementation"]["isForbidden"] is True
+
+
 def _tiny_db(path: Path, name: str, last_updated: int) -> None:
     connection = sqlite3.connect(path)
     connection.execute("CREATE TABLE canyons (id INTEGER PRIMARY KEY, nom TEXT, lastUpdated INTEGER)")
