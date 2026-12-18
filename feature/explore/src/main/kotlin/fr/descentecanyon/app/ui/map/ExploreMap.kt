@@ -25,10 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -284,13 +286,19 @@ private fun BoxScope.SelectedCanyonCard(
     bottomNavigationInset: Dp,
 ) {
     val horizontalPadding = rememberDcScreenHorizontalPadding()
+    val haptics = LocalHapticFeedback.current
     uiState.selectedCanyon?.let { canyon ->
         CanyonSummaryCard(
             canyon = canyon,
             onClick = { onCanyonClick(canyon.id) },
             variant = CanyonSummaryCardVariant.MapSheet,
             isFavorite = uiState.isSelectedCanyonFavorite,
-            onFavoriteClick = viewModel::toggleSelectedCanyonFavorite,
+            onFavoriteClick = {
+                haptics.performHapticFeedback(
+                    if (uiState.isSelectedCanyonFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                )
+                viewModel.toggleSelectedCanyonFavorite()
+            },
             isDescended = canyon.id in uiState.descendedIds,
             estimate = uiState.estimates[canyon.id],
             modifier = Modifier

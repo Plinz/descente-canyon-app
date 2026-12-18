@@ -65,6 +65,7 @@ import fr.descentecanyon.app.domain.model.toSummary
 import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.CanyonSummaryCard
 import fr.descentecanyon.app.ui.components.longDayLabel
+import fr.descentecanyon.app.ui.design.DcTabHeader
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
@@ -134,6 +135,11 @@ internal fun SearchListPane(
                 .padding(horizontal = screenHorizontalPadding),
         ) {
             Spacer(modifier = Modifier.height(spacing.sm))
+
+            // The tab's own title, as on the other tabs (not when picking a canyon for a day of a stay).
+            if (underStatusBar) {
+                DcTabHeader(title = stringResource(R.string.tab_explore), modifier = Modifier.padding(bottom = spacing.sm))
+            }
 
             modeToggle()
 

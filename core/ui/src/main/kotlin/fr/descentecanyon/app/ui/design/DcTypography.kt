@@ -3,7 +3,6 @@ package fr.descentecanyon.app.ui.design
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -38,7 +37,7 @@ val DcTerrainTypeScale = DcTypeScale(
     headlineScreen = DcTypography.headlineMedium,
     titleCard = DcTypography.titleLarge,
     titleSection = DcTypography.titleMedium,
-    metricValue = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 22.sp),
+    metricValue = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 22.sp),
     metricLabel = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.4.sp),
     bodyTerrain = TextStyle(fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 24.sp),
     captionCredit = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp),

@@ -2,6 +2,8 @@ package fr.descentecanyon.app.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -39,6 +42,8 @@ import fr.descentecanyon.app.ui.canyon.PhotoGalleryScreen
 import fr.descentecanyon.app.ui.canyon.RiverInfoScreen
 import fr.descentecanyon.app.ui.debit.DebitFormScreen
 import fr.descentecanyon.app.ui.design.LocalDcMotion
+import fr.descentecanyon.app.ui.design.LocalScreenVisibilityScope
+import fr.descentecanyon.app.ui.design.LocalSharedTransitionScope
 import fr.descentecanyon.app.ui.favorites.FavoritesScreen
 import fr.descentecanyon.app.ui.home.HomeScreen
 import fr.descentecanyon.app.ui.interest.InterestRatingFormScreen
@@ -68,10 +73,22 @@ import java.time.LocalDate
  * leaves it is not resumed, so a second tap on "back" cannot pop the start destination (blank
  * screen) and a second tap on a link cannot push the same screen twice.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavHost(navController: NavHostController, topLevelContentPadding: PaddingValues = PaddingValues()) {
+    // A canyon card and the page of its canyon share their bounds: the scope is read by both.
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            AppNavGraph(navController, topLevelContentPadding)
+        }
+    }
+}
+
+@Composable
+private fun AppNavGraph(navController: NavHostController, topLevelContentPadding: PaddingValues) {
     val motion = LocalDcMotion.current
     val screenTransition = tween<Float>(durationMillis = motion.screenTransitionMillis, easing = motion.easing)
+    val canyonTransition = tween<Float>(durationMillis = CANYON_TRANSITION_MILLIS)
     NavHost(
         navController = navController,
         startDestination = Screen.Home,
@@ -125,8 +142,9 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
 
         composable<Screen.Search>(
             enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
+            // The list stays under the canyon card that grows into its page, and shows again as it shrinks back.
+            exitTransition = { fadeOut(canyonTransition) },
+            popEnterTransition = { fadeIn(canyonTransition) },
             popExitTransition = { ExitTransition.None },
         ) { backStackEntry ->
             val openMapRequested by backStackEntry.savedStateHandle
@@ -135,37 +153,42 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
             val focusQueryRequested by backStackEntry.savedStateHandle
                 .getStateFlow(EXPLORER_FOCUS_QUERY_KEY, false)
                 .collectAsStateWithLifecycle()
-            SearchScreen(
-                onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
-                    navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
-                },
-                onProposeCanyon = dropUnlessResumedWith { name: String ->
-                    navController.navigateSingleTop(Screen.CanyonProposal(name = name))
-                },
-                openMapRequested = openMapRequested,
-                onOpenMapHandled = { backStackEntry.savedStateHandle[EXPLORER_OPEN_MAP_KEY] = false },
-                focusQueryRequested = focusQueryRequested,
-                onFocusQueryHandled = { backStackEntry.savedStateHandle[EXPLORER_FOCUS_QUERY_KEY] = false },
-                contentPadding = topLevelContentPadding,
-            )
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+                SearchScreen(
+                    onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
+                        navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
+                    },
+                    onProposeCanyon = dropUnlessResumedWith { name: String ->
+                        navController.navigateSingleTop(Screen.CanyonProposal(name = name))
+                    },
+                    openMapRequested = openMapRequested,
+                    onOpenMapHandled = { backStackEntry.savedStateHandle[EXPLORER_OPEN_MAP_KEY] = false },
+                    focusQueryRequested = focusQueryRequested,
+                    onFocusQueryHandled = { backStackEntry.savedStateHandle[EXPLORER_FOCUS_QUERY_KEY] = false },
+                    contentPadding = topLevelContentPadding,
+                )
+            }
         }
 
         composable<Screen.Favorites>(
             enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
+            // The list stays under the canyon card that grows into its page, and shows again as it shrinks back.
+            exitTransition = { fadeOut(canyonTransition) },
+            popEnterTransition = { fadeIn(canyonTransition) },
             popExitTransition = { ExitTransition.None },
         ) {
-            FavoritesScreen(
-                onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
-                    navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
-                },
-                // Another tab: navigated to like from the bottom bar, so "back" returns home.
-                onSearchClick = dropUnlessResumed {
-                    navController.navigate(Screen.Search) { applyAppRootNavigation(navController.graph.findStartDestination().id) }
-                },
-                contentPadding = topLevelContentPadding,
-            )
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+                FavoritesScreen(
+                    onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
+                        navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
+                    },
+                    // Another tab: navigated to like from the bottom bar, so "back" returns home.
+                    onSearchClick = dropUnlessResumed {
+                        navController.navigate(Screen.Search) { applyAppRootNavigation(navController.graph.findStartDestination().id) }
+                    },
+                    contentPadding = topLevelContentPadding,
+                )
+            }
         }
 
         composable<Screen.CanyonDetail> { backStackEntry ->
@@ -178,61 +201,65 @@ fun AppNavHost(navController: NavHostController, topLevelContentPadding: Padding
             val refreshDetailAfterInterestRating by backStackEntry.savedStateHandle
                 .getStateFlow(INTEREST_RATING_REFRESH_KEY, false)
                 .collectAsStateWithLifecycle()
-            CanyonDetailScreen(
-                canyonId = detail.canyonId,
-                onBackClick = dropUnlessResumed { navController.popBackStack() },
-                onReportDebitClick = dropUnlessResumed { navController.navigateSingleTop(Screen.DebitForm(detail.canyonId)) },
-                onRateInterestClick = dropUnlessResumed { navController.navigateSingleTop(Screen.InterestRatingForm(detail.canyonId)) },
-                onShowMapClick = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonPointsMap(detail.canyonId)) },
-                onOpenPredictionInfo = dropUnlessResumed {
-                    navController.navigateSingleTop(Screen.DebitPredictionInfo(detail.canyonId))
-                },
-                onOpenRiverInfo = dropUnlessResumed {
-                    navController.navigateSingleTop(Screen.RiverInfo(detail.canyonId))
-                },
-                onOpenPhotoGallery = dropUnlessResumedWith { photoId: Long ->
-                    navController.navigateSingleTop(Screen.PhotoGallery(detail.canyonId, photoId))
-                },
-                onUserClick = dropUnlessResumedWith { username: String -> navController.navigateSingleTop(Screen.UserProfile(username)) },
-                // Not single top: another canyon is pushed so "back" returns to this one; still for the day of the stay.
-                onOpenCanyon = dropUnlessResumedWith { canyonId: Int ->
-                    navController.navigate(detail.copy(canyonId = canyonId, openDebitsTab = false, section = null))
-                },
-                planForDay = planDay,
-                onPlanOuting = dropUnlessResumed {
-                    if (planDay == null) {
-                        navController.navigateSingleTop(Screen.OutingPlan(detail.canyonId))
-                    } else {
-                        // The plan takes the place of the search: back from it is the stay, which shows the day filled.
-                        navController.popBackStack<Screen.StayCanyonPicker>(inclusive = true)
-                        navController.openOutingPlan(
-                            if (detail.stayOutingId > 0) {
-                                OutingPlanRequest(detail.canyonId, detail.stayOutingId)
-                            } else {
-                                OutingPlanRequest(detail.canyonId, date = planDay, stayId = detail.stayId)
-                            },
-                        )
-                    }
-                },
-                onOpenOuting = dropUnlessResumedWith { canyonId: Int, outingId: Long ->
-                    navController.navigateSingleTop(Screen.OutingPlan(canyonId, outingId))
-                },
-                onOpenEmergency = dropUnlessResumed { navController.navigateSingleTop(Screen.Emergency(detail.canyonId)) },
-                onReportOuting = dropUnlessResumedWith { entry: LogbookEntry ->
-                    navController.navigateSingleTop(Screen.DebitForm(entry.canyonId, date = entry.date.toString()))
-                },
-                onOpenLogbook = dropUnlessResumed { navController.navigateSingleTop(Screen.Logbook()) },
-                onProposeEdit = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonProposal(detail.canyonId)) },
-                initialSection = detail.initialSection,
-                refreshDebitsAfterSubmission = refreshDebitsAfterSubmission,
-                onRefreshDebitsAfterSubmissionHandled = {
-                    backStackEntry.savedStateHandle[DEBIT_SUBMISSION_REFRESH_KEY] = false
-                },
-                refreshDetailAfterInterestRating = refreshDetailAfterInterestRating,
-                onRefreshDetailAfterInterestRatingHandled = {
-                    backStackEntry.savedStateHandle[INTEREST_RATING_REFRESH_KEY] = false
-                },
-            )
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+                CanyonDetailScreen(
+                    canyonId = detail.canyonId,
+                    onBackClick = dropUnlessResumed { navController.popBackStack() },
+                    onReportDebitClick = dropUnlessResumed { navController.navigateSingleTop(Screen.DebitForm(detail.canyonId)) },
+                    onRateInterestClick = dropUnlessResumed { navController.navigateSingleTop(Screen.InterestRatingForm(detail.canyonId)) },
+                    onShowMapClick = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonPointsMap(detail.canyonId)) },
+                    onOpenPredictionInfo = dropUnlessResumed {
+                        navController.navigateSingleTop(Screen.DebitPredictionInfo(detail.canyonId))
+                    },
+                    onOpenRiverInfo = dropUnlessResumed {
+                        navController.navigateSingleTop(Screen.RiverInfo(detail.canyonId))
+                    },
+                    onOpenPhotoGallery = dropUnlessResumedWith { photoId: Long ->
+                        navController.navigateSingleTop(Screen.PhotoGallery(detail.canyonId, photoId))
+                    },
+                    onUserClick = dropUnlessResumedWith { username: String ->
+                        navController.navigateSingleTop(Screen.UserProfile(username))
+                    },
+                    // Not single top: another canyon is pushed so "back" returns to this one; still for the day of the stay.
+                    onOpenCanyon = dropUnlessResumedWith { canyonId: Int ->
+                        navController.navigate(detail.copy(canyonId = canyonId, openDebitsTab = false, section = null))
+                    },
+                    planForDay = planDay,
+                    onPlanOuting = dropUnlessResumed {
+                        if (planDay == null) {
+                            navController.navigateSingleTop(Screen.OutingPlan(detail.canyonId))
+                        } else {
+                            // The plan takes the place of the search: back from it is the stay, which shows the day filled.
+                            navController.popBackStack<Screen.StayCanyonPicker>(inclusive = true)
+                            navController.openOutingPlan(
+                                if (detail.stayOutingId > 0) {
+                                    OutingPlanRequest(detail.canyonId, detail.stayOutingId)
+                                } else {
+                                    OutingPlanRequest(detail.canyonId, date = planDay, stayId = detail.stayId)
+                                },
+                            )
+                        }
+                    },
+                    onOpenOuting = dropUnlessResumedWith { canyonId: Int, outingId: Long ->
+                        navController.navigateSingleTop(Screen.OutingPlan(canyonId, outingId))
+                    },
+                    onOpenEmergency = dropUnlessResumed { navController.navigateSingleTop(Screen.Emergency(detail.canyonId)) },
+                    onReportOuting = dropUnlessResumedWith { entry: LogbookEntry ->
+                        navController.navigateSingleTop(Screen.DebitForm(entry.canyonId, date = entry.date.toString()))
+                    },
+                    onOpenLogbook = dropUnlessResumed { navController.navigateSingleTop(Screen.Logbook()) },
+                    onProposeEdit = dropUnlessResumed { navController.navigateSingleTop(Screen.CanyonProposal(detail.canyonId)) },
+                    initialSection = detail.initialSection,
+                    refreshDebitsAfterSubmission = refreshDebitsAfterSubmission,
+                    onRefreshDebitsAfterSubmissionHandled = {
+                        backStackEntry.savedStateHandle[DEBIT_SUBMISSION_REFRESH_KEY] = false
+                    },
+                    refreshDetailAfterInterestRating = refreshDetailAfterInterestRating,
+                    onRefreshDetailAfterInterestRatingHandled = {
+                        backStackEntry.savedStateHandle[INTEREST_RATING_REFRESH_KEY] = false
+                    },
+                )
+            }
         }
 
         composable<Screen.Notifications>(
@@ -565,6 +592,9 @@ internal fun NavHostController.requestExplorerMap() {
 internal fun NavHostController.requestExplorerQueryFocus() {
     currentBackStackEntry?.takeIf { it.destination.hasRoute(Screen.Search::class) }?.savedStateHandle?.set(EXPLORER_FOCUS_QUERY_KEY, true)
 }
+
+/** Same duration as the shared bounds of the card and the page. */
+private const val CANYON_TRANSITION_MILLIS = 350
 private const val INTEREST_RATING_REFRESH_KEY = "interest_rating_refresh"
 
 internal fun NavHostController.navigateSingleTop(screen: Screen) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,7 +113,13 @@ fun HomeScreen(
         },
         modifier = modifier,
     ) { innerPadding ->
-        Box(
+        // Pulling the list down refreshes the feed (the refresh button of its header stays).
+        PullToRefreshBox(
+            isRefreshing = when (selectedFeed) {
+                HomeFeedType.DEBITS -> homeState.debitFeed.isLoading
+                HomeFeedType.FORUM -> homeState.forumFeed.isLoading
+            },
+            onRefresh = homeViewModel::refreshSelectedFeed,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -125,7 +132,7 @@ fun HomeScreen(
                     .width(contentWidth)
                     .padding(horizontal = screenHorizontalPadding),
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item { Spacer(modifier = Modifier.height(8.dp)) }
                 homeOutingItems(

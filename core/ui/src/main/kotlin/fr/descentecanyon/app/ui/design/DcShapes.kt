@@ -9,7 +9,8 @@ data class DcShapeTokens(
     val xs: RoundedCornerShape = RoundedCornerShape(6.dp),
     val sm: RoundedCornerShape = RoundedCornerShape(10.dp),
     val md: RoundedCornerShape = RoundedCornerShape(16.dp),
-    val lg: RoundedCornerShape = RoundedCornerShape(22.dp),
+    /** The radius of every card: the same as [md], one shape for the whole app. */
+    val lg: RoundedCornerShape = RoundedCornerShape(16.dp),
     val xl: RoundedCornerShape = RoundedCornerShape(28.dp),
     val xxl: RoundedCornerShape = RoundedCornerShape(36.dp),
     val pill: RoundedCornerShape = RoundedCornerShape(999.dp),

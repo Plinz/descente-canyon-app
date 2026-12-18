@@ -72,7 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -107,6 +109,7 @@ import fr.descentecanyon.app.ui.components.longDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.LocalDcColors
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.onboarding.DcHint
 import fr.descentecanyon.app.ui.test.TestTags
@@ -214,6 +217,7 @@ fun CanyonDetailScreen(
         }
     }
 
+    val haptics = LocalHapticFeedback.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -230,7 +234,12 @@ fun CanyonDetailScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = viewModel::toggleFavorite,
+                        onClick = {
+                            haptics.performHapticFeedback(
+                                if (uiState.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            viewModel.toggleFavorite()
+                        },
                         modifier = Modifier.testTag(TestTags.DETAIL_FAVORITE_BUTTON),
                     ) {
                         Icon(
@@ -286,7 +295,7 @@ fun CanyonDetailScreen(
                 )
             }
         },
-        modifier = modifier,
+        modifier = modifier.canyonSharedBounds(canyonId),
     ) { innerPadding ->
         Box(
             modifier = Modifier

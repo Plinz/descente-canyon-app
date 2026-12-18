@@ -65,6 +65,7 @@ import fr.descentecanyon.app.ui.design.DcFlowBadge
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import fr.descentecanyon.app.ui.design.gradeColor
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
@@ -104,6 +105,7 @@ fun CanyonSummaryCard(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
+            .canyonSharedBounds(canyon.id)
             .testTag(TestTags.canyonCard(canyon.id)),
         variant = if (variant == CanyonSummaryCardVariant.Compact) DcCardVariant.Surface else DcCardVariant.Elevated,
         contentPadding = 0.dp,
