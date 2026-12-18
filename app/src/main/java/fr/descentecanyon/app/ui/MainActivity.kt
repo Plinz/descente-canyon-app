@@ -437,23 +437,13 @@ private fun MainScreen(
             Scaffold(
                 bottomBar = {
                     if (showBottomBar) {
-                        // Opaque: the dark overlay color is translucent and the page would show through the bar.
+                        // On the page's own background, like the title bar: no band, no rule.
                         Surface(
-                            color = dcColors.surfaceOverlay.compositeOver(dcColors.backgroundBase),
+                            color = dcColors.backgroundBase,
                             contentColor = dcColors.textPrimary,
                             shadowElevation = 0.dp,
-                            border = BorderStroke(1.dp, dcColors.borderSubtle),
                         ) {
                             NavigationBar(
-                                modifier = Modifier.background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            dcColors.waterDeep.copy(alpha = 0.26f),
-                                            dcColors.surfaceRaised,
-                                            dcColors.rock.copy(alpha = 0.16f),
-                                        ),
-                                    ),
-                                ),
                                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                                 tonalElevation = 0.dp,
                                 windowInsets = NavigationBarDefaults.windowInsets,

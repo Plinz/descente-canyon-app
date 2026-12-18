@@ -19,21 +19,25 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.descentecanyon.app.domain.model.NiveauDebit
 
 enum class DcCardVariant { Surface, Elevated, Photo, Warning, Condition }
@@ -97,36 +101,25 @@ fun DcTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = LocalDcColors.current
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding(),
-        color = colors.surfaceOverlay,
-        contentColor = colors.textPrimary,
-        shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, colors.borderSubtle),
-    ) {
+    // On the page's own background, with no band and no rule: the title and the buttons are the bar. A
+    // tab (no back button) has the strong title; a screen reached from another keeps a smaller one, as
+    // its title is often a long canyon name beside up to four buttons.
+    val titleStyle = if (navigation == null) DcTabTitleStyle else MaterialTheme.typography.titleLarge
+    CompositionLocalProvider(LocalContentColor provides colors.textPrimary) {
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            colors.waterDeep.copy(alpha = 0.42f),
-                            colors.surfaceRaised,
-                            colors.rock.copy(alpha = 0.22f),
-                        ),
-                    ),
-                )
-                .height(52.dp)
+                .background(colors.backgroundBase)
+                .statusBarsPadding()
+                .height(56.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (navigation != null) {
                 Surface(
                     modifier = Modifier.excludeFromBackGesture(),
-                    color = colors.surfaceRaised.copy(alpha = 0.82f),
-                    shape = RoundedCornerShape(999.dp),
+                    color = colors.surfaceBase,
+                    shape = LocalDcShapes.current.pill,
                     border = BorderStroke(1.dp, colors.borderSubtle),
                 ) {
                     Row(
@@ -139,8 +132,8 @@ fun DcTopBar(
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = titleStyle,
+                color = colors.textPrimary,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = if (navigation == null) 12.dp else 10.dp),
@@ -149,6 +142,14 @@ fun DcTopBar(
         }
     }
 }
+
+/** The title of a tab: large and bold, the hierarchy comes from its size. */
+private val DcTabTitleStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.headlineSmall.copy(
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.Bold,
+    )
 
 @Composable
 fun DcFloatingActionButton(
@@ -295,7 +296,7 @@ fun DcSectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
-) = DcHeaderRow(title, subtitle, action, Alignment.CenterVertically, modifier)
+) = DcHeaderRow(title, subtitle, action, Alignment.CenterVertically, modifier, MaterialTheme.typography.titleLarge)
 
 /**
  * The header at the top of a bottom-bar tab. The title stays at the top whether or not there is an
@@ -307,7 +308,7 @@ fun DcTabHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
-) = DcHeaderRow(title, subtitle, action, Alignment.Top, modifier)
+) = DcHeaderRow(title, subtitle, action, Alignment.Top, modifier, DcTabTitleStyle)
 
 @Composable
 private fun DcHeaderRow(
@@ -316,6 +317,7 @@ private fun DcHeaderRow(
     action: (@Composable RowScope.() -> Unit)?,
     verticalAlignment: Alignment.Vertical,
     modifier: Modifier,
+    titleStyle: TextStyle,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -323,7 +325,7 @@ private fun DcHeaderRow(
         verticalAlignment = verticalAlignment,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = LocalDcColors.current.textPrimary)
+            Text(title, style = titleStyle, color = LocalDcColors.current.textPrimary)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalDcColors.current.textMuted)
         }
         if (action != null) Row(content = action)
