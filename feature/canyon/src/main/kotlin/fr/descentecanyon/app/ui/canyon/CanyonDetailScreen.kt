@@ -1,8 +1,5 @@
 package fr.descentecanyon.app.ui.canyon
 
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -75,7 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -110,6 +109,7 @@ import fr.descentecanyon.app.ui.components.longDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.LocalDcColors
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.onboarding.DcHint
 import fr.descentecanyon.app.ui.test.TestTags
@@ -235,7 +235,9 @@ fun CanyonDetailScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            haptics.performHapticFeedback(if (uiState.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                            haptics.performHapticFeedback(
+                                if (uiState.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
                             viewModel.toggleFavorite()
                         },
                         modifier = Modifier.testTag(TestTags.DETAIL_FAVORITE_BUTTON),

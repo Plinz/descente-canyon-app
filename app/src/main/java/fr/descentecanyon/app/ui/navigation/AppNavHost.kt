@@ -1,12 +1,9 @@
 package fr.descentecanyon.app.ui.navigation
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.runtime.CompositionLocalProvider
-import fr.descentecanyon.app.ui.design.LocalScreenVisibilityScope
-import fr.descentecanyon.app.ui.design.LocalSharedTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -44,6 +42,8 @@ import fr.descentecanyon.app.ui.canyon.PhotoGalleryScreen
 import fr.descentecanyon.app.ui.canyon.RiverInfoScreen
 import fr.descentecanyon.app.ui.debit.DebitFormScreen
 import fr.descentecanyon.app.ui.design.LocalDcMotion
+import fr.descentecanyon.app.ui.design.LocalScreenVisibilityScope
+import fr.descentecanyon.app.ui.design.LocalSharedTransitionScope
 import fr.descentecanyon.app.ui.favorites.FavoritesScreen
 import fr.descentecanyon.app.ui.home.HomeScreen
 import fr.descentecanyon.app.ui.interest.InterestRatingFormScreen
@@ -153,7 +153,7 @@ private fun AppNavGraph(navController: NavHostController, topLevelContentPadding
             val focusQueryRequested by backStackEntry.savedStateHandle
                 .getStateFlow(EXPLORER_FOCUS_QUERY_KEY, false)
                 .collectAsStateWithLifecycle()
-CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                 SearchScreen(
                     onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
                         navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
@@ -167,7 +167,7 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                     onFocusQueryHandled = { backStackEntry.savedStateHandle[EXPLORER_FOCUS_QUERY_KEY] = false },
                     contentPadding = topLevelContentPadding,
                 )
-}
+            }
         }
 
         composable<Screen.Favorites>(
@@ -177,7 +177,7 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
             popEnterTransition = { fadeIn(canyonTransition) },
             popExitTransition = { ExitTransition.None },
         ) {
-CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                 FavoritesScreen(
                     onCanyonClick = dropUnlessResumedWith { canyonId: Int ->
                         navController.navigateSingleTop(Screen.CanyonDetail(canyonId))
@@ -188,7 +188,7 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                     },
                     contentPadding = topLevelContentPadding,
                 )
-}
+            }
         }
 
         composable<Screen.CanyonDetail> { backStackEntry ->
@@ -201,7 +201,7 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
             val refreshDetailAfterInterestRating by backStackEntry.savedStateHandle
                 .getStateFlow(INTEREST_RATING_REFRESH_KEY, false)
                 .collectAsStateWithLifecycle()
-CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
+            CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                 CanyonDetailScreen(
                     canyonId = detail.canyonId,
                     onBackClick = dropUnlessResumed { navController.popBackStack() },
@@ -217,7 +217,9 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                     onOpenPhotoGallery = dropUnlessResumedWith { photoId: Long ->
                         navController.navigateSingleTop(Screen.PhotoGallery(detail.canyonId, photoId))
                     },
-                    onUserClick = dropUnlessResumedWith { username: String -> navController.navigateSingleTop(Screen.UserProfile(username)) },
+                    onUserClick = dropUnlessResumedWith { username: String ->
+                        navController.navigateSingleTop(Screen.UserProfile(username))
+                    },
                     // Not single top: another canyon is pushed so "back" returns to this one; still for the day of the stay.
                     onOpenCanyon = dropUnlessResumedWith { canyonId: Int ->
                         navController.navigate(detail.copy(canyonId = canyonId, openDebitsTab = false, section = null))
@@ -257,7 +259,7 @@ CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                         backStackEntry.savedStateHandle[INTEREST_RATING_REFRESH_KEY] = false
                     },
                 )
-}
+            }
         }
 
         composable<Screen.Notifications>(
@@ -590,6 +592,7 @@ internal fun NavHostController.requestExplorerMap() {
 internal fun NavHostController.requestExplorerQueryFocus() {
     currentBackStackEntry?.takeIf { it.destination.hasRoute(Screen.Search::class) }?.savedStateHandle?.set(EXPLORER_FOCUS_QUERY_KEY, true)
 }
+
 /** Same duration as the shared bounds of the card and the page. */
 private const val CANYON_TRANSITION_MILLIS = 350
 private const val INTEREST_RATING_REFRESH_KEY = "interest_rating_refresh"

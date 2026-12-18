@@ -1,6 +1,5 @@
 package fr.descentecanyon.app.ui.components
 
-import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +65,7 @@ import fr.descentecanyon.app.ui.design.DcFlowBadge
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.design.LocalDcSpacing
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import fr.descentecanyon.app.ui.design.gradeColor
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
