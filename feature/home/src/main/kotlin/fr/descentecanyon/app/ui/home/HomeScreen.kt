@@ -1,5 +1,6 @@
 package fr.descentecanyon.app.ui.home
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,7 +113,13 @@ fun HomeScreen(
         },
         modifier = modifier,
     ) { innerPadding ->
-        Box(
+        // Pulling the list down refreshes the feed (the refresh button of its header stays).
+        PullToRefreshBox(
+            isRefreshing = when (selectedFeed) {
+                HomeFeedType.DEBITS -> homeState.debitFeed.isLoading
+                HomeFeedType.FORUM -> homeState.forumFeed.isLoading
+            },
+            onRefresh = homeViewModel::refreshSelectedFeed,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -125,7 +132,7 @@ fun HomeScreen(
                     .width(contentWidth)
                     .padding(horizontal = screenHorizontalPadding),
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item { Spacer(modifier = Modifier.height(8.dp)) }
                 homeOutingItems(

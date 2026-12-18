@@ -1,5 +1,6 @@
 package fr.descentecanyon.app.ui.components
 
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +105,7 @@ fun CanyonSummaryCard(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
+            .canyonSharedBounds(canyon.id)
             .testTag(TestTags.canyonCard(canyon.id)),
         variant = if (variant == CanyonSummaryCardVariant.Compact) DcCardVariant.Surface else DcCardVariant.Elevated,
         contentPadding = 0.dp,

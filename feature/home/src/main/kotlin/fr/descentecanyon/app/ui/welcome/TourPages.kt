@@ -273,7 +273,7 @@ private fun ZoneSettings(zoneState: OnboardingTourUiState, onChooseZone: () -> U
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         hasLocation = granted.values.any { it }
     }
-    DcCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+    DcCard(modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.welcome_zone_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
             stringResource(R.string.welcome_zone_hint),
@@ -290,7 +290,7 @@ private fun ZoneSettings(zoneState: OnboardingTourUiState, onChooseZone: () -> U
             onClick = onChooseZone,
         )
     }
-    DcCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+    DcCard(modifier = Modifier.fillMaxWidth()) {
         Text(
             stringResource(R.string.welcome_location_title),
             style = MaterialTheme.typography.titleMedium,

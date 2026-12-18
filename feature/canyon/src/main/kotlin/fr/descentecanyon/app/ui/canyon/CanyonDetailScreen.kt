@@ -1,5 +1,8 @@
 package fr.descentecanyon.app.ui.canyon
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import fr.descentecanyon.app.ui.design.canyonSharedBounds
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -214,6 +217,7 @@ fun CanyonDetailScreen(
         }
     }
 
+    val haptics = LocalHapticFeedback.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -230,7 +234,10 @@ fun CanyonDetailScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = viewModel::toggleFavorite,
+                        onClick = {
+                            haptics.performHapticFeedback(if (uiState.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                            viewModel.toggleFavorite()
+                        },
                         modifier = Modifier.testTag(TestTags.DETAIL_FAVORITE_BUTTON),
                     ) {
                         Icon(
@@ -286,7 +293,7 @@ fun CanyonDetailScreen(
                 )
             }
         },
-        modifier = modifier,
+        modifier = modifier.canyonSharedBounds(canyonId),
     ) { innerPadding ->
         Box(
             modifier = Modifier

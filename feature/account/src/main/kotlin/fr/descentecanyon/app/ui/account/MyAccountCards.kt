@@ -58,7 +58,7 @@ internal fun AccountCard(
     siteImport: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalDcColors.current
-    DcCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+    DcCard(modifier = Modifier.fillMaxWidth()) {
         val username = when (authState) {
             is AuthState.Connected -> authState.username
             is AuthState.SessionExpired -> authState.username

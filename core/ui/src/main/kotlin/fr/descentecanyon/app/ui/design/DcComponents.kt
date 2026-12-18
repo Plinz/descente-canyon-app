@@ -44,7 +44,7 @@ fun DcCard(
     modifier: Modifier = Modifier,
     variant: DcCardVariant = DcCardVariant.Surface,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = 12.dp,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalDcColors.current
@@ -75,15 +75,7 @@ fun DcCard(
             modifier = modifier,
             shape = shapes.lg,
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = if (variant ==
-                    DcCardVariant.Elevated
-                ) {
-                    elevations.raised
-                } else {
-                    elevations.flat
-                },
-            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = elevations.flat),
             border = BorderStroke(1.dp, borderColor),
         ) { cardContent() }
     } else {
@@ -91,15 +83,7 @@ fun DcCard(
             modifier = modifier,
             shape = shapes.lg,
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = if (variant ==
-                    DcCardVariant.Elevated
-                ) {
-                    elevations.raised
-                } else {
-                    elevations.flat
-                },
-            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = elevations.flat),
             border = BorderStroke(1.dp, borderColor),
         ) { cardContent() }
     }
@@ -349,7 +333,7 @@ private fun DcHeaderRow(
 @Composable
 fun DcOutdoorActionCard(title: String, hint: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalDcColors.current
-    DcCard(onClick = onClick, modifier = modifier, variant = DcCardVariant.Elevated, contentPadding = 16.dp) {
+    DcCard(onClick = onClick, modifier = modifier, variant = DcCardVariant.Elevated) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 modifier = Modifier

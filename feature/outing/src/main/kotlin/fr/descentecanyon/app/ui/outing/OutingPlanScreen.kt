@@ -1,5 +1,7 @@
 package fr.descentecanyon.app.ui.outing
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,10 +103,14 @@ fun OutingPlanScreen(
         }
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
+    val haptics = LocalHapticFeedback.current
     val activate = rememberPlanActivation(
         state = state,
         confirmTracking = ::confirmTracking,
-        onConfirm = viewModel::confirm,
+        onConfirm = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            viewModel.confirm()
+        },
         onAddedToStayShown = viewModel::addedToStayShown,
         onAddedFromLinkShown = viewModel::addedFromLinkShown,
     )
