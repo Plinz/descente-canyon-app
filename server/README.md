@@ -104,7 +104,7 @@ restic ──► sauvegarde chiffrée chez un autre fournisseur        healthche
   est la trace de référence), **écartée** (≥ 3 contre et deux fois plus de contre que de pour : masquée par
   défaut), **contestée** (au moins un contre), sinon **nouvelle**. Les seuils sont dans
   `dcserver/tracks/standing.py`.
-- Quotas par jour : 20 essais et 5 traces par installation (60 et 40 par réseau), 150 votes par
+- Quotas par jour : 80 essais et 30 traces par installation (250 et 120 par réseau), 150 votes par
   installation (400 par réseau).
 - L'auteur supprime sa trace depuis l'app. Seule action manuelle prévue : le retrait d'un contenu
   illicite signalé (obligation d'hébergeur), avec `dcserver track delete <id>`.
@@ -189,7 +189,10 @@ effacent).
   caractères). La fiche réunit ce qu'elle a fait (traces, votes, propositions, messages, liens), ses quotas
   du jour et les autres auteurs de ses réseaux. « Bloquer » refuse ses prochaines traces, votes,
   propositions, messages et liens (erreur `BLOCKED`), clôt ses propositions et messages ouverts ; ce qu'elle
-  a déjà envoyé reste en place. Sans auteur choisi, la page montre les quotas de 24 h : le plus actif de
+  a déjà envoyé reste en place. « Traces sans limite » (ou le filtre « Sans limite ») lève, pour un
+  contributeur de confiance qui apporte beaucoup de traces d'un coup, les quotas d'essais et de traces de son
+  installation et de son réseau ; ses votes, propositions, messages et liens gardent les leurs, les contrôles
+  de chaque fichier restent, et « Bloquer » reprend la levée. Sans auteur choisi, la page montre les quotas de 24 h : le plus actif de
   chacun, en rouge à 80 % de la limite. On y arrive depuis une trace, une proposition, un retour ou un lien.
 - **Utilisation** : réseaux et requêtes de l'app par jour, versions en service, trafic et erreurs par route.
   Compté depuis le journal d'accès de Caddy (voir plus bas), sans rien garder d'une personne : seuls des

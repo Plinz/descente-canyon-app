@@ -21,7 +21,7 @@ from dcserver.admin import sources as admin_sources
 from dcserver.api import create_app
 from dcserver.predictions import health as H
 
-from .conftest import CANYON_ID, new_install_key, walk
+from .conftest import CANYON_ID, make_gpx, new_install_key, walk
 from .test_admin import TOKEN, admin_settings, no_failure_delay, tunnel, upload  # noqa: F401
 from .test_sources_health import AT, DAY, alps, gauge, source
 
@@ -318,7 +318,7 @@ def test_quotas_show_the_busiest_subjects_first(admin_settings):
     result = moderation.quotas(connection, now)
     upload_quota = next(q for q in result if q["kind"] == "upload:key")
     assert result[0]["kind"] == "upload:key" and upload_quota["events"] == 5 and upload_quota["subjects"] == 2
-    assert upload_quota["top"][0] == {"subject": "a" * 12, "count": 4, "lastAt": upload_quota["top"][0]["lastAt"], "share": 0.8}
+    assert upload_quota["top"][0] == {"subject": "a" * 12, "count": 4, "lastAt": upload_quota["top"][0]["lastAt"], "share": round(4 / upload_quota["limit"], 3)}
     assert next(q for q in result if q["kind"] == "vote:net")["events"] == 0
     assert moderation.resolve(connection, "a" * 12) == "a" * 64
 
@@ -405,3 +405,57 @@ def test_a_day_half_rolled_out_of_the_log_never_loses_its_count(admin_settings):
     row = connection.execute("SELECT networks, requests FROM usage_daily WHERE day = '2026-12-08' AND scope = 'app'").fetchone()
     assert (row["networks"], row["requests"]) == (5, 5)
     assert usage.route_of("/v1/tracks/x/vote") == "vote" and usage.route_of("/v1/canyons/3/tracks?x=1") == "tracks" and usage.route_of("/nope") == "other"
+
+
+# Authors let through without a limit on their tracks
+
+
+def test_an_author_let_through_sends_tracks_past_every_daily_limit(admin_settings, tunnel, monkeypatch):  # noqa: F811
+    from dcserver.ratelimit import DEFAULT_QUOTAS, Quota
+
+    for kind in ("attempt:key", "attempt:net", "upload:key", "upload:net"):
+        monkeypatch.setitem(DEFAULT_QUOTAS, kind, Quota(2))
+    trusted, other = new_install_key(), new_install_key()
+
+    def send(api, key, index):
+        return api.post(
+            f"/v1/canyons/{CANYON_ID}/tracks",
+            params={"role": "APPROACH"},
+            content=make_gpx(walk(start_lat=45.0 + index * 0.0003, wiggle=0.0002)),
+            headers={"X-Install-Key": key, "Content-Type": "application/gpx+xml", "X-Forwarded-For": "203.0.113.7"},
+        )
+
+    with TestClient(create_app(admin_settings)) as api:
+        assert [send(api, trusted, i).status_code for i in range(3)] == [201, 201, 429]
+        short = tunnel.get("/admin/api/authors", headers=HEADERS).json()["authors"][0]["author"]
+        assert tunnel.get(f"/admin/api/authors/{short}", headers=HEADERS).json()["unlimited"] is False
+
+        assert tunnel.post(f"/admin/api/authors/{short}/unlimited", headers=HEADERS).json() == {"unlimited": True}
+        assert [send(api, trusted, i).status_code for i in range(3, 9)] == [201] * 6
+        # The network's own limit does not stop it either, but it does not open the door to another installation.
+        assert send(api, other, 20).status_code == 429
+
+        detail = tunnel.get(f"/admin/api/authors/{short}", headers=HEADERS).json()
+        assert detail["unlimited"] is True and detail["unlimitedAt"]
+        listed = tunnel.get("/admin/api/authors?unlimited=1", headers=HEADERS).json()
+        assert [a["author"] for a in listed["authors"]] == [short] and listed["authors"][0]["unlimited"] is True and listed["unlimited"] == 1
+
+        assert tunnel.post(f"/admin/api/authors/{short}/limited", headers=HEADERS).json() == {"limited": True}
+        assert tunnel.post(f"/admin/api/authors/{short}/limited", headers=HEADERS).json() == {"limited": False}
+        assert send(api, trusted, 30).status_code == 429
+        assert tunnel.get("/admin/api/authors?unlimited=1", headers=HEADERS).json()["authors"] == []
+
+
+def test_blocking_takes_the_limit_lift_back_and_a_blocked_author_cannot_get_it(admin_settings, tunnel):  # noqa: F811
+    key = new_install_key()
+    with TestClient(create_app(admin_settings)) as api:
+        upload(api, key, walk())
+        short = tunnel.get("/admin/api/authors", headers=HEADERS).json()["authors"][0]["author"]
+        assert tunnel.post(f"/admin/api/authors/{short}/unlimited", headers=HEADERS).json() == {"unlimited": True}
+        tunnel.post(f"/admin/api/authors/{short}/block", headers=HEADERS)
+        assert tunnel.get(f"/admin/api/authors/{short}", headers=HEADERS).json()["unlimited"] is False
+        refused = tunnel.post(f"/admin/api/authors/{short}/unlimited", headers=HEADERS)
+        assert (refused.status_code, refused.json()) == (409, {"error": "BLOCKED"})
+        tunnel.post(f"/admin/api/authors/{short}/unblock", headers=HEADERS)
+        assert tunnel.post(f"/admin/api/authors/{short}/unlimited", headers=HEADERS).json() == {"unlimited": True}
+    assert tunnel.post("/admin/api/authors/zz/unlimited", headers=HEADERS).json() == {"error": "BAD_AUTHOR"}

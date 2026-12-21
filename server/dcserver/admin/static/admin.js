@@ -1180,30 +1180,32 @@ const authorsView = {
   key: a => a.author,
   text: a => a.author,
   async load() {
-    const r = await api("GET", "authors" + (state.prefs.authorsBlocked ? "?blocked=1" : ""));
+    const filter = state.prefs.authorsFilter;
+    const r = await api("GET", "authors" + (filter === "blocked" ? "?blocked=1" : filter === "unlimited" ? "?unlimited=1" : ""));
     state.split.total = r.total;
     return r.authors;
   },
-  filters: changed => h("div", { class: "filters-slot" }, segmented([["0", "Tous"], ["1", "Bloqués"]], state.prefs.authorsBlocked ? "1" : "0", value => { state.prefs.authorsBlocked = value === "1"; rerenderFilters(); changed(); })),
+  filters: changed => h("div", { class: "filters-slot" }, segmented([["all", "Tous"], ["blocked", "Bloqués"], ["unlimited", "Sans limite"]], state.prefs.authorsFilter || "all", value => { state.prefs.authorsFilter = value; rerenderFilters(); changed(); })),
   item: a => h("a", {},
     h("div", { class: "row1" }, h("span", { class: "title mono" }, a.author), h("span", { class: "when" }, ago(a.lastAt))),
-    h("div", { class: "row2" }, a.blocked ? tag("bloqué", "red") : null, h("span", {}, authorCounts(a)))),
+    h("div", { class: "row2" }, a.blocked ? tag("bloqué", "red") : null, a.unlimited ? tag("sans limite", "green") : null, h("span", {}, authorCounts(a)))),
   async placeholder() {
     const { quotas } = await api("GET", "quotas");
     return { content: [
       h("div", { class: "head" }, h("h2", {}, "Quotas des dernières 24 h")),
       h("p", { class: "meta" }, "Une installation de l'app n'est connue que par un identifiant haché : tout ce qu'elle a envoyé est relié à lui. Les quotas limitent chaque installation et chaque réseau ; un identifiant proche de sa limite se repère ici (rouge à 80 %)."),
       quotaTable(quotas),
-      h("p", { class: "meta" }, "Choisissez un auteur dans la liste pour voir ce qu'il a fait, et le bloquer si besoin : bloqué, il ne peut plus envoyer de trace, de vote, de proposition, de message ni de lien."),
+      h("p", { class: "meta" }, "Choisissez un auteur dans la liste pour voir ce qu'il a fait, le bloquer si besoin (il ne peut plus envoyer de trace, de vote, de proposition, de message ni de lien) ou, pour un contributeur de confiance qui apporte beaucoup de traces d'un coup, lever sa limite d'envoi de traces."),
     ] };
   },
   async detail(id) {
     const a = await api("GET", "authors/" + encodeURIComponent(id));
     const list = (title, items, row) => items.length ? h("div", { class: "card" }, h("h3", {}, `${title} (${items.length})`), h("div", { class: "feed" }, items.slice(0, 15).map(row))) : null;
     const content = [
-      h("div", { class: "head" }, h("h2", { class: "mono" }, a.author + "…"), a.blocked ? tag("bloqué", "red") : tag("actif", "green")),
+      h("div", { class: "head" }, h("h2", { class: "mono" }, a.author + "…"), a.blocked ? tag("bloqué", "red") : tag("actif", "green"), a.unlimited ? tag("traces sans limite", "green") : null),
       h("div", { class: "meta-line" },
         a.blocked ? h("span", {}, `Bloqué ${ago(a.blockedAt)} (${date(a.blockedAt)})`) : null,
+        a.unlimited ? h("span", {}, `Sans limite d'envoi de traces depuis ${ago(a.unlimitedAt)} (${date(a.unlimitedAt)})`) : null,
         h("span", {}, plural(a.networks, "réseau utilisé", "réseaux utilisés")),
         a.otherAuthorsOnSameNetworks ? h("span", {}, `${plural(a.otherAuthorsOnSameNetworks, "autre auteur", "autres auteurs")} sur ces réseaux`) : null),
       h("div", { class: "stats" },
@@ -1222,6 +1224,12 @@ const authorsView = {
     ];
     const actions = [
       h("span", { class: "grow" }),
+      a.blocked ? null : a.unlimited
+        ? button("Remettre les limites", () => act(() => api("POST", `authors/${encodeURIComponent(id)}/limited`), "Limites remises : 30 traces par jour.", id), "btn")
+        : button("Traces sans limite", () => {
+            if (!confirm("Laisser cet auteur envoyer autant de traces qu'il veut ? Ni sa limite quotidienne ni celle de son réseau ne s'appliquent plus aux traces (les contrôles sur chaque fichier restent). Ses votes, propositions, messages et liens gardent leurs limites.")) return;
+            act(() => api("POST", `authors/${encodeURIComponent(id)}/unlimited`), "Cet auteur peut envoyer des traces sans limite.", id);
+          }, "btn", "check"),
       a.blocked
         ? button("Débloquer", () => act(() => api("POST", `authors/${encodeURIComponent(id)}/unblock`), "Auteur débloqué.", id), "btn")
         : button("Bloquer l'auteur", () => {

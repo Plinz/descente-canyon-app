@@ -4,6 +4,8 @@ An author is an installation of the app, known only by the keyed hash of its ran
 shows its first 12 characters). Everything one installation did is linked by that hash: tracks,
 votes, proposals, idea-box messages and shared links. Blocking an author refuses its later
 proposals, messages, tracks, votes and links (the services check the ``blocked_authors`` table).
+Letting an author through (``unlimited_authors``) lifts the daily limits on the tracks it sends, for a
+contributor who brings a hundred at once; blocking it takes that back.
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ KEY_SOURCES = (
     ("feedback", "author_key"),
     ("shares", "author_key"),
     ("blocked_authors", "author_key"),
+    ("unlimited_authors", "author_key"),
     ("votes", "voter_key"),
 )
 
@@ -72,9 +75,11 @@ def resolve(connection: sqlite3.Connection, author: str) -> str:
     return found.pop()
 
 
-def authors(connection: sqlite3.Connection, blocked_only: bool = False, query: str = "") -> dict[str, Any]:
-    """The authors that did something, the latest first, with what they did and whether they are blocked."""
+def authors(connection: sqlite3.Connection, blocked_only: bool = False, query: str = "", unlimited_only: bool = False) -> dict[str, Any]:
+    """The authors that did something, the latest first, with what they did and whether they are blocked
+    or let through without a limit."""
     blocked = {row[0]: row[1] for row in connection.execute("SELECT author_key, created_at FROM blocked_authors")}
+    unlimited = {row[0]: row[1] for row in connection.execute("SELECT author_key, created_at FROM unlimited_authors")}
     rows = connection.execute(
         """SELECT author_key, SUM(t) AS tracks, SUM(p) AS proposals, SUM(f) AS feedback, SUM(s) AS shares, MAX(at) AS last FROM (
                SELECT author_key, 1 AS t, 0 AS p, 0 AS f, 0 AS s, created_at AS at FROM tracks
@@ -82,6 +87,7 @@ def authors(connection: sqlite3.Connection, blocked_only: bool = False, query: s
                UNION ALL SELECT author_key, 0, 0, 1, 0, created_at FROM feedback
                UNION ALL SELECT author_key, 0, 0, 0, 1, created_at FROM shares
                UNION ALL SELECT author_key, 0, 0, 0, 0, created_at FROM blocked_authors
+               UNION ALL SELECT author_key, 0, 0, 0, 0, created_at FROM unlimited_authors
            ) GROUP BY author_key ORDER BY last DESC"""
     ).fetchall()
     wanted = (query or "").strip().lower()
@@ -90,18 +96,21 @@ def authors(connection: sqlite3.Connection, blocked_only: bool = False, query: s
         key = row["author_key"]
         if blocked_only and key not in blocked:
             continue
+        if unlimited_only and key not in unlimited:
+            continue
         if wanted and not key.startswith(wanted):
             continue
-        items.append({"author": key[:SHORT], "blocked": key in blocked, "blockedAt": blocked.get(key), "tracks": row["tracks"], "proposals": row["proposals"],
+        items.append({"author": key[:SHORT], "blocked": key in blocked, "blockedAt": blocked.get(key), "unlimited": key in unlimited, "tracks": row["tracks"], "proposals": row["proposals"],
                       "feedback": row["feedback"], "shares": row["shares"], "lastAt": row["last"]})
     # Blocked ones first, so that the list is the list of the blocked when there are some.
     items.sort(key=lambda item: (not item["blocked"],))
-    return {"authors": items[:AUTHOR_LIMIT], "total": len(items), "blocked": len(blocked)}
+    return {"authors": items[:AUTHOR_LIMIT], "total": len(items), "blocked": len(blocked), "unlimited": len(unlimited)}
 
 
 def author_detail(connection: sqlite3.Connection, author: str, canyon_name: Callable[[int], str]) -> dict[str, Any]:
     key = resolve(connection, author)
     row = connection.execute("SELECT created_at FROM blocked_authors WHERE author_key = ?", (key,)).fetchone()
+    lifted = connection.execute("SELECT created_at FROM unlimited_authors WHERE author_key = ?", (key,)).fetchone()
     tracks = connection.execute(
         "SELECT id, canyon_id, role, created_at, length_m FROM tracks WHERE author_key = ? ORDER BY created_at DESC LIMIT 100", (key,)
     ).fetchall()
@@ -148,6 +157,8 @@ def author_detail(connection: sqlite3.Connection, author: str, canyon_name: Call
         "author": key[:SHORT],
         "blocked": row is not None,
         "blockedAt": row[0] if row else None,
+        "unlimited": lifted is not None,
+        "unlimitedAt": lifted[0] if lifted else None,
         "tracks": [{"id": t["id"], "canyonId": t["canyon_id"], "canyonName": canyon_name(t["canyon_id"]), "role": t["role"], "createdAt": t["created_at"], "lengthM": t["length_m"]} for t in tracks],
         "proposals": [{"id": p["id"], "kind": p["kind"], "canyonId": p["canyon_id"], "name": proposal_name(p["content"]), "status": p["status"], "reason": p["reason"], "createdAt": p["created_at"]} for p in proposals],
         "feedback": [{"id": m["id"], "kind": m["kind"], "status": m["status"], "createdAt": m["created_at"], "excerpt": m["excerpt"]} for m in messages],
@@ -167,6 +178,7 @@ def block(connection: sqlite3.Connection, author: str) -> dict[str, int]:
     connection.execute("BEGIN IMMEDIATE")
     try:
         connection.execute("INSERT OR IGNORE INTO blocked_authors(author_key, created_at) VALUES (?, ?)", (key, now))
+        connection.execute("DELETE FROM unlimited_authors WHERE author_key = ?", (key,))
         rejected = connection.execute(
             "UPDATE canyon_proposals SET status = 'REJECTED', decided_at = ?, reason = 'BLOCKED' WHERE author_key = ? AND status = 'PENDING'", (now, key)
         ).rowcount
@@ -183,6 +195,17 @@ def block(connection: sqlite3.Connection, author: str) -> dict[str, int]:
 def unblock(connection: sqlite3.Connection, author: str) -> bool:
     key = resolve(connection, author)
     return connection.execute("DELETE FROM blocked_authors WHERE author_key = ?", (key,)).rowcount > 0
+
+
+def set_unlimited(connection: sqlite3.Connection, author: str, unlimited: bool) -> bool:
+    """Lets [author] send tracks without a daily limit (or takes it back). A blocked author cannot be
+    let through: unblock it first. True when something changed."""
+    key = resolve(connection, author)
+    if not unlimited:
+        return connection.execute("DELETE FROM unlimited_authors WHERE author_key = ?", (key,)).rowcount > 0
+    if connection.execute("SELECT 1 FROM blocked_authors WHERE author_key = ?", (key,)).fetchone():
+        raise ModerationError("BLOCKED", 409)
+    return connection.execute("INSERT OR IGNORE INTO unlimited_authors(author_key, created_at) VALUES (?, ?)", (key, _iso(time.time()))).rowcount > 0
 
 
 # Shared links

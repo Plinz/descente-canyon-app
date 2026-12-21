@@ -155,6 +155,13 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (day, route)
     )
     """,
+    # 7: installations let through without a limit on the tracks they send (set from the admin tool)
+    """
+    CREATE TABLE unlimited_authors (
+        author_key TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL
+    )
+    """,
 ]
 
 

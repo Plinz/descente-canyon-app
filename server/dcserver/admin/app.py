@@ -43,9 +43,10 @@ catalog within ten minutes.
     POST /admin/api/feedback/{id}                       {"status"?, "reply"?}: the author sees both in the app
     DELETE /admin/api/feedback/{id}
     POST /admin/api/feedback/{id}/block | /unblock      the installation that sent it (its proposals too)
-    GET  /admin/api/authors?blocked=1&q=                installations that contributed, blocked first
+    GET  /admin/api/authors?blocked=1&unlimited=1&q=    installations that contributed, blocked first
     GET  /admin/api/authors/{author}                    everything one installation did, its quotas
     POST /admin/api/authors/{author}/block | /unblock   refuses its later contributions of every kind
+    POST /admin/api/authors/{author}/unlimited | /limited  lifts (or restores) the daily limits on the tracks it sends
     GET  /admin/api/shares                              links shared from the app
     GET  /admin/api/shares/{code}                       one link with what it carries
     DELETE /admin/api/shares/{code}                     takedown
@@ -624,8 +625,8 @@ def create_admin_app(
         return run
 
     @app.get(API + "/authors")
-    async def author_list(blocked: bool = False, q: str = "") -> Response:
-        return ok(await run_in_threadpool(locked(moderation.authors, blocked, q)))
+    async def author_list(blocked: bool = False, q: str = "", unlimited: bool = False) -> Response:
+        return ok(await run_in_threadpool(locked(moderation.authors, blocked, q, unlimited)))
 
     @app.get(API + "/authors/{author}")
     async def author_one(author: str) -> Response:
@@ -638,6 +639,14 @@ def create_admin_app(
     @app.post(API + "/authors/{author}/unblock")
     async def author_unblock(author: str) -> Response:
         return ok({"unblocked": await run_in_threadpool(locked(moderation.unblock, author))})
+
+    @app.post(API + "/authors/{author}/unlimited")
+    async def author_unlimited(author: str) -> Response:
+        return ok({"unlimited": await run_in_threadpool(locked(moderation.set_unlimited, author, True))})
+
+    @app.post(API + "/authors/{author}/limited")
+    async def author_limited(author: str) -> Response:
+        return ok({"limited": await run_in_threadpool(locked(moderation.set_unlimited, author, False))})
 
     @app.get(API + "/shares")
     async def share_list() -> Response:

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dcserver.api import create_app
+from dcserver.ratelimit import DEFAULT_QUOTAS
 from dcserver.tracks.canyons import CanyonReference
 from dcserver.tracks.service import TrackService
 
@@ -163,7 +164,8 @@ def test_only_the_author_deletes(client):
 
 def test_daily_upload_quota_per_installation(client, clock):
     key = new_install_key()
-    for i in range(5):
+    limit = DEFAULT_QUOTAS["upload:key"].limit
+    for i in range(limit):
         assert upload(client, key, points=walk(start_lon=6.0 + i * 0.0003, wiggle=0.0002)).status_code == 201
     response = upload(client, key, points=walk(start_lon=6.002, wiggle=0.0002))
     assert (response.status_code, response.json()) == (429, {"error": "RATE_LIMITED"})
