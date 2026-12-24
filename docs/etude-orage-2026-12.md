@@ -86,7 +86,18 @@ Limites documentées par Android :
 - **App peu ouverte** : WorkManager est limité à 10 min de travail par 4 h, 12 h ou 24 h selon l'usage.
 - **Sans réseau, rien n'arrive.** Dans un canyon encaissé, aucune alerte n'est donc promise.
 
-Mesure sur émulateur : voir la fin du document. Conséquence : le rappel utile est celui d'**avant le départ**.
+Mesure sur émulateur, veille profonde forcée, tâche et alarme prévues toutes les 15 min :
+
+| Essai | WorkManager | Alarme exacte |
+| --- | --- | --- |
+| 35 min, sans alarme (autorisation absente) | Aucun passage ; parti moins d'une minute après la sortie de veille | Non posée |
+| 32 min, avec alarme | Deux passages, 1,6 s après chaque alarme | Deux sur deux à l'heure, réseau disponible |
+
+WorkManager seul n'est donc pas passé. Dans le second essai, c'est sans doute l'alarme qui lui a ouvert la voie :
+Android lève les limites de l'app quelques secondes quand elle sonne. Un vrai téléphone peut être plus strict selon
+la marque, et l'autorisation « Alarmes et rappels » peut manquer : il faut alors garder WorkManager en repli.
+
+Conséquence : le rappel utile est celui d'**avant le départ**.
 L'app sait déjà poser des alarmes exactes pour les heures de retour ; une relecture 2 h avant le départ peut
 s'appuyer dessus au lieu de WorkManager.
 
