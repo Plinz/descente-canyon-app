@@ -109,19 +109,19 @@ d'entraînement, pour un coût négligeable.
 
 | Source (J = aujourd'hui + h) | Connue jusqu'à | Features calculées au |
 | --- | --- | --- |
-| Reports du canyon (liste du site, complétée par la grille) | aujourd'hui − 1 | J − h (depuis la v8) |
-| Reports des voisins (grille du site) | aujourd'hui − 1 | J − h |
+| Reports du canyon (liste du site, complétée par la grille) | aujourd'hui − 1 pour J0, aujourd'hui pour la suite | J − max(h − 1, 0) |
+| Reports des voisins (grille du site) | aujourd'hui − 1 pour J0, aujourd'hui pour la suite | J − max(h − 1, 0) |
 | Pluviomètres, fichiers quotidiens | aujourd'hui − 2 | J − h − 1 |
 | Postes automatiques (horaire FR, MeteoSwiss) | aujourd'hui − 1 | J − h |
 
-### Deux modèles : aujourd'hui et J+1/J+2
+### Trois modèles : aujourd'hui, J+1/J+2 et J+3/J+4
 
 Le matin du jour J, l'app connaît les reports et les pluviomètres jusqu'à J-1. Pour J+1 et J+2, il
 lui manque 1 ou 2 jours. Un modèle unique, entraîné avec l'information complète, se dégrade quand
 elle manque : à J+2, il devient moins bon que la v3. Une augmentation de données « horizon »
 réparait J+1/J+2, mais coûtait significativement à J0 (+0,00035 de RPS).
 
-L'app embarque donc deux modèles qui partagent le même contrat de features :
+Trois modèles (calculés par le serveur) partagent donc le même contrat de features :
 
 * `model.trees` + `model.mlp` (J0) : information jusqu'à J-1 ;
 * `model_horizon.trees` + `model_horizon.mlp` (J+1, J+2) : reports (du canyon et des voisins) et
@@ -131,6 +131,14 @@ L'app embarque donc deux modèles qui partagent le même contrat de features :
   ceux du jour même (rarement publiés le matin) et, pour J+2, ceux du lendemain. Un report de la
   veille du jour cible est le cas de 15 % des reports de test, les mieux prédits (RPS 0,026 contre
   0,042) : l'évaluation J+1/J+2 était optimiste.
+* `model_later.trees` + `model_later.mlp` (J+3, J+4, décembre 2026) : la même recette avec des
+  décalages de 3 et 4 jours. La moitié des lignes d'entraînement ont un jour de reports de plus,
+  comme l'après-midi et le soir quand ceux du jour sont arrivés.
+
+Depuis décembre 2026, les **reports du jour même** comptent pour les jours suivants : le décalage des
+reports est `max(h − 1, 0)` (`runtime_reference.report_lag`), celui des pluviomètres et des stations
+de rivière reste `h`. Aujourd'hui (J0) n'en tient pas compte : un report du jour est la réponse, pas
+une entrée. Le modèle J+1/J+2 n'a pas été réentraîné pour cela.
 
 Depuis la v7, chacun est la moyenne à parts égales d'un CatBoost (`*.trees`) et d'un petit réseau
 de neurones (`*.mlp`, 3 graines) entraînés sur les mêmes lignes ; voir « LSTM pour l'état
@@ -283,6 +291,23 @@ Nouvelle-Zélande (sondée le 09/12 : seuls 6 serveurs Hilltop de conseils régi
 s'arrête en 2024, Marlborough n'a qu'un pluviomètre vivant près de 2 canyons, Canterbury et la côte
 ouest refusent l'accès ; rien branché), et les pays sans réseau ouvert (Oman, Turquie, Jordanie, Maroc,
 Dominique, Cap-Vert, Chili, Népal). La NOAA (GHCN-Daily) a une à deux semaines de retard : inutilisable.
+
+### Troisième modèle J+3/J+4 et reports du jour (23/12/2026)
+
+Walk-forward sur les trois périodes (36 265 reports, jeu de données v14e, réanalyse comme météo). Les
+modèles J0 et J+1/J+2 de la v14 sont inchangés.
+
+| | Niveau exact | À un niveau près | RPS | Dernier débit signalé gardé tel quel (exact) |
+| --- | ---: | ---: | ---: | ---: |
+| J+1, reports d'aujourd'hui ignorés → lus | 75,3 → 75,5 % | 97,9 → 97,9 % | 0,0382 → 0,0379 | |
+| J+2, reports d'aujourd'hui ignorés → lus | 75,1 → 75,2 % | 97,9 → 97,9 % | 0,0388 → 0,0387 | |
+| J+3 | 75,2 % | 97,8 % | 0,0394 | 65,0 % |
+| J+4 | 75,0 % | 97,8 % | 0,0396 | 64,4 % |
+
+Pour les 5 475 cas où le canyon lui-même a un report aujourd'hui, J+1 passe de 81,7 à 83,3 % exact.
+La réanalyse flatte les jours lointains : avec les prévisions vraiment publiées 3 et 4 jours avant
+(IFS archivé, 60 mailles les plus parcourues, 2025-2026), l'exactitude passe de 78,4 % à J0 à 76,7 %
+(J+3) et 75,9 % (J+4).
 
 ### v13 (07/12/2026) : plus de stations (France élargie, La Réunion, Suisse) et la pluie du Piémont
 
@@ -633,6 +658,8 @@ stationnement…), auxquels le modèle donnait à raison une probabilité quasi 
   (`safety_first`) ;
 * modèle J+1/J+2 (v8) : τ = 0,54 / 0,55 / 0,30 / 0,26 / 0,28 ; risque « Fort » si
   P(≥ GROS) ≥ 0,31 (`balanced`), 0,65 (`prudent`), 0,06 (`safety_first`) ;
+* modèle J+3/J+4 (décembre 2026) : τ = 0,57 / 0,56 / 0,27 / 0,24 / 0,25 ; risque « Fort » si
+  P(≥ GROS) ≥ 0,27 (`balanced`), 0,64 (`prudent`), 0,07 (`safety_first`) ;
 * confiance affichée : probabilité que le débit soit dans ce qui est affiché (le niveau, ou la
   fourchette quand le niveau a moins de 0,6), « élevée » à partir de 0,85, « moyenne » à partir de
   0,70. Cette probabilité est calibrée (±2 points par tranche ; canyons sans report depuis plus

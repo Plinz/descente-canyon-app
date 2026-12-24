@@ -45,6 +45,7 @@ import fr.descentecanyon.app.domain.model.ORDINAL_DEBIT_LEVELS
 import fr.descentecanyon.app.domain.model.SearchCriteria
 import fr.descentecanyon.app.domain.model.SearchSortField
 import fr.descentecanyon.app.domain.model.ZoneCountry
+import fr.descentecanyon.app.ui.common.estimateDayLabel
 import fr.descentecanyon.app.ui.components.CotationGuideDialog
 import fr.descentecanyon.app.ui.components.debitLevelShortLabel
 import fr.descentecanyon.app.ui.components.debitRangeWord
@@ -252,8 +253,8 @@ data class SearchFiltersSheetState(
 )
 
 /**
- * The flow estimate of a day, from one level to another: today or one of the next two days, or the day of a
- * stay (estimated only up to the day after tomorrow).
+ * The flow estimate of a day, from one level to another: today or one of the next days, or the day of a stay
+ * (estimated only up to [LAST_ESTIMATED_DAY] days ahead).
  */
 @Composable
 private fun PredictedFlowSection(
@@ -268,11 +269,11 @@ private fun PredictedFlowSection(
         if (offset != null) {
             CompactTouchTargets {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ESTIMATE_DAY_LABELS.forEachIndexed { index, label ->
+                    ESTIMATE_DAY_OFFSETS.forEach { index ->
                         FilterChip(
                             selected = offset == index,
                             onClick = { onDaySelected(index) },
-                            label = { Text(stringResource(label)) },
+                            label = { Text(estimateDayLabel(index, day.date.plusDays((index - offset).toLong()))) },
                             modifier = Modifier.testTag(TestTags.searchFlowDay(index)),
                         )
                     }
@@ -310,8 +311,6 @@ private fun PredictedFlowSection(
         )
     }
 }
-
-private val ESTIMATE_DAY_LABELS = listOf(R.string.prediction_today, R.string.prediction_tomorrow, R.string.prediction_day_after_tomorrow)
 
 /** A cotation from 1 to [highest]. */
 @Composable

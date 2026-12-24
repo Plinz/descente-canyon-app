@@ -154,7 +154,7 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     # Two canyons share a cell: two windows filled, two forecasts.
     assert weather["cells"] == 2 and weather["cellsComplete"] == 2
     assert weather["archiveFill"] == 2 and weather["forecast"] == 2
-    assert weather["callsToday"] == pytest.approx(3 + 2 * 400 / 14 + 2 * 18 / 14, abs=0.06)
+    assert weather["callsToday"] == pytest.approx(3 + 2 * 400 / 14 + 2 * 20 / 14, abs=0.06)
     assert report["debitPages"]["read"] == 3 and len(pages) == 3
     assert report["estimated"] == 3
     assert report["riverGauges"]["gauges"] > 0 and not report["riverGauges"]["errors"]
@@ -169,24 +169,27 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     canyon = published["canyons"]["23222"]
     assert canyon["src"] == "WATERSHED_CENTER" and canyon["tz"] == "Europe/Paris"
     assert published["canyons"]["2268"]["src"] == "ENTRY"
-    assert [day[0] for day in canyon["days"]] == ["2026-11-25", "2026-11-26", "2026-11-27"]
-    for day in canyon["days"]:
+    assert [day[:2] for day in canyon["days"]] == [["2026-11-25", 0], ["2026-11-26", 1], ["2026-11-27", 2]]
+    # Apart: the apps up to 3.7.1 would call them "the day after tomorrow".
+    assert [day[:2] for day in canyon["later"]] == [["2026-11-28", 3], ["2026-11-29", 4]]
+    for day in canyon["days"] + canyon["later"]:
         assert sum(day[2]) == pytest.approx(1.0, abs=1e-3)
         assert 0 <= day[3] <= 5
     assert {"histDaysSinceLast", "wPrecip3d", "mfCount"} <= set(canyon["basis"])
-    assert published["liveCheck"]["byHorizon"][0]["horizon"] == 0
+    assert [h["horizon"] for h in published["liveCheck"]["byHorizon"]] == [0, 1, 2]
+    assert [h["horizon"] for h in published["liveCheck"]["laterByHorizon"]] == [3, 4]
 
     # The journal keeps every estimate (morning slot) with the feature values the model read.
     journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
     rows = journal.execute("SELECT canyon_id, horizon, slot, shadow, probabilities FROM estimate").fetchall()
-    assert len(rows) == 9 and {r[2] for r in rows} == {1} and {r[3] for r in rows} == {0}
+    assert len(rows) == 15 and {r[2] for r in rows} == {1} and {r[3] for r in rows} == {0}
     first = next(r for r in rows if r[0] == 23222 and r[1] == 0)
     assert JL.unpack_probabilities(first[4]) == pytest.approx(canyon["days"][0][2], abs=1e-4)
     values = [JL.unpack_features(v) for (v,) in journal.execute("SELECT vals FROM features")]
     names = json.loads((REPO / "modele_statistique/feature_spec.json").read_text())["features"]
-    assert len(values) == 9 and all(len(v) == len(names) for v in values)
+    assert len(values) == 15 and all(len(v) == len(names) for v in values)
     journal.close()
-    assert report["journal"]["pending"] == 9 and report["journal"]["kept"] == 0
+    assert report["journal"]["pending"] == 15 and report["journal"]["kept"] == 0
     assert "shadow" not in report
 
     # The canyons of one cell get the cell's rain and their own temperature.
@@ -206,7 +209,7 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert fake.calls == []
     assert again["weather"]["forecast"] == 0 and again["weather"]["archiveRefresh"] == 0
     # Same slot: the first estimate stays.
-    assert again["journal"]["pending"] == 9
+    assert again["journal"]["pending"] == 15
 
 
 @pytest.mark.slow
@@ -255,11 +258,12 @@ def test_the_shadow_model_is_recorded_on_the_same_inputs_and_never_published(job
     # A shadow model: the published one without its network (trees only).
     shadow_dir = tmp_path / "shadow"
     shadow_dir.mkdir()
-    for name in ("model.trees", "model_horizon.trees"):
+    for name in ("model.trees", "model_horizon.trees", "model_later.trees"):
         (shadow_dir / name).write_bytes((REPO / "modele_statistique" / name).read_bytes())
     thresholds = json.loads((REPO / "modele_statistique/thresholds.json").read_text())
     thresholds.pop("network")
     thresholds["horizonModel"].pop("network")
+    thresholds["laterModel"].pop("network")
     (shadow_dir / "thresholds.json").write_text(json.dumps(thresholds))
     settings = replace(job_settings, shadow_model_dir=shadow_dir)
     report = J.run(settings, sources=sources(FakeOpenMeteo(), [], clock=lambda: NOW + 6 * 3600))
@@ -275,9 +279,9 @@ def test_the_shadow_model_is_recorded_on_the_same_inputs_and_never_published(job
     trees = {(c, h): JL.unpack_probabilities(b) for c, h, b in journal.execute("SELECT canyon_id, horizon, probabilities FROM estimate WHERE slot = 2 AND shadow = 1")}
     features = journal.execute("SELECT COUNT(*) FROM features WHERE slot = 2").fetchone()[0]
     journal.close()
-    assert dict(noon) == {0: 9, 1: 9}
+    assert dict(noon) == {0: 15, 1: 15}
     # Features of the published model only.
-    assert features == 9
+    assert features == 15
     assert set(main) == set(trees) and any(abs(main[k] - trees[k]).max() > 1e-4 for k in main)
     # The published file holds the published model's estimates.
     day0 = published["canyons"]["23222"]["days"][0]
@@ -403,8 +407,45 @@ def test_a_new_report_is_estimated_again_within_the_quarter_of_an_hour(job_setti
     assert again["newReports"] == 0 and again["published"] is False
     # The journal keeps the estimates of the full runs only.
     journal = sqlite3.connect(job_settings.data_dir / "predictions" / JL.PENDING)
-    assert journal.execute("SELECT COUNT(*) FROM estimate").fetchone()[0] == 9
+    assert journal.execute("SELECT COUNT(*) FROM estimate").fetchone()[0] == 15
     journal.close()
+
+
+@pytest.mark.slow
+def test_a_report_of_today_changes_the_days_after_but_not_today(job_settings, public_key, monkeypatch):
+    J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    before = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))["canyons"]["2268"]
+
+    today = W.epoch_day(date(2026, 11, 25))
+    original = J.RP.parse_grid
+    monkeypatch.setattr(J.RP, "parse_grid", lambda html: original(html) + [(2268, today, 5)])
+    J.run_reports(job_settings, sources=sources(FakeOpenMeteo(), [], clock=lambda: NOW + 9 * 3600))
+
+    payload = manifest.read_published_payload(job_settings.v1_dir, public_key)["predictions"]
+    after = json.loads(gzip.decompress((job_settings.v1_dir / payload["path"]).read_bytes()))["canyons"]["2268"]
+    assert after["days"][0][2] == before["days"][0][2]
+    # A flood seen today: more water expected tomorrow.
+    assert after["days"][1][4] > before["days"][1][4]
+
+
+@pytest.mark.slow
+def test_the_rivers_are_published_apart_once_an_hour(job_settings, public_key):
+    J.run(job_settings, sources=sources(FakeOpenMeteo(), [], hubeau=FakeHubEau(litres=1500.0)))
+    first = manifest.read_published_payload(job_settings.v1_dir, public_key)
+    rivers = json.loads(gzip.decompress((job_settings.v1_dir / first["rivers"]["path"]).read_bytes()))
+    assert first["rivers"]["schemaVersion"] == 1 and rivers["gauges"]["W2335210"] == [int(NOW), 1.5, 1.5]
+
+    # A quarter of an hour's run an hour later: the flow of the river has risen, the estimates stay.
+    later = NOW + 3600
+    report = J.run_reports(job_settings, sources=sources(FakeOpenMeteo(), [], clock=lambda: later, hubeau=FakeHubEau(litres=4000.0)))
+    assert report["rivers"]["gauges"] > 0 and not report["rivers"]["read"]["hubeau"]["errors"]
+    second = manifest.read_published_payload(job_settings.v1_dir, public_key)
+    rivers = json.loads(gzip.decompress((job_settings.v1_dir / second["rivers"]["path"]).read_bytes()))
+    assert rivers["gauges"]["W2335210"][1] == 4.0
+    assert second["predictions"]["path"] == first["predictions"]["path"]
+    # Read a moment ago: the next run leaves them.
+    assert J.run_reports(job_settings, sources=sources(FakeOpenMeteo(), [], clock=lambda: later + 900)).get("rivers") is None
 
 
 @pytest.mark.slow

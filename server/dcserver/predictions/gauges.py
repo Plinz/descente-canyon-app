@@ -227,12 +227,14 @@ class GaugeTables:
         complete: Callable[[dict], bool],
         carry: Callable[[dict], dict] = lambda table: table,
         settled: Callable[[str | None], bool] = lambda modified: True,
+        merge: Callable[[dict, dict], dict] = lambda kept, read: read,
     ) -> dict:
         """The table of [key] for [today]. [fetch](url, lastModified) downloads it (conditionally
         when the url is the one kept); [complete] says whether it holds the day the features read;
         [carry] is what an older day's table is worth today when its file has not changed;
         [settled] says from its Last-Modified whether the file is today's publication: until it is,
-        a complete copy is still asked again, as that publication also fills in late gauges."""
+        a complete copy is still asked again, as that publication also fills in late gauges;
+        [merge] gives the table to keep from the kept one and the one just read."""
         if (key, today) in self._memory:
             return self._memory[(key, today)]
         path = self.directory / f"{key}_{today.isoformat()}.json"
@@ -259,7 +261,8 @@ class GaugeTables:
             if fetched is NOT_MODIFIED:
                 self.not_modified += 1
             elif fetched is not None:
-                entry["table"], entry["url"], entry["lastModified"] = fetched
+                table, entry["url"], entry["lastModified"] = fetched
+                entry["table"] = merge(entry["table"], table)
             entry["checkedAt"] = now
             self._save(key, path, entry)
         if not complete(entry["table"]):
@@ -287,7 +290,8 @@ class GaugeTables:
     def _gz_table(
         self, url_template: str, dept: str, today: date, parse: Callable[[Iterable[str]], dict]
     ) -> Callable[[str | None, str | None], Fetched]:
-        spans = ((today.year - 1, today.year), (today.year, today.year + 1))
+        # The files are renamed in January, some days after the new year: until then, the old name.
+        spans = ((today.year - 1, today.year), (today.year, today.year + 1), (today.year - 2, today.year - 1))
         urls = [url_template.format(dept=dept, first=first, last=last) for first, last in spans]
 
         def fetch(known_url: str | None, since: str | None) -> Fetched:
@@ -340,7 +344,14 @@ class GaugeTables:
             return table, url, last_modified(response)
 
         yesterday = str(epoch_day(today) - 1)
-        return {int(d): v for d, v in self._cached(code, today, fetch, lambda table: yesterday in table).items()}
+        first_kept = epoch_day(today) - KEEP_DAYS
+
+        def merge(kept: dict, read: dict) -> dict:
+            # The file starts again every 1 January: the last weeks of the year before come from the copy.
+            return {day: mm for day, mm in {**kept, **read}.items() if int(day) >= first_kept}
+
+        table = self._cached(code, today, fetch, lambda table: yesterday in table, merge=merge)
+        return {int(d): v for d, v in table.items()}
 
     def rain_for(
         self, codes: list[str], today: date, local_day: Callable[[list[str]], dict[str, dict[int, float]]] | None = None,

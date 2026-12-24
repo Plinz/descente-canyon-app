@@ -54,6 +54,7 @@ import fr.descentecanyon.app.domain.model.FlowRegulation
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.PredictionConfidence
+import fr.descentecanyon.app.ui.common.estimateDayLabel
 import fr.descentecanyon.app.ui.components.debitLevelShortLabel
 import fr.descentecanyon.app.ui.components.debitRangeLabel
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -274,7 +275,7 @@ private fun PredictionSummaryLine(predictions: CanyonDebitPredictions?, isLoadin
     ) {
         predictions.predictions.take(SUMMARY_DAYS).forEach { prediction ->
             PredictionCompactTile(
-                label = predictionDayLabel(prediction.horizonDays),
+                label = estimateDayLabel(prediction.horizonDays, prediction.date),
                 value = predictionSummaryValue(prediction),
                 level = prediction.shownColorLevel(),
                 fallbackColor = levelColor(prediction.level),
@@ -284,16 +285,15 @@ private fun PredictionSummaryLine(predictions: CanyonDebitPredictions?, isLoadin
             )
         }
     }
+    // Three tiles fit the width of a phone: the days after are in the details.
+    predictions.predictions.drop(SUMMARY_DAYS).lastOrNull()?.let { last ->
+        Text(
+            text = stringResource(R.string.prediction_until_day, dayName(last.date)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
-
-@Composable
-private fun predictionDayLabel(horizonDays: Int): String = stringResource(
-    when (horizonDays) {
-        0 -> R.string.prediction_today
-        1 -> R.string.prediction_tomorrow
-        else -> R.string.prediction_day_after_tomorrow
-    },
-)
 
 private const val SUMMARY_DAYS = 3
 
@@ -395,7 +395,7 @@ private fun PredictionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = predictionDayLabel(prediction.horizonDays),
+                text = estimateDayLabel(prediction.horizonDays, prediction.date),
                 style = MaterialTheme.typography.titleSmall,
             )
             PredictionValue(prediction = prediction, modifier = Modifier.weight(1f))

@@ -32,9 +32,8 @@ LATEST_HOURS = 30
 def refresh(store: RiverGauges, net: Net, now: float) -> dict[str, Any]:
     stations = store.stations_of(PROVIDER)
     errors: list[str] = []
-    code_of = {code.removeprefix(PREFIX): code for code in stations if code.removeprefix(PREFIX).isdigit()}
-    listed = ",".join(f"'{sensor}'" for sensor in sorted(code_of))
-    where = f"idsensore in ({listed}) AND stato = 'VA' AND valore >= 0 AND data >= "
+    code_of = _sensors(stations)
+    where = _where(code_of)
     today = epoch_day(datetime.fromtimestamp(now, ZONE).date())
     starts = store.start_days(stations, PROVIDER)
     first = max(today - MAX_DAYS, min(today - USUAL_DAYS, min(starts.values())))
@@ -51,13 +50,33 @@ def refresh(store: RiverGauges, net: Net, now: float) -> dict[str, Any]:
         errors.append(f"daily: {error!r}"[:200])
     latest = 0
     try:
-        since = datetime.fromtimestamp(now - LATEST_HOURS * 3600, ZONE)
-        rows = net.get_json(API, {"$select": "idsensore, data, valore", "$where": f"{where}'{since:%Y-%m-%dT%H:%M:%S}'", "$limit": 50000})
-        latest = _put_latest(store, code_of, rows)
+        latest = _read_latest(store, net, code_of, now)
     except Exception as error:  # noqa: BLE001
         errors.append(f"latest: {error!r}"[:200])
     return {"gauges": len(stations), "calls": net.calls - calls, "latest": latest,
             "withYesterday": store.with_value(today - 1, PROVIDER), "errors": errors}
+
+
+def refresh_latest(store: RiverGauges, net: Net, now: float) -> dict[str, Any]:
+    """The latest values and the change over 24 hours only (``live_rivers.py``)."""
+    stations = store.stations_of(PROVIDER)
+    latest = _read_latest(store, net, _sensors(stations), now)
+    return {"gauges": len(stations), "calls": 1, "latest": latest, "errors": []}
+
+
+def _sensors(stations: dict[str, dict]) -> dict[str, str]:
+    return {code.removeprefix(PREFIX): code for code in stations if code.removeprefix(PREFIX).isdigit()}
+
+
+def _where(code_of: dict[str, str]) -> str:
+    listed = ",".join(f"'{sensor}'" for sensor in sorted(code_of))
+    return f"idsensore in ({listed}) AND stato = 'VA' AND valore >= 0 AND data >= "
+
+
+def _read_latest(store: RiverGauges, net: Net, code_of: dict[str, str], now: float) -> int:
+    since = datetime.fromtimestamp(now - LATEST_HOURS * 3600, ZONE)
+    rows = net.get_json(API, {"$select": "idsensore, data, valore", "$where": f"{_where(code_of)}'{since:%Y-%m-%dT%H:%M:%S}'", "$limit": 50000})
+    return _put_latest(store, code_of, rows)
 
 
 def _put_days(store: RiverGauges, code_of: dict[str, str], starts: dict[str, int], today: int, rows: list[dict]) -> None:

@@ -19,7 +19,9 @@ Payload (schema 1):
       "catalogIndex": {"schemaVersion": 4, "identityHash": "...", "dataVersion": "...",
                        "path": "files/<sha256>.json.gz", "sha256": "...", "size": 0},
       "predictions": {"schemaVersion": 1, "dataVersion": "...", "path": "files/<sha256>.json.gz",
-                      "sha256": "...", "size": 0}
+                      "sha256": "...", "size": 0},
+      "rivers": {"schemaVersion": 1, "dataVersion": "...", "path": "files/<sha256>.json.gz",
+                 "sha256": "...", "size": 0}   # latest flows, every hour (predictions/live_rivers.py)
     }
 The catalog index (gzipped JSON) lists the hash and reading time of every canyon's bundle
 (catalog/bundles/<hash>.json.gz): the app downloads only the bundles it lacks and applies them at
@@ -161,7 +163,7 @@ def read_published_payload(v1_dir: Path, public_b64: str) -> dict[str, Any]:
 
 def referenced_files(state: dict[str, Any]) -> set[str]:
     paths = {entry["path"] for entry in state.get("catalogs", [])}
-    for key in ("catalogIndex", "predictions"):
+    for key in ("catalogIndex", "predictions", "rivers"):
         if state.get(key):
             paths.add(state[key]["path"])
     return paths

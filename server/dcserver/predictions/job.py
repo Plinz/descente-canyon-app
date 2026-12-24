@@ -6,7 +6,7 @@ Each run:
 2. refreshes the forecasts (and the recent archive) of the grid cells already usable;
 3. reads the rain gauges near the canyons (Météo-France daily and hourly files, MeteoSwiss), once a
    day for all of them;
-4. estimates J0, J+1 and J+2 of every canyon whose window is complete, with the app's model and
+4. estimates today and the four next days (J0 to J+4) of every canyon whose window is complete, with the app's model and
    feature path (and the shadow model of modele_statistique/shadow/ when there is one, recorded
    but not published), and records them in the journal (journal.py) to check them against the
    reports that come in (live check, published with the estimates);
@@ -49,6 +49,7 @@ from . import bafu as BAFU
 from . import catch_up as CU
 from . import gauges as G
 from . import health as H
+from . import live_rivers as LR
 from . import reports as RP
 from . import river_gauges as RGS
 from . import saih as SAIH
@@ -56,7 +57,7 @@ from . import rain_store as RS
 from . import saih_rain as SR
 from . import weather as W
 from .journal import Journal, Logged
-from .model import ASSETS_DIR, DEBIT_MODEL_DIR, CanyonInputs, ModelRunner, weather_target
+from .model import ASSETS_DIR, DEBIT_MODEL_DIR, NEAR_HORIZON, CanyonInputs, ModelRunner, weather_target
 from .net import Net
 
 SCHEMA = 1
@@ -257,6 +258,13 @@ def _run_locked(settings: Settings, *, publish: bool, ids: list[int] | None, sou
         if not context.partial:
             _write_health(context, catalog, today_utc, full=True)
         report["estimated"] = len(entries)
+        if publish and context.gauges is not None and not context.partial:
+            # The flows just read, so that the hourly file is never older than the estimates.
+            try:
+                LR.read(work_dir, now)
+                _publish_rivers(settings, context.gauges, sources.clock(), {})
+            except Exception as error:  # noqa: BLE001 - the estimates are out
+                report["riversError"] = repr(error)[:300]
         store.prune(today_utc)
         if not entries:
             report["unpublished"] = "NO_ESTIMATE"
@@ -421,6 +429,7 @@ def run_reports(settings: Settings, *, sources: Sources | None = None) -> dict[s
     try:
         with _job_lock(settings.data_dir / "predictions.lock"):
             report.update(_reports_locked(settings, sources))
+            report["rivers"] = _live_rivers(settings, sources)
     except JobAborted as exc:
         report.update({"aborted": exc.reason, "detail": exc.detail})
     report["finishedAt"] = datetime.fromtimestamp(sources.clock(), timezone.utc).isoformat()
@@ -428,6 +437,35 @@ def run_reports(settings: Settings, *, sources: Sources | None = None) -> dict[s
     # One file, written again each time: four an hour would pile up.
     atomic_write_bytes(settings.reports_dir / REPORTS_REPORT, json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"))
     return report
+
+
+def _live_rivers(settings: Settings, sources: Sources) -> dict[str, Any] | None:
+    """Once an hour, the latest flows of the gauges, published apart (``live_rivers.py``)."""
+    now = sources.clock()
+    work_dir = settings.data_dir / "predictions"
+    if not LR.due(work_dir, now):
+        return None
+    report: dict[str, Any] = {}
+    gauges = _open_gauges(settings, report)
+    if gauges is None:
+        return report
+    try:
+        LR.read(work_dir, now)
+        report["read"] = LR.refresh(gauges, sources.fetch_json, now, saih=SAIH.SaihClient(sources.fetch_json, settings.saih_api_key, sources.sleep),
+                                    bafu=BAFU.BafuClient(sources.post_json), net=sources.net)
+        _publish_rivers(settings, gauges, now, report)
+    except Exception as error:  # noqa: BLE001 - the flows of the estimates stay
+        report["error"] = repr(error)[:300]
+    finally:
+        gauges.close()
+    return report
+
+
+def _publish_rivers(settings: Settings, gauges: RGS.RiverGauges, now: float, report: dict[str, Any]) -> None:
+    payload = LR.payload(gauges, now)
+    if payload["gauges"]:
+        report["gauges"] = len(payload["gauges"])
+        _publish_file(settings, "rivers", LR.SCHEMA, _gzipped(payload), now)
 
 
 def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
@@ -919,6 +957,10 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
     ``own_gauge``: that of the canyon's stream when ``gauge`` is a neighbouring river, for the apps
     that do not show one."""
     past = [day for day, _ in history if day < W.epoch_day(today)]
+
+    def published(e) -> list:
+        return [e.date.isoformat(), e.horizon, [round(p, 4) for p in e.probabilities], e.rank, round(e.score, 4), round(e.high_threshold, 4)]
+
     entry = {
         "tz": timezone_name,
         "src": target[2],
@@ -928,10 +970,9 @@ def entry_of(*, target, timezone_name: str, lookup_source: str, forecast_at: flo
         "wx": int(forecast_at),
         "last": max(past) if past else None,
         "basis": {k: (round(v, 3) if isinstance(v, (int, float)) and math.isfinite(v) else None) for k, v in (basis or {}).items()},
-        "days": [
-            [e.date.isoformat(), e.horizon, [round(p, 4) for p in e.probabilities], e.rank, round(e.score, 4), round(e.high_threshold, 4)]
-            for e in estimates
-        ],
+        "days": [published(e) for e in estimates if e.horizon <= NEAR_HORIZON],
+        # Apart: apps up to 3.7.1 would show these days as "the day after tomorrow".
+        "later": [published(e) for e in estimates if e.horizon > NEAR_HORIZON],
     }
     if gauge is not None:
         entry[_gauge_field(gauge)] = gauge
@@ -964,24 +1005,29 @@ def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], l
 
 
 def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) -> None:
-    generated = iso_utc(now)
+    published = _publish_file(settings, "predictions", SCHEMA, data, now)
+    report.update({"published": True, "file": published["path"], "size": published["size"]})
+    report["publications"] = report.get("publications", 0) + 1
+
+
+def _publish_file(settings: Settings, name: str, schema: int, data: bytes, now: float) -> dict[str, Any]:
+    """Publishes a gzipped JSON as the manifest's entry [name]."""
     with tempfile.TemporaryDirectory(prefix="dc-predictions-", dir=settings.data_dir) as tmp:
-        source = Path(tmp) / "predictions.json.gz"
+        source = Path(tmp) / f"{name}.json.gz"
         source.write_bytes(data)
         with publication_lock(settings.lock_path):
             published = publish_file(settings.v1_dir, source, ".json.gz")
             state = manifest.load_state(settings)
-            state["predictions"] = {
-                "schemaVersion": SCHEMA,
-                "dataVersion": generated,
+            state[name] = {
+                "schemaVersion": schema,
+                "dataVersion": iso_utc(now),
                 "path": published["path"],
                 "sha256": published["sha256"],
                 "size": published["size"],
             }
             manifest.publish(settings, state)
             prune_files(settings.v1_dir, manifest.referenced_files(state))
-    report.update({"published": True, "file": published["path"], "size": published["size"]})
-    report["publications"] = report.get("publications", 0) + 1
+    return published
 
 
 def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict | None, now: float) -> bytes:

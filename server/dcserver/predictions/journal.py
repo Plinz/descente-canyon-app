@@ -39,6 +39,8 @@ LIVE_CHECK_DAYS = 90
 PENDING_DAYS = 30
 """How long an estimate waits for its report: the site's grid shows the reports of the last 16 days."""
 HORIZONS = (0, 1, 2)
+LATER_HORIZONS = (3, 4)
+"""Published apart (``laterByHorizon``): apps up to 3.7.1 would show them as "the day after tomorrow"."""
 LEVEL_COUNT = 6
 HIGH_RANK = 3
 JOURNAL = "journal.sqlite3"
@@ -179,7 +181,7 @@ class Journal:
         """The published live check (LiveCheckDto in the app): the first estimate of each canyon,
         day and horizon of the published models, against the reports of the last LIVE_CHECK_DAYS."""
         first = W.epoch_day(today) - LIVE_CHECK_DAYS
-        totals = {h: dict.fromkeys(("reports", "exact", "withinOne", "highReports", "highCaught", "highShown", "highShownRight"), 0) for h in HORIZONS}
+        totals = {h: dict.fromkeys(("reports", "exact", "withinOne", "highReports", "highCaught", "highShown", "highShownRight"), 0) for h in HORIZONS + LATER_HORIZONS}
         for horizon, rank, level, truth in self.connection.execute(
             """SELECT e.horizon, e.rank, e.level, r.rank FROM main.estimate e
                JOIN main.report r ON r.canyon_id = e.canyon_id AND r.day = e.day
@@ -198,7 +200,8 @@ class Journal:
             stats["highCaught"] += int(truth >= HIGH_RANK and level == "HIGH")
             stats["highShown"] += int(level == "HIGH")
             stats["highShownRight"] += int(level == "HIGH" and truth >= HIGH_RANK)
-        return {"days": LIVE_CHECK_DAYS, "since": W.from_epoch_day(first).isoformat(), "byHorizon": [{"horizon": h, **totals[h]} for h in HORIZONS]}
+        return {"days": LIVE_CHECK_DAYS, "since": W.from_epoch_day(first).isoformat(), "byHorizon": [{"horizon": h, **totals[h]} for h in HORIZONS],
+                "laterByHorizon": [{"horizon": h, **totals[h]} for h in LATER_HORIZONS]}
 
     def score(self, reports_of: Callable[[int], list[tuple[int, int]]], today: date, now: float) -> dict[str, Any]:
         self.update(reports_of, today, now)

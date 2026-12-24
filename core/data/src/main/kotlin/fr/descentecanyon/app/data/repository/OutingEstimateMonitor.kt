@@ -6,19 +6,23 @@ import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonTimeZone
+import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.WeatherRisk
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
+import fr.descentecanyon.app.domain.repository.WeatherRepository
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -48,13 +52,24 @@ data class OutingDamAlert(
     val day: LocalDate,
 )
 
+/** A storm or heavy rain appeared in the forecast at [canyonName] for the day of [outing]. */
+data class OutingWeatherAlert(
+    val outing: PlannedOuting,
+    val canyonId: Int,
+    val canyonName: String,
+    /** Days from today to the outing: 0, 1 or 2. */
+    val horizonDays: Int,
+    val risk: WeatherRisk,
+)
+
 /**
  * Keeps the flow estimates of the planned outings fresh, in the background: the evening before and
  * the morning of an outing, the server's file is read again and kept (the plan shows it offline, in
  * the mountains). When the day of an outing becomes a high-flow risk at one of its canyons, it is
  * told once; the risk falling back re-arms the alert. A forbidden canyon has no estimate, so no such
  * alert. On the day of an outing, the EDF status of the
- * canyons below a dam (Ma Rivière et moi) is read too: the red zone is told the same way.
+ * canyons below a dam (Ma Rivière et moi) is read too: the red zone is told the same way. So are a
+ * storm or heavy rain appearing in the forecast of the day of an outing.
  */
 @Singleton
 class OutingEstimateMonitor @Inject constructor(
@@ -62,6 +77,7 @@ class OutingEstimateMonitor @Inject constructor(
     private val canyonRepository: CanyonRepository,
     private val predictionRepository: DebitPredictionRepository,
     private val edfRepository: EdfPracticabilityRepository,
+    private val weatherRepository: WeatherRepository,
     private val appServer: AppServerRepository,
     private val keyValueDao: KeyValueDao,
     private val connectivityObserver: ConnectivityObserver,
@@ -78,45 +94,24 @@ class OutingEstimateMonitor @Inject constructor(
     suspend fun refresh(): List<OutingFlowAlert> {
         if (!connectivityObserver.isCurrentlyOnline()) return emptyList()
         appServer.refreshIfOlderThan(ESTIMATES_MAX_AGE)
-        val now = clock.instant()
-        val alerts = mutableListOf<OutingFlowAlert>()
-        val outings = outingRepository.observeAll().first().filter { it.start.isAfter(now) }
-        val alerted = readState()
-        val kept = HashMap<Long, StoredAlerts>()
-        for (outing in outings) {
-            val flagged = mutableSetOf<Int>()
-            var day: LocalDate? = null
-            for (canyonId in outing.canyonIds.distinct()) {
-                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull()
-                    ?.takeIf { it.isLocated && !it.canyon.isForbidden }
-                    ?: continue
-                val zone = detail.zone()
-                val outingDay = outing.dayIn(zone)
-                val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(zone)), outingDay).toInt()
-                if (horizon !in 0..LAST_ESTIMATED_DAY) continue
-                day = outingDay
-                val prediction = predictionRepository.getCachedPredictions(canyonId)?.forDate(outingDay) ?: continue
-                if (prediction.level != PredictedDebitLevel.HIGH) continue
-                flagged += canyonId
-                val already = alerted[outing.id]?.takeIf { it.day == outingDay.toString() }?.canyonIds.orEmpty()
-                if (canyonId !in already) alerts += OutingFlowAlert(outing, canyonId, detail.canyon.nom, horizon, prediction)
+        return newAlerts(STATE_KEY, LAST_ALERTED_DAY) { (outing, detail, day, horizon) ->
+            val prediction = if (detail.canyon.isForbidden) {
+                null
+            } else {
+                predictionRepository.getCachedPredictions(
+                    detail.canyon.id,
+                )?.forDate(day)
             }
-            // Only what is still flagged stays alerted: a risk that falls back is told again if it returns.
-            val already = alerted[outing.id]?.takeIf { it.day == day?.toString() }?.canyonIds.orEmpty()
-            if (day != null) kept[outing.id] = StoredAlerts(day.toString(), already.intersect(flagged).toList())
+            when {
+                prediction == null -> Check.Unknown
+                prediction.level != PredictedDebitLevel.HIGH -> Check.Clear
+                else -> Check.Risk(OutingFlowAlert(outing, detail.canyon.id, detail.canyon.nom, horizon, prediction))
+            }
         }
-        writeState(kept)
-        return alerts
     }
 
     /** [alert] was shown: it is not repeated while the risk stays. */
-    suspend fun markAlerted(alert: OutingFlowAlert) {
-        val state = readState().toMutableMap()
-        val day = alert.prediction.date.toString()
-        val current = state[alert.outing.id]?.takeIf { it.day == day }
-        state[alert.outing.id] = StoredAlerts(day, (current?.canyonIds.orEmpty() + alert.canyonId).distinct())
-        writeState(state)
-    }
+    suspend fun markAlerted(alert: OutingFlowAlert) = markAlerted(STATE_KEY, alert.outing.id, alert.prediction.date, alert.canyonId)
 
     /**
      * Reads the EDF status of the canyons below a dam of the outings planned today (online) and
@@ -124,44 +119,106 @@ class OutingEstimateMonitor @Inject constructor(
      */
     suspend fun refreshDamAlerts(): List<OutingDamAlert> {
         if (!connectivityObserver.isCurrentlyOnline()) return emptyList()
-        val now = clock.instant()
-        val outings = outingRepository.observeAll().first().filter { it.start.isAfter(now) }
-        val alerted = readState(DAM_STATE_KEY)
-        val kept = HashMap<Long, StoredAlerts>()
-        val alerts = mutableListOf<OutingDamAlert>()
-        for (outing in outings) {
-            val flagged = mutableSetOf<Int>()
-            var day: LocalDate? = null
-            for (canyonId in outing.canyonIds.distinct()) {
-                if (edfRepository.getReference(canyonId) == null) continue
-                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull() ?: continue
-                val zone = detail.zone()
-                val outingDay = outing.dayIn(zone)
-                if (outingDay != LocalDate.now(clock.withZone(zone))) continue
-                day = outingDay
-                val status = edfRepository.getStatus(canyonId).getOrNull() ?: continue
-                if (status.state != EdfPracticabilityCondition.NOT_APPROPRIATE) continue
-                flagged += canyonId
-                val already = alerted[outing.id]?.takeIf { it.day == outingDay.toString() }?.canyonIds.orEmpty()
-                if (canyonId !in already) {
-                    alerts +=
-                        OutingDamAlert(outing, canyonId, detail.canyon.nom, status.amenagementTitle.ifBlank { status.title }, outingDay)
-                }
+        return newAlerts(DAM_STATE_KEY, lastDay = 0, concerns = { edfRepository.getReference(it) != null }) { (outing, detail, day) ->
+            val status = edfRepository.getStatus(detail.canyon.id).getOrNull()
+            when {
+                status == null -> Check.Unknown
+
+                status.state != EdfPracticabilityCondition.NOT_APPROPRIATE -> Check.Clear
+
+                else -> Check.Risk(
+                    OutingDamAlert(outing, detail.canyon.id, detail.canyon.nom, status.amenagementTitle.ifBlank { status.title }, day),
+                )
             }
-            val already = alerted[outing.id]?.takeIf { it.day == day?.toString() }?.canyonIds.orEmpty()
-            if (day != null) kept[outing.id] = StoredAlerts(day.toString(), already.intersect(flagged).toList())
         }
-        writeState(kept, DAM_STATE_KEY)
-        return alerts
     }
 
     /** [alert] was shown: it is not repeated while the reservoir stays in the red zone. */
-    suspend fun markDamAlerted(alert: OutingDamAlert) {
-        val state = readState(DAM_STATE_KEY).toMutableMap()
-        val day = alert.day.toString()
-        val current = state[alert.outing.id]?.takeIf { it.day == day }
-        state[alert.outing.id] = StoredAlerts(day, (current?.canyonIds.orEmpty() + alert.canyonId).distinct())
-        writeState(state, DAM_STATE_KEY)
+    suspend fun markDamAlerted(alert: OutingDamAlert) = markAlerted(DAM_STATE_KEY, alert.outing.id, alert.day, alert.canyonId)
+
+    /**
+     * Reads the forecast of the canyons of the coming outings (online; it is then kept for the
+     * mountains) and returns those for which a storm or heavy rain just appeared on the day.
+     */
+    suspend fun refreshWeatherAlerts(): List<OutingWeatherAlert> {
+        if (!connectivityObserver.isCurrentlyOnline()) return emptyList()
+        return newAlerts(WEATHER_STATE_KEY, LAST_ALERTED_DAY) { (outing, detail, _, horizon) ->
+            val weather = if (detail.canyon.isForbidden) null else recentWeather(detail)
+            if (weather == null) {
+                Check.Unknown
+            } else {
+                val zone = weather.zoneId
+                weather.riskDuring(
+                    start = LocalDateTime.ofInstant(outing.start, zone),
+                    end = LocalDateTime.ofInstant(outing.expectedBack, zone),
+                    now = LocalDateTime.now(clock.withZone(zone)),
+                )?.let { risk -> Check.Risk(OutingWeatherAlert(outing, detail.canyon.id, detail.canyon.nom, horizon, risk)) }
+                    ?: Check.Clear
+            }
+        }
+    }
+
+    /** [alert] was shown: it is not repeated while the forecast stays bad. */
+    suspend fun markWeatherAlerted(alert: OutingWeatherAlert) =
+        markAlerted(WEATHER_STATE_KEY, alert.outing.id, alert.risk.day, alert.canyonId)
+
+    private suspend fun recentWeather(detail: CanyonDetail): CanyonWeather? {
+        val oldest = clock.instant().minus(WEATHER_MAX_AGE)
+        return weatherRepository.getCachedCanyonWeather(detail.canyon.id)?.takeIf { !it.fetchedAt.isBefore(oldest) }
+            ?: weatherRepository.getCanyonWeather(detail).getOrNull()
+    }
+
+    /** What was read for a canyon of an outing: a risk to tell, none, or nothing could be read. */
+    private sealed interface Check<out T> {
+        data object Unknown : Check<Nothing>
+        data object Clear : Check<Nothing>
+        data class Risk<T>(val alert: T) : Check<T>
+    }
+
+    private data class CheckedCanyon(val outing: PlannedOuting, val detail: CanyonDetail, val day: LocalDate, val horizonDays: Int)
+
+    /**
+     * The risks [check] finds for the outings from today to [lastDay] days ahead that were not told
+     * yet. What is no longer a risk is forgotten, so that it is told again if it returns; what
+     * could not be read stays as it was.
+     */
+    private suspend fun <T> newAlerts(
+        stateKey: String,
+        lastDay: Int,
+        concerns: (Int) -> Boolean = { true },
+        check: suspend (CheckedCanyon) -> Check<T>,
+    ): List<T> {
+        val now = clock.instant()
+        val outings = outingRepository.observeAll().first().filter { it.start.isAfter(now) }
+        val alerted = readState(stateKey)
+        val kept = HashMap<Long, StoredAlerts>()
+        val alerts = mutableListOf<T>()
+        for (outing in outings) {
+            val stillTold = mutableListOf<Int>()
+            var day: LocalDate? = null
+            for (canyonId in outing.canyonIds.distinct().filter(concerns)) {
+                val detail = canyonRepository.getCanyonPreview(canyonId).getOrNull()?.takeIf { it.isLocated } ?: continue
+                val zone = detail.zone()
+                val outingDay = outing.dayIn(zone)
+                val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(zone)), outingDay).toInt()
+                if (horizon !in 0..lastDay) continue
+                day = outingDay
+                val wasTold = canyonId in alerted[outing.id]?.takeIf { it.day == outingDay.toString() }?.canyonIds.orEmpty()
+                val result = check(CheckedCanyon(outing, detail, outingDay, horizon))
+                if (result is Check.Risk && !wasTold) alerts += result.alert
+                if (result !is Check.Clear && wasTold) stillTold += canyonId
+            }
+            if (day != null) kept[outing.id] = StoredAlerts(day.toString(), stillTold)
+        }
+        writeState(kept, stateKey)
+        return alerts
+    }
+
+    private suspend fun markAlerted(stateKey: String, outingId: Long, day: LocalDate, canyonId: Int) {
+        val state = readState(stateKey).toMutableMap()
+        val told = state[outingId]?.takeIf { it.day == day.toString() }?.canyonIds.orEmpty()
+        state[outingId] = StoredAlerts(day.toString(), (told + canyonId).distinct())
+        writeState(state, stateKey)
     }
 
     private fun CanyonDetail.zone(): ZoneId {
@@ -169,13 +226,13 @@ class OutingEstimateMonitor @Inject constructor(
         return CanyonTimeZone.of(canyon.pays, point?.latitude, point?.longitude) ?: clock.zone
     }
 
-    private suspend fun readState(key: String = STATE_KEY): Map<Long, StoredAlerts> = keyValueDao.get(key)
+    private suspend fun readState(key: String): Map<Long, StoredAlerts> = keyValueDao.get(key)
         ?.let { payload -> runCatching { json.decodeFromString(StoredState.serializer(), payload) }.getOrNull() }
         ?.outings
         ?.mapKeys { (id, _) -> id.toLong() }
         .orEmpty()
 
-    private suspend fun writeState(state: Map<Long, StoredAlerts>, key: String = STATE_KEY) {
+    private suspend fun writeState(state: Map<Long, StoredAlerts>, key: String) {
         val payload = json.encodeToString(StoredState.serializer(), StoredState(state.mapKeys { (id, _) -> id.toString() }))
         keyValueDao.put(KeyValueEntity(key, payload, updatedAt = clock.millis()))
     }
@@ -190,12 +247,14 @@ class OutingEstimateMonitor @Inject constructor(
     private companion object {
         const val STATE_KEY = "outing.flowAlerts"
         const val DAM_STATE_KEY = "outing.damAlerts"
+        const val WEATHER_STATE_KEY = "outing.weatherAlerts"
 
-        /** The model estimates today and the next two days. */
-        const val LAST_ESTIMATED_DAY = 2
+        /** Estimates and forecasts go further, but change too much to alert from them earlier. */
+        const val LAST_ALERTED_DAY = 2
 
         /** A file read less than half an hour ago is not read again. */
         val ESTIMATES_MAX_AGE: Duration = Duration.ofMinutes(30)
+        val WEATHER_MAX_AGE: Duration = Duration.ofMinutes(45)
 
         val json = StoredJson.tolerant
     }

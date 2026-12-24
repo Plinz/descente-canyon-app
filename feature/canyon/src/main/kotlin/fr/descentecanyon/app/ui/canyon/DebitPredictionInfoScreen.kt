@@ -315,7 +315,9 @@ private fun LiveCheckContent(check: DebitLiveCheck) {
                             when (horizon.horizonDays) {
                                 0 -> R.string.prediction_info_live_same_day
                                 1 -> R.string.prediction_info_live_day_before
-                                else -> R.string.prediction_info_live_two_days_before
+                                2 -> R.string.prediction_info_live_two_days_before
+                                3 -> R.string.prediction_info_live_three_days_before
+                                else -> R.string.prediction_info_live_four_days_before
                             },
                         ),
                         style = MaterialTheme.typography.bodyMedium,
@@ -429,6 +431,7 @@ private val DebitPredictionDriver.titleRes: Int
         DebitPredictionDriver.CANYON_HISTORY -> R.string.prediction_driver_canyon_history_title
         DebitPredictionDriver.NEIGHBOR_REPORTS -> R.string.prediction_driver_neighbor_reports_title
         DebitPredictionDriver.RAIN_GAUGES -> R.string.prediction_driver_rain_gauges_title
+        DebitPredictionDriver.RIVER_GAUGE -> R.string.prediction_driver_river_gauge_title
         DebitPredictionDriver.AREA_CONTEXT -> R.string.prediction_driver_area_context_title
         DebitPredictionDriver.RECENT_RAIN -> R.string.prediction_driver_recent_rain_title
         DebitPredictionDriver.TEMPERATURE_SNOW -> R.string.prediction_driver_temperature_snow_title
@@ -441,6 +444,7 @@ private val DebitPredictionDriver.descriptionRes: Int
         DebitPredictionDriver.CANYON_HISTORY -> R.string.prediction_driver_canyon_history_description
         DebitPredictionDriver.NEIGHBOR_REPORTS -> R.string.prediction_driver_neighbor_reports_description
         DebitPredictionDriver.RAIN_GAUGES -> R.string.prediction_driver_rain_gauges_description
+        DebitPredictionDriver.RIVER_GAUGE -> R.string.prediction_driver_river_gauge_description
         DebitPredictionDriver.AREA_CONTEXT -> R.string.prediction_driver_area_context_description
         DebitPredictionDriver.RECENT_RAIN -> R.string.prediction_driver_recent_rain_description
         DebitPredictionDriver.TEMPERATURE_SNOW -> R.string.prediction_driver_temperature_snow_description

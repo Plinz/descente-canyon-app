@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import math
-import sqlite3
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from . import parallel as P
 from . import rain_networks as NETWORKS
 from .days import epoch_day
 from .net import Net
@@ -42,7 +42,7 @@ class RainStore:
             if asset.exists():
                 self.stations[prefix] = json.loads(asset.read_text(encoding="utf-8"))["stations"]
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = P.SharedDb(path)
         self.db.executescript(
             """
             CREATE TABLE IF NOT EXISTS rain (code TEXT NOT NULL, day INTEGER NOT NULL, mm REAL NOT NULL, final INTEGER NOT NULL,
@@ -62,14 +62,15 @@ class RainStore:
         return next((prefix for prefix in self.stations if code.startswith(prefix)), None)
 
     def refresh(self, net: Net, now: float, only: set[str] | None = None) -> dict[str, Any]:
-        """Reads every network, or those of the prefixes [only], for the gauges of its asset. Returns
-        the report, by network."""
-        report: dict[str, Any] = {}
+        """Reads every network, or those of the prefixes [only], for the gauges of its asset, at the
+        same time (each has its own site). Returns the report, by network."""
+        tasks = {}
         for prefix, stations in sorted(self.stations.items()):
             if stations and (only is None or prefix in only):
-                report[prefix.rstrip("_").lower()] = self._refresh(self.readers[prefix], stations, net, now)
-                self.db.commit()
-        return report
+                tasks[prefix.rstrip("_").lower()] = (
+                    lambda prefix=prefix, stations=stations: P.with_own_net(
+                        net, lambda mine: self._refresh(self.readers[prefix], stations, mine, now)))
+        return P.run_all(tasks)
 
     def _refresh(self, reader: ModuleType, stations: dict[str, dict], net: Net, now: float) -> dict[str, Any]:
         today = epoch_day(datetime.fromtimestamp(now, reader.ZONE).date())
@@ -94,12 +95,13 @@ class RainStore:
         except Exception as error:  # noqa: BLE001 - one network never stops the others
             context.errors.append(repr(error)[:200])
         if samples:
-            self._add_up(reader, stations, today)
+            self._add_up(reader, stations, today, int(now) - KEPT_SAMPLE_DAYS * SECONDS_A_DAY)
         self.db.execute("DELETE FROM rain WHERE day < ? AND code LIKE ? ESCAPE '!'", (today - 1 - KEPT_DAYS, _like(reader.PREFIX)))
         self.db.execute("DELETE FROM sample WHERE end < ? AND code LIKE ? ESCAPE '!'",
                         (int(now) - KEPT_SAMPLE_DAYS * SECONDS_A_DAY, _like(reader.PREFIX)))
         with_yesterday = self.db.execute("SELECT COUNT(*) FROM rain WHERE day = ? AND code LIKE ? ESCAPE '!'",
                                          (today - 1, _like(reader.PREFIX))).fetchone()[0]
+        self.db.commit()
         return {"gauges": len(stations), "calls": net.calls - calls, "days": days, "samples": samples,
                 "withYesterday": with_yesterday, "errors": context.errors[:5]}
 
@@ -109,18 +111,29 @@ class RainStore:
             " WHERE excluded.final >= rain.final",
             (code, day, round(mm, 1), int(final)))
 
-    def _add_up(self, reader: ModuleType, stations: dict[str, dict], today: int) -> None:
+    def _add_up(self, reader: ModuleType, stations: dict[str, dict], today: int, dropped_before: int) -> None:
+        """The days whose samples are there. A day started before [dropped_before] may have lost its first
+        samples: it is only added up when it has no value yet, never over the sum of all of them."""
         per_day = getattr(reader, "SAMPLES_PER_DAY", 24)
         period = SECONDS_A_DAY / per_day
         offset = timedelta(hours=getattr(reader, "DAY_OFFSET_HOURS", 0))
         values: dict[tuple[str, int], list[float]] = defaultdict(list)
+        maybe_cut: set[int] = set()
         for code, end, mm in self.db.execute("SELECT code, end, mm FROM sample WHERE code LIKE ? ESCAPE '!'", (_like(reader.PREFIX),)):
             # The period ending at the stamp belongs to the day it started in.
             start = datetime.fromtimestamp(end - period, reader.ZONE) - offset
-            values[(code, epoch_day(start.date()))].append(mm)
+            day = epoch_day(start.date())
+            values[(code, day)].append(mm)
+            day_start = datetime.combine(start.date(), datetime.min.time(), reader.ZONE) + offset
+            if day_start.timestamp() < dropped_before:
+                maybe_cut.add(day)
         for (code, day), found in values.items():
             if code in stations and day < today and len(found) >= math.ceil(per_day * MIN_PART_OF_DAY) and sum(found) <= MAX_DAY_MM:
-                self._put(code, day, sum(found), final=False)
+                if day not in maybe_cut or not self._has(code, day):
+                    self._put(code, day, sum(found), final=False)
+
+    def _has(self, code: str, day: int) -> bool:
+        return self.db.execute("SELECT 1 FROM rain WHERE code = ? AND day = ?", (code, day)).fetchone() is not None
 
     def daily(self, codes: list[str]) -> dict[str, dict[int, float]]:
         """Rain by epoch day of the gauges [codes]: the asset's last days, then the days read here."""

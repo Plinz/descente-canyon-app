@@ -103,9 +103,14 @@ data class SearchEstimates(
     val byCanyon: Map<Int, DailyDebitPrediction> = emptyMap(),
 )
 
+/** The last day estimated, counted from today. */
+internal const val LAST_ESTIMATED_DAY = 4
+
+internal val ESTIMATE_DAY_OFFSETS = 0..LAST_ESTIMATED_DAY
+
 /**
- * The day the flow estimates of the list, and its flow filter, are for: today plus [dayOffset] (0 to 2,
- * chosen in the list), or the day of a stay ([dayOffset] null), estimated only up to the day after tomorrow.
+ * The day the flow estimates of the list, and its flow filter, are for: today plus [dayOffset] (0 to
+ * [LAST_ESTIMATED_DAY], chosen in the list), or the day of a stay ([dayOffset] null), estimated only that far ahead.
  */
 data class SearchEstimateDay(val date: LocalDate, val dayOffset: Int?, val isEstimated: Boolean = true)
 
@@ -391,7 +396,7 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    /** The stay's day (estimated up to J+2), else today plus the day chosen. */
+    /** The stay's day (estimated up to J+4), else today plus the day chosen. */
     private fun estimateDayOf(dayOffset: Int): SearchEstimateDay {
         val today = LocalDate.now(clock)
         val date = stayDate?.takeIf { isStayPick }
@@ -400,10 +405,10 @@ class SearchViewModel @Inject constructor(
                 date,
                 dayOffset = null,
                 isEstimated =
-                    !date.isBefore(today) && !date.isAfter(today.plusDays(LAST_ESTIMATED_DAY)),
+                    !date.isBefore(today) && !date.isAfter(today.plusDays(LAST_ESTIMATED_DAY.toLong())),
             )
         }
-        val offset = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY.toInt())
+        val offset = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY)
         return SearchEstimateDay(today.plusDays(offset.toLong()), dayOffset = offset)
     }
 
@@ -423,9 +428,9 @@ class SearchViewModel @Inject constructor(
             recentCanyons.filterNot { it.isForbidden }.map { it.id }
         ).distinct()
 
-    /** Shows the estimates of today plus [dayOffset] days (0 to 2). */
+    /** Shows the estimates of today plus [dayOffset] days (0 to [LAST_ESTIMATED_DAY]). */
     fun selectEstimateDay(dayOffset: Int) {
-        savedStateHandle[ESTIMATE_DAY_KEY] = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY.toInt())
+        savedStateHandle[ESTIMATE_DAY_KEY] = dayOffset.coerceIn(0, LAST_ESTIMATED_DAY)
     }
 
     fun clearPredictedFlow() = onCriteriaChanged(criteriaInputFlow.value.filters.copy(predictedFlowMin = null, predictedFlowMax = null))
@@ -614,7 +619,6 @@ class SearchViewModel @Inject constructor(
         private const val ESTIMATE_DAY_KEY = "search_estimate_day"
 
         /** The model estimates today and the next two days. */
-        private const val LAST_ESTIMATED_DAY = 2L
         private const val SEARCH_CRITERIA_KEY = "search_criteria"
         private const val SEARCH_RESULT_VIEW_MODE_KEY = "search_result_view_mode"
         private const val SEARCH_INITIAL_TRACE_KEY = "screen.search.initial"

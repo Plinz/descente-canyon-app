@@ -357,6 +357,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="edf_status_projection">Rote Schwelle gegen %1$s bei gleichem Anstieg (Rechnung der App, nicht von EDF).</string>
     <string name="notification_outing_dam_title">Stausee in der roten EDF-Zone</string>
     <string name="notification_outing_dam_body">%1$s: %2$s ist in der roten Zone, EDF meldet ein hohes Überlaufrisiko in den nächsten 4 Stunden.</string>
+    <string name="notification_outing_weather_title">Wetter für deine Tour: %1$s</string>
     <string name="prediction_title">Wasserstandsabschätzung</string>
     <string name="prediction_loading">Schätzung wird geladen…</string>
     <string name="prediction_unavailable">Abschätzung für diesen Canyon nicht verfügbar.</string>
@@ -364,6 +365,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_today">Heute</string>
     <string name="prediction_tomorrow">Morgen</string>
     <string name="prediction_day_after_tomorrow">Übermorgen</string>
+    <string name="prediction_until_day">Schätzung bis %1$s in den Details</string>
     <string name="prediction_level_low">Niedrig</string>
     <string name="prediction_level_medium">Mittel</string>
     <string name="prediction_level_high">Hoch</string>
@@ -374,11 +376,11 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_info_title">Abschätzung verstehen</string>
     <string name="prediction_info_error">Informationen zur Abschätzung können nicht geladen werden.</string>
     <string name="prediction_info_reading_title">Die Anzeige lesen</string>
-    <string name="prediction_info_reading_p1">Jede Zeile entspricht einem Tag: heute, morgen und übermorgen. Die Anzeige zeigt den wahrscheinlichen Wasserstand zwischen Trocken und Hochwasser.</string>
+    <string name="prediction_info_reading_p1">Jede Zeile entspricht einem Tag: von heute bis vier Tage später. Die Anzeige zeigt den wahrscheinlichen Wasserstand zwischen Trocken und Hochwasser.</string>
     <string name="prediction_info_reading_p2">Je näher der Regler an Hoch, Sehr hoch oder Hochwasser liegt, desto stärker schätzt das Modell den Wasserstand ein.</string>
     <string name="prediction_info_data_title">Welche Daten verwendet werden</string>
     <string name="prediction_info_data_p1">Das Modell simuliert aus Wetterdaten (ERA5-Reanalyse, dann ECMWF-Prognosen) den hydrologischen Zustand des Einzugsgebiets der letzten 400 Tage: Schneedecke je Höhenstufe, Schmelze, Bodenfeuchte sowie schnelle bis langsame Speicher (Gewitter, Grundwasser, Karst).</string>
-    <string name="prediction_info_data_p2">Dieser Zustand wird mit den physischen Merkmalen des Einzugsgebiets, den in den letzten Tagen gemeldeten Abflüssen des Canyons und benachbarter Canyons (unter 30 km), dem von nahen Regenmessern öffentlicher Netze (Frankreich, Schweiz, Spanien, Italien, Österreich, Slowenien, Kreta und Madeira) gemessenen Niederschlag sowie, für Canyons mit einem Pegel an ihrem Fluss (in Frankreich, in der Schweiz, in Spanien, in Italien und in Slowenien), dem dort am Vortag gemessenen Abfluss kombiniert. Für morgen und übermorgen wird ein zweites Modell verwendet, das mit den am Vortag verfügbaren Informationen trainiert wurde.</string>
+    <string name="prediction_info_data_p2">Dieser Zustand wird mit den physischen Merkmalen des Einzugsgebiets, den in den letzten Tagen gemeldeten Abflüssen des Canyons und benachbarter Canyons (unter 30 km), dem von nahen Regenmessern öffentlicher Netze (Frankreich, Schweiz, Spanien, Portugal, Italien, Österreich, Deutschland, Slowenien und Griechenland) gemessenen Niederschlag sowie, für Canyons mit einem Pegel an ihrem Fluss (in Frankreich, in der Schweiz, in Spanien, in Italien und in Slowenien), dem dort am Vortag gemessenen Abfluss kombiniert. Die folgenden Tage haben eigene Modelle, eines für morgen und übermorgen, eines für die beiden Tage danach, trainiert mit den im Voraus verfügbaren Informationen.</string>
     <string name="prediction_info_training_title">Trainingsdaten</string>
     <string name="prediction_info_stat_total_observations">%1$s frühere Beobachtungen insgesamt ausgewertet</string>
     <string name="prediction_info_stat_feature_count">%1$s vom Modell berücksichtigte Variablen</string>
@@ -699,7 +701,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="river_info_basis_neighbour_km">Nachbarfluss, %1$s km Luftlinie entfernt: nicht der Fluss des Canyons</string>
     <string name="river_info_basis_neighbour">Nachbarfluss: nicht der Fluss des Canyons</string>
     <string name="river_info_basis_measure_now">Letzte Messung: %1$s</string>
-    <string name="river_info_basis_measure_yesterday">Seit über 24 Stunden keine Messung: der Mittelwert von gestern wird gezeigt</string>
+    <string name="river_info_basis_measure_yesterday">Seit über 12 Stunden keine Messung: der Mittelwert von gestern wird gezeigt</string>
     <string name="river_info_basis_bands">Farbige Bänder: %1$d, nach den Berichten des Canyons</string>
     <string name="river_info_basis_no_bands">Keine farbigen Bänder: Die Berichte des Canyons reichen nicht aus, um seine Wasserstände mit diesem Pegel zu verbinden</string>
     <string name="river_info_read_title">Die Grafik lesen</string>
@@ -722,7 +724,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="river_info_where_p3">Bei einem Canyon mit wenigen Berichten ist es einfach der nächstgelegene Fluss: Er zeigt dann nur einen Trend.</string>
     <string name="river_info_limits_title">Wichtige Grenzen</string>
     <string name="river_info_limits_p1">Der Pegel liegt nicht am Canyon: Zuflüsse, Wasserentnahmen, Stauseeabgaben oder sehr lokale Gewitter können den Canyon stark vom gemessenen Fluss unterscheiden.</string>
-    <string name="river_info_limits_p2">Hat der Pegel seit über 24 Stunden nichts veröffentlicht, zeigt die Karte den Mittelwert von gestern; ohne Messung von gestern erscheint sie nicht.</string>
+    <string name="river_info_limits_p2">Hat der Pegel seit über 12 Stunden nichts veröffentlicht, zeigt die Karte den Mittelwert von gestern; ohne Messung von gestern erscheint sie nicht.</string>
     <string name="river_info_limits_p3">Keine Farbe ersetzt einen Blick auf das Wasser vor Ort.</string>
     <string name="prediction_gauge_note">Farben aus den Berichten der Schlucht. Schau dir das Wasser vor Ort an.</string>
     <string name="prediction_gauge_note_no_ranges">Er zeigt vor allem, ob das Wasser steigt oder fällt. Schau dir das Wasser vor Ort an.</string>
@@ -1641,6 +1643,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_driver_neighbor_reports_description">Die in den letzten Tagen gemeldeten Abflüsse der Canyons im Umkreis von 30 km zeigen, verglichen mit ihrem üblichen Stand, ob die Gegend mehr oder weniger Wasser als sonst führt.</string>
     <string name="prediction_driver_rain_gauges_title">Regenmesser in der Nähe</string>
     <string name="prediction_driver_rain_gauges_description">Der von Regenmessern öffentlicher Netze im Umkreis von 25 km gemessene Regen, am Vortag und in den letzten Wochen, ergänzt das Wettermodell.</string>
+    <string name="prediction_driver_river_gauge_title">Pegel am Fluss</string>
+    <string name="prediction_driver_river_gauge_description">Für Canyons mit einem Pegel: der dort am Vortag gemessene Abfluss, verglichen mit den Tagen, an denen ein Abfluss gemeldet wurde.</string>
     <string name="prediction_basis_title">Worauf die Schätzung beruht</string>
     <string name="prediction_basis_no_report">Für diesen Canyon wurde kein Abfluss gemeldet: Die Schätzung stützt sich auf sein Gebirge und benachbarte Canyons.</string>
     <string name="prediction_basis_neighbors_above">mehr Wasser als üblich</string>
@@ -1786,6 +1790,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="prediction_info_live_same_day">Am selben Tag</string>
     <string name="prediction_info_live_day_before">Am Vortag</string>
     <string name="prediction_info_live_two_days_before">Zwei Tage vorher</string>
+    <string name="prediction_info_live_three_days_before">Drei Tage vorher</string>
+    <string name="prediction_info_live_four_days_before">Vier Tage vorher</string>
     <string name="prediction_info_live_empty">Seit der Inbetriebnahme noch kein gemeldeter Abfluss.</string>
 
     <!-- Canyons proposed in the app -->

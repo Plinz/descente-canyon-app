@@ -103,6 +103,37 @@ CODES_PER_CALL = 50
 MAX_DAYS = 40
 MIN_DAY_HOURS = 18
 LIVE_HOURS = 12
+# How far back the hourly reading of the latest values looks (``live_rivers.py``).
+LATEST_HOURS = 3
+
+
+def _put_latest(store: RiverGauges, code: str, live: list[tuple[datetime, float]] | None, hours: list[tuple[datetime, float]]) -> bool:
+    """The latest live value (else the last hourly mean) and the one 24 hours before; False without any."""
+    values = live or [(moment + timedelta(minutes=30), q) for moment, q in hours[-1:]]
+    if not values:
+        return False
+    at, q = values[-1]
+    before = [v for moment, v in hours if moment + timedelta(minutes=30) <= at - timedelta(hours=24)]
+    store.put_latest(code, int(at.timestamp()), q, before[-1] if before else None)
+    return True
+
+
+def refresh_latest(store: RiverGauges, client: BafuClient, now: float) -> dict[str, Any]:
+    """The latest values and the change over 24 hours only (``live_rivers.py``)."""
+    codes = sorted(store.stations_of(PROVIDER))
+    report: dict[str, Any] = {"gauges": len(codes), "calls": 0, "errors": [], "latest": 0}
+    if client.post_json is None:
+        report["errors"].append("no POST access")
+        return report
+    calls_before = client.calls
+    for index in range(0, len(codes), CODES_PER_CALL):
+        batch = codes[index:index + CODES_PER_CALL]
+        hourly = client.values("data_1hour_mean", batch, datetime.fromtimestamp(now - 27 * 3600, timezone.utc), report["errors"]) or {}
+        live = client.values("data_live", batch, datetime.fromtimestamp(now - LATEST_HOURS * 3600, timezone.utc), report["errors"]) or {}
+        report["latest"] += sum(_put_latest(store, code, live.get(code), hourly.get(code, [])) for code in batch)
+    report["calls"] = client.calls - calls_before
+    report["errors"] = report["errors"][:5]
+    return report
 
 
 def refresh(store: RiverGauges, client: BafuClient, now: float) -> dict[str, Any]:
@@ -135,12 +166,7 @@ def refresh(store: RiverGauges, client: BafuClient, now: float) -> dict[str, Any
         live = client.values("data_live", batch, since_live, report["errors"]) or {}
         for code in batch:
             hours = hourly.get(code, [])
-            values = live.get(code) or [(moment + timedelta(minutes=30), q) for moment, q in hours[-1:]]
-            if values:
-                at, q = values[-1]
-                before = [v for moment, v in hours if moment + timedelta(minutes=30) <= at - timedelta(hours=24)]
-                store.put_latest(code, int(at.timestamp()), q, before[-1] if before else None)
-                latest += 1
+            latest += _put_latest(store, code, live.get(code), hours)
             day_hours = [v for moment, v in hours if epoch_day(moment.astimezone(ZONE).date()) == yesterday]
             if len(day_hours) >= MIN_DAY_HOURS:
                 store.put_provisional_daily(code, yesterday, sum(day_hours) / len(day_hours), HOURLY_SOURCE)

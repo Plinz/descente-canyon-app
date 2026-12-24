@@ -45,11 +45,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.ui.common.estimateDayLabel
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.design.LocalDcShapes
 import fr.descentecanyon.app.ui.test.TestTags
+import java.time.LocalDate
 
 /** The filters and sort buttons: one line each. [leadingDescription] names a button whose text is only a value. */
 @Composable
@@ -205,23 +207,22 @@ private fun ExploreModeSegment(
     }
 }
 
-/** The day of the estimates shown in the list: today, tomorrow or the day after. */
+/** The day of the estimates shown in the list: [today] or one of the next days. */
 @Composable
-internal fun EstimateDayChip(dayOffset: Int, onSelect: (Int) -> Unit) {
+internal fun EstimateDayChip(dayOffset: Int, today: LocalDate, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val labels = listOf(R.string.prediction_today, R.string.prediction_tomorrow, R.string.prediction_day_after_tomorrow)
     Box {
         FilterChip(
             selected = dayOffset > 0,
             onClick = { expanded = true },
-            label = { Text(stringResource(labels[dayOffset.coerceIn(0, labels.lastIndex)]), maxLines = 1) },
+            label = { Text(estimateDayLabel(dayOffset, today.plusDays(dayOffset.toLong())), maxLines = 1) },
             trailingIcon = { Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp)) },
             modifier = Modifier.testTag(TestTags.SEARCH_ESTIMATE_DAY),
         )
         DcDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            labels.forEachIndexed { index, label ->
+            ESTIMATE_DAY_OFFSETS.forEach { index ->
                 DcDropdownMenuItem(
-                    text = stringResource(label),
+                    text = estimateDayLabel(index, today.plusDays(index.toLong())),
                     isSelected = index == dayOffset,
                     onClick = {
                         expanded = false

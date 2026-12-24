@@ -278,7 +278,7 @@ class CanyonDetailViewModel @Inject constructor(
 
     fun refreshDebitsAfterSubmission() = media.refreshDebitsAfterSubmission()
 
-    /** Back on the page: an estimate computed before midnight is computed again for the new day. */
+    /** Back on the page: conditions read a while ago (weather, EDF, river, an estimate of yesterday) are read again. */
     fun onResumed() {
         detailState.value.canyonDetail?.let { conditions.loadFor(withLatestReports(it)) }
     }

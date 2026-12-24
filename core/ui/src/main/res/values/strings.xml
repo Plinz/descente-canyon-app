@@ -358,6 +358,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="edf_status_projection">Seuil rouge vers %1$s au rythme actuel (calcul de l\'app, pas d\'EDF).</string>
     <string name="notification_outing_dam_title">Retenue en zone rouge EDF</string>
     <string name="notification_outing_dam_body">%1$s : %2$s est en zone rouge, EDF indique un risque élevé de déversement dans les 4 heures à venir.</string>
+    <string name="notification_outing_weather_title">Météo de votre sortie : %1$s</string>
     <string name="prediction_title">Estimation du débit</string>
     <string name="prediction_loading">Chargement de l\'estimation…</string>
     <string name="prediction_unavailable">Estimation indisponible pour ce canyon.</string>
@@ -365,6 +366,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_today">Aujourd\'hui</string>
     <string name="prediction_tomorrow">Demain</string>
     <string name="prediction_day_after_tomorrow">Après-demain</string>
+    <string name="prediction_until_day">Estimation jusqu\'à %1$s dans le détail</string>
     <string name="prediction_level_low">Faible</string>
     <string name="prediction_level_medium">Moyen</string>
     <string name="prediction_level_high">Fort</string>
@@ -375,11 +377,11 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_info_title">Comprendre l\'estimation</string>
     <string name="prediction_info_error">Impossible de charger les informations sur l\'estimation.</string>
     <string name="prediction_info_reading_title">Lire la jauge</string>
-    <string name="prediction_info_reading_p1">Chaque ligne correspond à un jour : aujourd\'hui, demain et après-demain. La jauge indique le débit probable entre Sec et Crue.</string>
+    <string name="prediction_info_reading_p1">Chaque ligne correspond à un jour : d\'aujourd\'hui à quatre jours plus tard. La jauge indique le débit probable entre Sec et Crue.</string>
     <string name="prediction_info_reading_p2">Plus le curseur se rapproche de Gros, Très gros ou Crue, plus le modèle estime que le débit peut devenir chargé.</string>
     <string name="prediction_info_data_title">Quelles données sont utilisées</string>
     <string name="prediction_info_data_p1">Le modèle simule l\'état hydrologique du bassin versant sur les 400 derniers jours à partir de la météo (réanalyse ERA5 puis prévisions ECMWF) : stock de neige par tranche d\'altitude, fonte, humidité du sol et réservoirs rapides à lents (orages, nappes, karst).</string>
-    <string name="prediction_info_data_p2">Il combine cet état avec les caractéristiques physiques du bassin, les débits signalés ces derniers jours sur le canyon et sur les canyons voisins (moins de 30 km), la pluie mesurée par les pluviomètres proches des réseaux publics (France, Suisse, Espagne, Italie, Autriche, Slovénie, Crète et Madère) et, pour les canyons reliés à une station de leur rivière (en France, en Suisse, en Espagne, en Italie et en Slovénie), le débit qu\'elle a mesuré la veille. Les prévisions de demain et après-demain utilisent un second modèle, entraîné avec l\'information disponible la veille.</string>
+    <string name="prediction_info_data_p2">Il combine cet état avec les caractéristiques physiques du bassin, les débits signalés ces derniers jours sur le canyon et sur les canyons voisins (moins de 30 km), la pluie mesurée par les pluviomètres proches des réseaux publics (France, Suisse, Espagne, Portugal, Italie, Autriche, Allemagne, Slovénie et Grèce) et, pour les canyons reliés à une station de leur rivière (en France, en Suisse, en Espagne, en Italie et en Slovénie), le débit qu\'elle a mesuré la veille. Les jours suivants ont leurs propres modèles, l\'un pour demain et après-demain, l\'autre pour les deux jours d\'après, entraînés avec l\'information disponible à l\'avance.</string>
     <string name="prediction_info_training_title">Données d\'entraînement</string>
     <string name="prediction_info_stat_total_observations">%1$s observations passées exploitées au total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables prises en compte par le modèle</string>
@@ -711,7 +713,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="river_info_basis_neighbour_km">Rivière voisine, à %1$s km à vol d\'oiseau : pas la rivière du canyon</string>
     <string name="river_info_basis_neighbour">Rivière voisine : pas la rivière du canyon</string>
     <string name="river_info_basis_measure_now">Dernière mesure : %1$s</string>
-    <string name="river_info_basis_measure_yesterday">Pas de mesure depuis plus de 24 h : la moyenne d\'hier est montrée</string>
+    <string name="river_info_basis_measure_yesterday">Pas de mesure depuis plus de 12 h : la moyenne d\'hier est montrée</string>
     <string name="river_info_basis_bands">Bandes de couleur : %1$d, d\'après les comptes rendus du canyon</string>
     <string name="river_info_basis_no_bands">Pas de bandes de couleur : les comptes rendus du canyon ne suffisent pas à relier ses niveaux à cette station</string>
     <string name="river_info_read_title">Lire le graphique</string>
@@ -734,7 +736,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="river_info_where_p3">Pour un canyon qui a peu de comptes rendus, c\'est simplement la rivière la plus proche : elle ne donne alors qu\'une tendance.</string>
     <string name="river_info_limits_title">Limites importantes</string>
     <string name="river_info_limits_p1">La station n\'est pas au canyon : affluents, prises d\'eau, lâchers de barrage ou orages très localisés peuvent rendre le canyon très différent de la rivière mesurée.</string>
-    <string name="river_info_limits_p2">Si la station n\'a rien publié depuis plus de 24 heures, la fiche montre la moyenne d\'hier ; sans mesure d\'hier non plus, elle n\'apparaît pas.</string>
+    <string name="river_info_limits_p2">Si la station n\'a rien publié depuis plus de 12 heures, la fiche montre la moyenne d\'hier ; sans mesure d\'hier non plus, elle n\'apparaît pas.</string>
     <string name="river_info_limits_p3">Aucune couleur ne remplace un coup d\'œil à l\'eau sur place.</string>
     <string name="prediction_gauge_note">Couleurs d\'après les comptes rendus du canyon. Regardez l\'eau sur place.</string>
     <string name="prediction_gauge_note_no_ranges">Elle dit surtout si l\'eau monte ou baisse. Regardez l\'eau sur place.</string>
@@ -1680,6 +1682,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_driver_neighbor_reports_description">Les niveaux signalés ces derniers jours sur les canyons à moins de 30 km, comparés à leur niveau habituel, disent si le secteur a plus ou moins d\'eau que d\'habitude.</string>
     <string name="prediction_driver_rain_gauges_title">Pluviomètres proches</string>
     <string name="prediction_driver_rain_gauges_description">La pluie mesurée par les pluviomètres des réseaux publics à moins de 25 km, la veille et les semaines passées, complète la météo du modèle.</string>
+    <string name="prediction_driver_river_gauge_title">Station de la rivière</string>
+    <string name="prediction_driver_river_gauge_description">Pour les canyons reliés à une station de mesure, le débit qu\'elle a mesuré la veille, comparé à ceux des jours où un débit a été signalé.</string>
     <string name="prediction_basis_title">Sur quoi repose l\'estimation</string>
     <string name="prediction_basis_no_report">Aucun débit signalé sur ce canyon : l\'estimation s\'appuie sur son massif et les canyons voisins.</string>
     <string name="prediction_basis_neighbors_above">plus d\'eau que d\'habitude</string>
@@ -1830,6 +1834,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="prediction_info_live_same_day">Le jour même</string>
     <string name="prediction_info_live_day_before">La veille</string>
     <string name="prediction_info_live_two_days_before">Deux jours avant</string>
+    <string name="prediction_info_live_three_days_before">Trois jours avant</string>
+    <string name="prediction_info_live_four_days_before">Quatre jours avant</string>
     <string name="prediction_info_live_empty">Pas encore de débit signalé depuis la mise en service.</string>
 
     <!-- Canyons proposed in the app -->

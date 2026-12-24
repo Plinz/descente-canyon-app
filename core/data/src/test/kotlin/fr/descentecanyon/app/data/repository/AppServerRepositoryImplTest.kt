@@ -50,7 +50,12 @@ class AppServerRepositoryImplTest {
     private val installer = CatalogInstaller(context, backend.config, updates, hashStore)
     private val catalogDatabase = TestDatabases.catalog()
     private val scheduler = RecordingScheduler()
-    private val clock = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC)
+    private var now = Instant.parse("2026-11-25T10:00:00Z")
+    private val clock = object : Clock() {
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId) = fixed(now, zone)
+        override fun instant() = now
+    }
 
     private fun repository(versionCode: Int = 59) = AppServerRepositoryImpl(
         config = backend.config,
@@ -220,10 +225,63 @@ class AppServerRepositoryImplTest {
         backend.server.enqueue(MockResponse().setBody(manifest))
         backend.server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)))
 
-        repository().refresh().getOrThrow()
+        val repository = repository()
+        repository.refresh().getOrThrow()
 
         assertEquals(null, predictionStore.installedSha256())
+        assertFalse(repository.observeState().first().lastCheckFailed)
+
+        // The estimates are missing: asked again after a few minutes, not at the usual pace.
+        repository.refreshIfOlderThan(java.time.Duration.ofMinutes(90)).getOrThrow()
+        assertEquals(2, backend.server.requestCount)
+        now = now.plusSeconds(6 * 60)
+        backend.server.enqueue(MockResponse().setBody(signed("""{"schema":1,"sequence":8}""")))
+        repository.refreshIfOlderThan(java.time.Duration.ofMinutes(90)).getOrThrow()
+        assertEquals(3, backend.server.requestCount)
     }
+
+    @Test
+    fun `a check that failed is tried again after a few minutes`() = runTest {
+        val repository = repository()
+        backend.server.enqueue(MockResponse().setBody("not a manifest"))
+        assertTrue(repository.refresh().isFailure)
+
+        now = now.plusSeconds(6 * 60)
+        backend.server.enqueue(MockResponse().setBody(signed("""{"schema":1,"sequence":5}""")))
+        repository.refreshIfOlderThan(java.time.Duration.ofMinutes(90)).getOrThrow()
+
+        assertFalse(repository.observeState().first().lastCheckFailed)
+    }
+
+    @Test
+    fun `the river flows are read on their own, without the estimates announced with them`() = runTest {
+        val repository = repository()
+        val rivers = gzip("""{"schema":1,"generatedAt":"2026-11-25T10:00:00Z","gauges":{"Y6424010":[1795600800,1.4,null]}}""")
+        val sha = sha256Hex(rivers)
+        val manifest = signed(
+            """{"schema":1,"sequence":9,"rivers":{"path":"files/$sha.json.gz","sha256":"$sha","size":${rivers.size},"schemaVersion":1},
+               "predictions":{"path":"files/x.json.gz","sha256":"${"0".repeat(64)}","size":10,"schemaVersion":1}}""",
+        )
+        backend.server.enqueue(MockResponse().setBody(manifest))
+        backend.server.enqueue(MockResponse().setBody(okio.Buffer().write(rivers)))
+        val before = predictionStore.revision.value
+
+        repository.refreshRiversIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
+
+        backend.server.takeRequest()
+        assertEquals("/v1/files/$sha.json.gz", backend.server.takeRequest().path)
+        assertEquals(sha, predictionStore.installedRiversSha256())
+        assertEquals(null, predictionStore.installedSha256())
+        assertEquals(before + 1, predictionStore.revision.value)
+        // Not asked again before the delay, and the check of everything is still due.
+        repository.refreshRiversIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
+        assertEquals(2, backend.server.requestCount)
+        assertEquals(null, repository.observeState().first().lastCheckedAt)
+    }
+
+    private fun gzip(text: String): ByteArray = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+    }.toByteArray()
 
     private fun signed(payload: String): String {
         val bytes = payload.toByteArray()

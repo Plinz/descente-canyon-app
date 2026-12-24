@@ -45,16 +45,55 @@ data class CanyonWeather(
 
     /**
      * Next thunderstorm after [now]: the hourly forecast (48 hours) gives its time, the daily one
-     * the later days. A storm of today that is already over is not announced.
+     * the later days, and the end of the day the hourly one stops in. A storm of today that is
+     * already over is not announced.
      */
     fun nextThunderstorm(now: LocalDateTime): ThunderstormForecast? {
         val stormHour = hourly.firstOrNull {
             it.dateTime.isAfter(now) && WeatherCondition.fromWmoCode(it.weatherCode) == WeatherCondition.THUNDERSTORM
         }
         if (stormHour != null) return ThunderstormForecast(stormHour.dateTime.toLocalDate(), stormHour.dateTime.toLocalTime())
-        val hourlyEnd = hourly.maxOfOrNull { it.dateTime }?.toLocalDate() ?: now.toLocalDate()
-        val stormDay = daily.firstOrNull { it.date.isAfter(hourlyEnd) && it.condition == WeatherCondition.THUNDERSTORM }
+        val hourlyEnd = hourly.maxOfOrNull { it.dateTime }
+        val today = now.toLocalDate()
+        val stormDay = daily.firstOrNull { day ->
+            day.condition == WeatherCondition.THUNDERSTORM && when {
+                hourlyEnd == null -> day.date.isAfter(today)
+
+                day.date.isAfter(hourlyEnd.toLocalDate()) -> true
+
+                // The hourly forecast stops during that day, and its storm is not in the hours covered.
+                day.date == hourlyEnd.toLocalDate() -> hourlyEnd.hour < LAST_HOUR && !day.date.isBefore(today) && !hasStormHour(day.date)
+
+                else -> false
+            }
+        }
         return stormDay?.let { ThunderstormForecast(it.date, null) }
+    }
+
+    private fun hasStormHour(date: LocalDate): Boolean = hourly.any {
+        it.dateTime.toLocalDate() == date && WeatherCondition.fromWmoCode(it.weatherCode) == WeatherCondition.THUNDERSTORM
+    }
+
+    /**
+     * What the forecast of the day of an outing, from [start] to [end], threatens it with: a storm
+     * up to its end (at any time of the day when the hourly forecast does not go that far), or
+     * heavy rain over the day. Null when nothing does.
+     */
+    fun riskDuring(start: LocalDateTime, end: LocalDateTime, now: LocalDateTime): WeatherRisk? {
+        val day = start.toLocalDate()
+        val from = maxOf(now, day.atStartOfDay())
+        val stormHour = hourly.firstOrNull {
+            !it.dateTime.isBefore(from) && !it.dateTime.isAfter(end) &&
+                WeatherCondition.fromWmoCode(it.weatherCode) == WeatherCondition.THUNDERSTORM
+        }
+        val isCovered = hourly.any { !it.dateTime.isBefore(end) }
+        val storm = when {
+            stormHour != null -> ThunderstormForecast(day, stormHour.dateTime.toLocalTime())
+            !isCovered && dayOf(day)?.condition == WeatherCondition.THUNDERSTORM -> ThunderstormForecast(day, null)
+            else -> null
+        }
+        val rain = dayOf(day)?.precipitationSumMm?.takeIf { it >= HEAVY_RAIN_DAY_MM }
+        return if (storm == null && rain == null) null else WeatherRisk(day, storm, rain)
     }
 
     /**
@@ -78,19 +117,25 @@ data class CanyonWeather(
 
         /** Age past which a forecast kept on the device no longer tells the day ahead. */
         val FRESH_FOR: Duration = Duration.ofHours(24)
+
+        private const val LAST_HOUR = 23
     }
 }
 
 /** Hourly rain before and after now, oldest first. */
 data class RainOutlook(val past: List<HourlyPrecipitation>, val next: List<HourlyPrecipitation>) {
-    val pastTotalMm: Double get() = past.sumOf { it.precipitationMm }
-    val nextTotalMm: Double get() = next.sumOf { it.precipitationMm }
+    /** The rain of the hours that have a value: at least that much when some have none. */
+    val pastTotalMm: Double get() = past.sumOf { it.precipitationMm ?: 0.0 }
+    val nextTotalMm: Double get() = next.sumOf { it.precipitationMm ?: 0.0 }
 
     /** Highest chance of rain over the coming hours, when the forecast gives one. */
     val maxProbabilityPercent: Int? get() = next.mapNotNull { it.precipitationProbabilityPercent }.maxOrNull()
 
     val hours: List<HourlyPrecipitation> get() = past + next
 }
+
+/** The storm and the heavy rain (mm over the day) forecast for the [day] of an outing, one of them at least. */
+data class WeatherRisk(val day: LocalDate, val storm: ThunderstormForecast?, val heavyRainMm: Double?)
 
 /** A forecast thunderstorm: its day, and its time when the hourly forecast covers it. */
 data class ThunderstormForecast(val date: LocalDate, val time: LocalTime?)
@@ -153,7 +198,8 @@ enum class WeatherLocationSource {
 
 data class HourlyPrecipitation(
     val dateTime: LocalDateTime,
-    val precipitationMm: Double,
+    /** Null when the forecast has no value for that hour: unknown, not dry. */
+    val precipitationMm: Double?,
     val rainMm: Double? = null,
     val showersMm: Double? = null,
     val precipitationProbabilityPercent: Int? = null,

@@ -17,6 +17,8 @@ data class ManifestPayloadDto(
     val catalogs: List<ManifestCatalogDto> = emptyList(),
     val catalogIndex: ManifestFileDto? = null,
     val predictions: ManifestFileDto? = null,
+    /** The latest flows of the river gauges ([LiveRiversDto]), published every hour. */
+    val rivers: ManifestFileDto? = null,
 )
 
 /** A published file of the manifest (catalog index, predictions): its path under v1/ and its SHA-256. */
@@ -218,6 +220,8 @@ data class ServerCanyonPredictionDto(
     val basis: Map<String, Double?> = emptyMap(),
     /** `[date, horizonDays, [p SEC..CRUE], rank, displayScore, highThreshold]` per day. */
     val days: List<kotlinx.serialization.json.JsonArray> = emptyList(),
+    /** The days after [days] (three and four days ahead), written alike: apps up to 3.7.1 would misname them. */
+    val later: List<kotlinx.serialization.json.JsonArray> = emptyList(),
     /** The Hub'Eau gauge on the canyon's river, when one is shown for it. */
     val gauge: ServerRiverGaugeDto? = null,
     /** A gauge of another source (SAIH Ebro), apart from [gauge]: apps up to 3.4.12 credit Hub'Eau for [gauge]. */
@@ -265,8 +269,21 @@ data class ServerRiverGaugeDto(
 @Serializable
 data class ServerFlowZoneDto(val low: String, val high: String, val from: Double, val to: Double? = null)
 
+/**
+ * The latest flow of every gauge (server predictions/live_rivers.py), read again between two runs of
+ * the estimates: gauge code -> `[epoch second, m³/s, m³/s 24 hours before or null]`.
+ */
 @Serializable
-data class LiveCheckDto(val days: Int, val since: String, val byHorizon: List<LiveCheckHorizonDto> = emptyList())
+data class LiveRiversDto(val schema: Int, val gauges: Map<String, List<Double?>> = emptyMap())
+
+@Serializable
+data class LiveCheckDto(
+    val days: Int,
+    val since: String,
+    val byHorizon: List<LiveCheckHorizonDto> = emptyList(),
+    /** Three and four days ahead, apart like [ServerCanyonPredictionDto.later]. */
+    val laterByHorizon: List<LiveCheckHorizonDto> = emptyList(),
+)
 
 @Serializable
 data class LiveCheckHorizonDto(

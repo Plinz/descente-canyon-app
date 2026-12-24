@@ -409,8 +409,8 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
     les pluviomètres comptent après 5 jours), `dwd` (Allemagne). Les sommes sur 14 et 30 jours
     apparaissent quand le serveur a gardé assez de jours.
 - **Débits des autres réseaux** (`dcserver/predictions/river_networks/`, même principe).
-- **Calcul** de J, J+1 et J+2 pour chaque canyon dont l'historique météo est complet (environ 7 min
-  pour 4 100 canyons, 150 Mo de mémoire), puis publication. Les mailles déjà complètes sont mises à
+- **Calcul** de J à J+4 pour chaque canyon dont l'historique météo est complet (le bilan
+  hydrologique de tous les canyons est simulé d'un coup), puis publication. Les mailles déjà complètes sont mises à
   jour et publiées d'abord ; le remplissage des nouvelles mailles (jusqu'à 1 h 30 les premiers jours)
   vient ensuite, suivi d'une seconde publication qui ajoute leurs canyons. Le J du fichier est le jour
   du calcul dans le fuseau de chaque canyon.
@@ -420,7 +420,7 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
   réanalyse sur laquelle il a appris, les seuls pluviomètres et débits déjà publiés). L'estimation de
   chaque heure de passage est gardée à part (00:20, 06:40, 12:40, 18:40 UTC), la première de chaque
   créneau. `predictions/journal-pending.sqlite3` garde tout pendant 30 jours en attendant un débit
-  signalé (environ 650 Mo en régime établi, 800 Mo avec un modèle fantôme) ;
+  signalé (environ 1,1 Go en régime établi avec les cinq jours, 1,3 Go avec un modèle fantôme) ;
   `predictions/journal.sqlite3` garde pour toujours les estimations qui en ont reçu un, avec lui
   (environ 60 Mo par an, sauvegardé). La **vérification en direct** en sort : la première estimation
   de chaque canyon pour chaque jour, comparée aux débits signalés des 90 derniers jours, publiée avec
@@ -437,9 +437,18 @@ dès la tâche suivante, sans nouvelle version de l'app. À chaque passage :
 et, pour un nouveau débit signalé, lit la page du canyon, calcule de nouveau ce canyon et ceux qui le
 comptent parmi leurs voisins, avec la météo déjà gardée (aucun appel Open-Meteo), puis publie le
 fichier avec eux. Un débit signalé pour aujourd'hui ne change pas l'estimation d'aujourd'hui (le
-modèle ne lit les débits que jusqu'à la veille) : il compte dès le lendemain ; un débit signalé pour
+modèle ne lit les débits que jusqu'à la veille) mais change celles des jours suivants ; un débit signalé pour
 hier ou avant la change dans le quart d'heure. Elle ne fait rien pendant un passage complet, qui
 l'attend s'il la trouve en cours.
+
+**Rivières presque en direct** (`live_rivers.py`, dans la même tâche, une fois par heure) : les réseaux
+qui donnent leurs dernières valeurs en quelques requêtes (Hub'Eau, SAIH de l'Èbre, BAFU, Autriche,
+Lombardie) sont relus et le dernier débit de chaque station est publié à part (`rivers` du manifeste,
+quelques Ko). L'app le met à la place de celui des estimations quand il est plus récent. Les
+moyennes journalières, que le modèle lit, restent aux passages complets. Le rapport : `rivers`.
+
+Les réseaux de stations sont lus côte à côte (`parallel.py`, six à la fois au plus) ; le rapport donne
+la durée de chacun (`seconds`).
 
 **Rattrapage du matin** (`catch_up.py`, dans la tâche des relevés) : plusieurs réseaux publient la
 veille après le passage de 06:40, et le suivant n'est qu'à 12:40. Une fois par heure entre 05 et 12 h

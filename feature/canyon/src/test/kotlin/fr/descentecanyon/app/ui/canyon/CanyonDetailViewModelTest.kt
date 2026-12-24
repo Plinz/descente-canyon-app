@@ -72,6 +72,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -88,12 +89,20 @@ class CanyonDetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private var now = Instant.parse("2026-07-14T06:00:00Z")
+    private val clock = object : Clock() {
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId) = fixed(now, zone)
+        override fun instant() = now
+    }
+    private val estimateUpdates = MutableSharedFlow<Unit>()
     private val canyonRepository = mockk<CanyonRepository>()
     private val favoritesRepository = mockk<FavoritesRepository>()
     private val photoRepository = mockk<PhotoRepository>()
     private val debitRepository = mockk<DebitRepository>()
     private val debitPredictionRepository = mockk<DebitPredictionRepository> {
         every { observeServerEstimates(any(), any()) } returns flowOf(emptyMap())
+        every { observeUpdates() } returns estimateUpdates
     }
     private val weatherRepository = mockk<WeatherRepository>()
     private val edfPracticabilityRepository = mockk<EdfPracticabilityRepository>()
@@ -390,6 +399,61 @@ class CanyonDetailViewModelTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `back on the page after a while, the weather, the dam and the estimate are read again, not before`() = runTest {
+        stubBaseState()
+        coEvery { canyonRepository.getCanyonPreview(42) } returns Result.success(detail())
+        coEvery { canyonRepository.getCanyonDetail(42) } returns Result.success(detail())
+        every { edfPracticabilityRepository.getReference(42) } returns EdfPracticabilityReference(40746706, "https://mariviereetmoi.edf.fr")
+        coEvery { edfPracticabilityRepository.getStatus(42) } returns Result.success(edfStatus())
+        coEvery { weatherRepository.getCanyonWeather(any()) } answers { Result.success(weather().copy(fetchedAt = now)) }
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        now = now.plus(Duration.ofMinutes(10))
+        viewModel.onResumed()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { weatherRepository.getCanyonWeather(any()) }
+        coVerify(exactly = 1) { edfPracticabilityRepository.getStatus(42) }
+
+        now = now.plus(Duration.ofMinutes(25))
+        coEvery { edfPracticabilityRepository.getStatus(42) } returns Result.failure(SocketTimeoutException())
+        viewModel.onResumed()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { weatherRepository.getCanyonWeather(any()) }
+        coVerify(exactly = 2) { edfPracticabilityRepository.getStatus(42) }
+        assertEquals(now, viewModel.uiState.value.weather?.fetchedAt)
+        // The status read before stays, with the error.
+        assertEquals(EdfPracticabilityCondition.APPROPRIATE, viewModel.uiState.value.edfStatus?.state)
+        assertNotNull(viewModel.uiState.value.edfStatusError)
+
+        // Pulling the page down reads them again at once.
+        viewModel.loadCanyon(42)
+        advanceUntilIdle()
+        coVerify(exactly = 3) { weatherRepository.getCanyonWeather(any()) }
+        coVerify(exactly = 3) { edfPracticabilityRepository.getStatus(42) }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an estimate that arrives after the page stopped waiting is shown`() = runTest {
+        stubBaseState()
+        coEvery { canyonRepository.getCanyonPreview(42) } returns Result.success(detail())
+        coEvery { canyonRepository.getCanyonDetail(42) } returns Result.success(detail())
+        coEvery { debitPredictionRepository.getPredictions(any()) } returns Result.failure(SocketTimeoutException())
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.predictionError)
+
+        coEvery { debitPredictionRepository.getCachedPredictions(42) } returns predictions()
+        estimateUpdates.emit(Unit)
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.predictions)
+        assertNull(viewModel.uiState.value.predictionError)
+    }
+
+    @Test
     fun `base detail merge preserves an already loaded watershed`() {
         val merged = mergeBaseCanyonDetail(
             newDetail = detail(),
@@ -536,6 +600,7 @@ class CanyonDetailViewModelTest {
             getCanyonDebitPredictionsUseCase = getCanyonDebitPredictionsUseCase,
             connectivityObserver = connectivityObserver,
             shownPredictions = ShownPredictions(),
+            clock = clock,
         ),
         media = CanyonMediaController(
             photoRepository = photoRepository,
@@ -554,7 +619,7 @@ class CanyonDetailViewModelTest {
             override suspend fun get(canyonId: Int): CanyonSeasonality? = null
         },
         debitPredictionRepository = debitPredictionRepository,
-        clock = Clock.fixed(Instant.parse("2026-07-14T06:00:00Z"), ZoneOffset.UTC),
+        clock = clock,
     )
 
     private fun stubBaseState(id: Int = 42) {

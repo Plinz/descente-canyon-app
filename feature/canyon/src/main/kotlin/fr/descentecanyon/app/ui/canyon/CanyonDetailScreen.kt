@@ -60,6 +60,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +117,7 @@ import fr.descentecanyon.app.ui.test.TestTags
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -336,7 +338,22 @@ fun CanyonDetailScreen(
                 }
 
                 uiState.canyonDetail != null -> {
-                    Box(
+                    // Only a pull shows the indicator: the page has its own line when it refreshes by itself.
+                    var isPulled by remember { mutableStateOf(false) }
+                    val isBusy = uiState.isRefreshingDetail || uiState.isLoadingWeather || uiState.isLoadingPredictions
+                    LaunchedEffect(isPulled, isBusy) {
+                        if (isPulled && !isBusy) {
+                            // The loads start a moment after the pull.
+                            delay(PULL_MIN_MS)
+                            isPulled = false
+                        }
+                    }
+                    PullToRefreshBox(
+                        isRefreshing = isPulled,
+                        onRefresh = {
+                            isPulled = true
+                            viewModel.loadCanyon(canyonId)
+                        },
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.TopCenter,
                     ) {
@@ -389,6 +406,8 @@ fun CanyonDetailScreen(
         }
     }
 }
+
+private const val PULL_MIN_MS = 600L
 
 /** Plan the outing (or open the one planned), and report the flow: labelled buttons above the navigation bar. */
 @Composable

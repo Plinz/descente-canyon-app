@@ -1,12 +1,14 @@
 """Walk-forward evaluation and final training of the debit models.
 
 Each model is a CatBoost classifier averaged with a small neural network (``network.py``) trained on
-the same rows. Two models share the feature contract:
+the same rows. Three models share the feature contract:
 
 * ``today`` (J0): every real-time source is known up to J-1;
 * ``horizon`` (J+1, J+2): reports (the canyon's own and its neighbours') and gauges are only known
   up to today - 1, i.e. lagged by the horizon (``infoLagDays``); trained on rows whose real-time
-  and history features are lagged by 1 or 2 days.
+  and history features are lagged by 1 or 2 days;
+* ``later`` (J+3, J+4): the same with 3 or 4 days, on half of the rows with the reports of one day
+  more: the server also reads those posted today (``runtime_reference.report_lag``).
 
 Walk-forward: for each test period, the models only know observations dated before the period
 (canyon history, massif/region priors and training rows), exactly like the app on the first day of
@@ -15,6 +17,8 @@ that period. Decision thresholds are tuned on the last training year (validation
 Usage:
   python train.py walkforward --dataset-dir build/debit-model/dataset --output-dir build/debit-model/walkforward
   python train.py final --dataset-dir build/debit-model/dataset --walkforward-dir build/debit-model/walkforward --output-dir build/debit-model/final
+
+``--models horizon,later`` runs only some of the models (``final``: added to those of the output directory).
 """
 from __future__ import annotations
 
@@ -38,6 +42,12 @@ FOLDS = [
     ("2024", "2024-01-01", "2025-01-01"),
     ("2025-2026", "2025-01-01", "2026-11-01"),
 ]
+MODELS = ("today", "horizon", "later")
+MODEL_LAGS = {"horizon": (1, 2), "later": (3, 4)}
+# Rows of the ``later`` training that know the reports of one day more.
+EVENING_FRACTION = 0.5
+# Reports posted the very day of the descent (posting dates of the site): what the evening knows of today's.
+SAME_DAY_POSTED = 0.72
 VALIDATION_DAYS = 365
 COLD_AUGMENT_FRACTION = 0.12  # share of training rows duplicated as "cold canyon" rows
 AUTO_HIDDEN_FRACTION = 0.2  # training rows without yesterday's automatic gauges (app used before 05:44 UTC)
@@ -70,33 +80,52 @@ def load(dataset_dir: Path):
 
 
 def load_lagged(dataset_dir: Path) -> dict[int, pd.DataFrame]:
-    """Real-time and since-last-report features as known 1 and 2 days earlier, indexed by observationId."""
-    return {lag: pd.read_pickle(dataset_dir / f"realtime_lag{lag}.pkl").set_index("observationId") for lag in (1, 2)}
+    """Real-time and since-last-report features as known 1 to 4 days earlier, indexed by observationId."""
+    lags = sorted(lag for of_model in MODEL_LAGS.values() for lag in of_model)
+    return {lag: pd.read_pickle(dataset_dir / f"realtime_lag{lag}.pkl").set_index("observationId") for lag in lags}
 
 
-LAGGED_COLUMNS = F.REALTIME_FEATURES + F.SINCE_LAST_FEATURES + F.INFO_FEATURES
+# What the reports give, apart from what is measured (gauges): the reports of today are read in the evening.
+REPORT_COLUMNS = F.NEIGHBOR_FEATURES + F.SINCE_LAST_FEATURES
+MEASURE_COLUMNS = [name for name in F.REALTIME_FEATURES if name not in F.NEIGHBOR_FEATURES] + F.INFO_FEATURES
 
 
-def with_lag(frame: pd.DataFrame, lagged: dict[int, pd.DataFrame], lags: np.ndarray, histories, observations, cutoff: int | None) -> pd.DataFrame:
+def with_lag(frame: pd.DataFrame, lagged: dict[int, pd.DataFrame], lags: np.ndarray, histories, observations, cutoff: int | None,
+             report_lags: np.ndarray | None = None) -> pd.DataFrame:
     """Copy of ``frame`` (history columns included) with what is known ``lags`` days earlier
     (0 = as is): real-time features, the canyon's own reports and what is measured since the last
-    one. ``cutoff``: the fold cutoff of the massif/region priors, as in ``with_history``."""
+    one. ``report_lags``: the reports (own and neighbours') known until another day than the gauges.
+    ``cutoff``: the fold cutoff of the massif/region priors, as in ``with_history``."""
+    report_lags = lags if report_lags is None else report_lags
     output = frame.copy()
     ids = output["observationId"].to_numpy()
-    for lag in (1, 2):
-        mask = lags == lag
-        if mask.any():
-            output.loc[output.index[mask], LAGGED_COLUMNS] = lagged[lag].loc[ids[mask], LAGGED_COLUMNS].to_numpy()
-    lagged_rows = lags > 0
-    if lagged_rows.any():
-        history = H.add_history(output[lagged_rows], histories, observations, cutoff, lags[lagged_rows])
+    for columns, row_lags in ((MEASURE_COLUMNS, lags), (REPORT_COLUMNS, report_lags)):
+        for lag in lagged:
+            mask = row_lags == lag
+            if mask.any():
+                output.loc[output.index[mask], columns] = lagged[lag].loc[ids[mask], columns].to_numpy()
+    behind = report_lags > 0
+    if behind.any():
+        history = H.add_history(output[behind], histories, observations, cutoff, report_lags[behind])
         columns = F.HISTORY_FEATURES + [H.MASSIF_FRAC_LOW]
-        output.loc[output.index[lagged_rows], columns] = history[columns].to_numpy()
+        output.loc[output.index[behind], columns] = history[columns].to_numpy()
     return output
 
 
-def random_lags(frame: pd.DataFrame, seed: int) -> np.ndarray:
-    return np.random.default_rng(seed).choice([1, 2], size=len(frame))
+def random_lags(frame: pd.DataFrame, seed: int, choices: tuple[int, ...] = MODEL_LAGS["horizon"]) -> np.ndarray:
+    return np.random.default_rng(seed).choice(list(choices), size=len(frame))
+
+
+def evening_lags(lags: np.ndarray, seed: int, fraction: float) -> np.ndarray:
+    """``lags`` with one day more of reports on a ``fraction`` of the rows."""
+    return lags - (np.random.default_rng(seed).random(len(lags)) < fraction)
+
+
+def lagged_rows(model_name: str, frame: pd.DataFrame, seed: int, lagged, histories, observations, cutoff: int | None) -> pd.DataFrame:
+    """The training (or validation) rows of the ``horizon`` or ``later`` model."""
+    lags = random_lags(frame, seed, MODEL_LAGS[model_name])
+    report_lags = evening_lags(lags, seed + 100, EVENING_FRACTION) if model_name == "later" else None
+    return with_lag(frame, lagged, lags, histories, observations, cutoff, report_lags)
 
 
 def with_history(base, histories, observations, cutoff: int | None):
@@ -136,7 +165,7 @@ def segment(frame: pd.DataFrame) -> np.ndarray:
     )
 
 
-# Highest threshold of P(GROS or more) served for J+1 and J+2. The cost the thresholds minimise is almost
+# Highest threshold of P(GROS or more) served from J+1 on. The cost the thresholds minimise is almost
 # flat around it, and the tuner can drift up for a gain of nothing while missing high flows (v14: 0.33
 # against 0.29, cost 0.3769 against 0.3781, high flows found 61.1 % against 64.7 %): kept at v13's value.
 MAX_HORIZON_HIGH_THRESHOLD = 0.29
@@ -228,17 +257,96 @@ def oof_frame(probabilities: np.ndarray, test: pd.DataFrame, name: str, trees: n
     return frame
 
 
+def today_block(train, validation, test) -> tuple[dict, pd.DataFrame, tuple]:
+    """Report block and out-of-fold predictions of the J0 model of a fold, with (model, network, thresholds)."""
+    model = fit(train, validation)
+    network = fit_network(train)
+    validation_trees, validation_probabilities = predict_both(model, network, validation)
+    thresholds = E.tune_thresholds(labels(validation), validation_probabilities)
+    risk = E.risk_thresholds(labels(validation), validation_probabilities)
+    test_trees, test_probabilities = predict_both(model, network, test)
+    block = report_block(labels(test), test_probabilities, thresholds, test)
+    block["treesOnly"] = trees_only(labels(validation), validation_trees, labels(test), test_trees)
+    cold_test = H.cold_canyon(test)
+    _, cold_probabilities = predict_both(model, network, cold_test)
+    cold_y = labels(cold_test)
+    block["coldCanyon"] = {
+        "model": {**E.level_metrics(cold_y, E.decide(cold_probabilities, thresholds)), **E.probabilistic_metrics(cold_y, cold_probabilities)},
+        "massifSeasonalClimatology": E.level_metrics(cold_y, np.clip(np.rint(cold_test["histSeasonMeanRank"].to_numpy()), 0, 5).astype(np.int64)),
+    }
+    auto_missing = test.copy()
+    auto_missing[[n for n in F.AUTO_RAIN_FEATURES if n != "mfAutoCount"]] = np.nan
+    auto_missing["mfAutoCount"] = 0.0
+    _, missing_probabilities = predict_both(model, network, auto_missing)
+    block["autoMissing"] = {**E.level_metrics(labels(test), E.decide(missing_probabilities, thresholds)), **E.probabilistic_metrics(labels(test), missing_probabilities)}
+    block["thresholds"] = thresholds.tolist()
+    block["riskThresholds"] = risk
+    block["bestIteration"] = int(model.get_best_iteration())
+    importances = model.get_feature_importance()
+    block["topFeatures"] = sorted(zip(F.FEATURE_NAMES, importances.tolist()), key=lambda item: -item[1])[:30]
+    return block, oof_frame(test_probabilities, test, "", test_trees), (model, network, thresholds)
+
+
+def lagged_block(model_name: str, train, validation, test, lagged, histories, observations, cutoff: int, today: tuple | None) -> tuple[dict, dict, pd.DataFrame]:
+    """``horizon`` or ``later`` model of a fold: its thresholds, its metrics by horizon (``J+1/horizonModel``...;
+    ``/evening``: today's reports read too) and the out-of-fold predictions of its first horizon."""
+    model_train = lagged_rows(model_name, train, 41, lagged, histories, observations, cutoff)
+    model_validation = lagged_rows(model_name, validation, 43, lagged, histories, observations, cutoff)
+    model = fit(model_train, model_validation)
+    network = fit_network(model_train)
+    validation_trees, validation_probabilities = predict_both(model, network, model_validation)
+    thresholds = E.tune_thresholds(labels(model_validation), validation_probabilities)
+    settings = {
+        "thresholds": thresholds.tolist(),
+        "riskThresholds": E.risk_thresholds(labels(model_validation), validation_probabilities),
+        "bestIteration": int(model.get_best_iteration()),
+    }
+    y = labels(test)
+    # The canyon was reported the day before the estimate is made for J+1: what the evening changes most.
+    own = test["histDaysSinceLast"].to_numpy() == 1
+    horizons, first = {}, None
+    for horizon in MODEL_LAGS[model_name]:
+        lags = np.full(len(test), horizon)
+        horizon_test = with_lag(test, lagged, lags, histories, observations, cutoff)
+        trees, probabilities = predict_both(model, network, horizon_test)
+
+        def metrics(p, tau=thresholds):
+            return {**E.level_metrics(y, E.decide(p, tau)), **E.probabilistic_metrics(y, p)}
+
+        horizons[f"J+{horizon}/{model_name}Model"] = metrics(probabilities)
+        horizons[f"J+{horizon}/{model_name}TreesOnly"] = trees_only(labels(model_validation), validation_trees, y, trees)
+        persistence = baselines(horizon_test)["persistence"]
+        horizons[f"J+{horizon}/persistence"] = E.level_metrics(y, persistence)
+        if today is not None:
+            horizons[f"J+{horizon}/todayModel"] = metrics(predict_both(today[0], today[1], horizon_test)[1], today[2])
+        for share, name in ((SAME_DAY_POSTED, "evening"), (1.0, "eveningAll")):
+            evening_test = with_lag(test, lagged, lags, histories, observations, cutoff, evening_lags(lags, 45, share))
+            evening = predict_both(model, network, evening_test)[1]
+            horizons[f"J+{horizon}/{model_name}Model/{name}"] = metrics(evening)
+            if horizon == 1:
+                horizons[f"J+1/{model_name}Model/{name}/reportedToday"] = {
+                    "n": int(own.sum()),
+                    "before": E.level_metrics(y[own], E.decide(probabilities[own], thresholds)),
+                    "after": E.level_metrics(y[own], E.decide(evening[own], thresholds)),
+                }
+        if first is None:
+            # Baselines and segments from what is known at that horizon too (persistence of the lagged history).
+            first = oof_frame(probabilities, horizon_test, "", trees)
+    return settings, horizons, first
+
+
 def walkforward(args) -> None:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     base, histories, observations = load(Path(args.dataset_dir))
     lagged = load_lagged(Path(args.dataset_dir))
     report = {
+        "models": args.models,
         "folds": {},
         "params": {k: v for k, v in PARAMS.items() if k != "class_names"},
         "network": {"hidden": list(N.HIDDEN), "epochs": N.EPOCHS, "members": len(N.SEEDS), "weight": N.WEIGHT},
     }
-    oof_today, oof_horizon = [], []
+    oof: dict[str, list[pd.DataFrame]] = {name: [] for name in args.models}
     for name, start, end in FOLDS:
         started = time.time()
         cutoff = day(start)
@@ -249,76 +357,29 @@ def walkforward(args) -> None:
         train = train_all[train_all["day"] < validation_start]
         validation = train_all[train_all["day"] >= validation_start]
         print(f"fold {name}: train={len(train)} validation={len(validation)} test={len(test)}", flush=True)
-
-        # J0 model
-        model = fit(train, validation)
-        network = fit_network(train)
-        validation_trees, validation_probabilities = predict_both(model, network, validation)
-        thresholds = E.tune_thresholds(labels(validation), validation_probabilities)
-        risk = E.risk_thresholds(labels(validation), validation_probabilities)
-        test_trees, test_probabilities = predict_both(model, network, test)
-        block = report_block(labels(test), test_probabilities, thresholds, test)
-        block["treesOnly"] = trees_only(labels(validation), validation_trees, labels(test), test_trees)
-        cold_test = H.cold_canyon(test)
-        _, cold_probabilities = predict_both(model, network, cold_test)
-        cold_y = labels(cold_test)
-        block["coldCanyon"] = {
-            "model": {**E.level_metrics(cold_y, E.decide(cold_probabilities, thresholds)), **E.probabilistic_metrics(cold_y, cold_probabilities)},
-            "massifSeasonalClimatology": E.level_metrics(cold_y, np.clip(np.rint(cold_test["histSeasonMeanRank"].to_numpy()), 0, 5).astype(np.int64)),
-        }
-        auto_missing = test.copy()
-        auto_missing[[n for n in F.AUTO_RAIN_FEATURES if n != "mfAutoCount"]] = np.nan
-        auto_missing["mfAutoCount"] = 0.0
-        _, missing_probabilities = predict_both(model, network, auto_missing)
-        block["autoMissing"] = {**E.level_metrics(labels(test), E.decide(missing_probabilities, thresholds)), **E.probabilistic_metrics(labels(test), missing_probabilities)}
-        block["thresholds"] = thresholds.tolist()
-        block["riskThresholds"] = risk
-        block["bestIteration"] = int(model.get_best_iteration())
-        importances = model.get_feature_importance()
-        block["topFeatures"] = sorted(zip(F.FEATURE_NAMES, importances.tolist()), key=lambda item: -item[1])[:30]
-
-        # J+1 / J+2 model: real-time information lagged by the horizon
-        horizon_train = with_lag(train, lagged, random_lags(train, 41), histories, observations, cutoff)
-        horizon_validation = with_lag(validation, lagged, random_lags(validation, 43), histories, observations, cutoff)
-        horizon_model = fit(horizon_train, horizon_validation)
-        horizon_network = fit_network(horizon_train)
-        horizon_validation_trees, horizon_validation_probabilities = predict_both(horizon_model, horizon_network, horizon_validation)
-        horizon_thresholds = E.tune_thresholds(labels(horizon_validation), horizon_validation_probabilities)
-        block["horizonModel"] = {
-            "thresholds": horizon_thresholds.tolist(),
-            "riskThresholds": E.risk_thresholds(labels(horizon_validation), horizon_validation_probabilities),
-            "bestIteration": int(horizon_model.get_best_iteration()),
-        }
+        block, today = {}, None
+        if "today" in args.models:
+            block, predictions, today = today_block(train, validation, test)
+            oof["today"].append(predictions.assign(fold=name))
         block["horizons"] = {}
-        for horizon in (1, 2):
-            horizon_test = with_lag(test, lagged, np.full(len(test), horizon), histories, observations, cutoff)
-            for model_name, current, current_network, current_thresholds in (
-                ("horizonModel", horizon_model, horizon_network, horizon_thresholds),
-                ("todayModel", model, network, thresholds),
-            ):
-                trees, probabilities = predict_both(current, current_network, horizon_test)
-                block["horizons"][f"J+{horizon}/{model_name}"] = {
-                    **E.level_metrics(labels(test), E.decide(probabilities, current_thresholds)),
-                    **E.probabilistic_metrics(labels(test), probabilities),
-                }
-                if model_name == "horizonModel":
-                    block["horizons"][f"J+{horizon}/horizonTreesOnly"] = trees_only(labels(horizon_validation), horizon_validation_trees, labels(test), trees)
-                if horizon == 1 and model_name == "horizonModel":
-                    # Baselines and segments from what is known at J+1 too (persistence of the lagged history).
-                    oof_horizon.append(oof_frame(probabilities, horizon_test, name, trees))
+        for model_name in MODEL_LAGS:
+            if model_name in args.models:
+                settings, horizons, predictions = lagged_block(model_name, train, validation, test, lagged, histories, observations, cutoff, today)
+                block[f"{model_name}Model"] = settings
+                block["horizons"].update(horizons)
+                oof[model_name].append(predictions.assign(fold=name))
         block["seconds"] = round(time.time() - started)
         report["folds"][name] = block
-        oof_today.append(oof_frame(test_probabilities, test, name, test_trees))
-        print(json.dumps({"fold": name, "model": block["model"], "persistence": block["persistence"], "horizons": block["horizons"]}, indent=1), flush=True)
+        print(json.dumps({"fold": name, **{key: block[key] for key in ("model", "persistence", "horizons") if key in block}}, indent=1), flush=True)
         (output_dir / "report.json").write_text(json.dumps(report, indent=1, default=str))
 
     pooled = {}
-    for model_name, frames, key in (("today", oof_today, "thresholds"), ("horizon", oof_horizon, None)):
+    for model_name, frames in oof.items():
         frame = pd.concat(frames, ignore_index=True)
         frame.to_pickle(output_dir / f"oof_{model_name}.pkl")
         probabilities = frame[[f"p{k}" for k in range(6)]].to_numpy()
         y = frame["rank"].to_numpy()
-        fold_thresholds = [report["folds"][n][key] if key else report["folds"][n]["horizonModel"]["thresholds"] for n, _, _ in FOLDS]
+        fold_thresholds = [(report["folds"][n] if model_name == "today" else report["folds"][n][f"{model_name}Model"])["thresholds"] for n, _, _ in FOLDS]
         thresholds = np.mean(fold_thresholds, axis=0)
         pooled[model_name] = {
             "thresholds": thresholds.tolist(),
@@ -328,8 +389,9 @@ def walkforward(args) -> None:
             "recentPersistenceElseSeason": E.level_metrics(y, frame["recentPersistenceElseSeason"].to_numpy()),
             "seasonalClimatology": E.level_metrics(y, frame["seasonalClimatology"].to_numpy()),
         }
-    report["pooled"] = pooled["today"]
-    report["pooledHorizonJ1"] = pooled["horizon"]
+    for model_name, key in (("today", "pooled"), ("horizon", "pooledHorizonJ1"), ("later", "pooledLaterJ3")):
+        if model_name in pooled:
+            report[key] = pooled[model_name]
     (output_dir / "report.json").write_text(json.dumps(report, indent=1, default=str))
     print(json.dumps(pooled, indent=1))
 
@@ -341,11 +403,13 @@ def final(args) -> None:
     base, histories, observations = load(Path(args.dataset_dir))
     lagged = load_lagged(Path(args.dataset_dir))
     data = with_history(base, histories, observations, None)
-    summary = {"rowCount": int(len(data)), "firstDay": str(F.from_epoch_day(int(data["day"].min()))), "lastDay": str(F.from_epoch_day(int(data["day"].max())))}
-    for model_name, oof_file, best_iterations, rows in (
-        ("today", "oof_today.pkl", [b["bestIteration"] for b in walk["folds"].values()], data),
-        ("horizon", "oof_horizon.pkl", [b["horizonModel"]["bestIteration"] for b in walk["folds"].values()], with_lag(data, lagged, random_lags(data, 47), histories, observations, None)),
-    ):
+    summary_path = output_dir / "summary.json"
+    # The models already there are kept (--models).
+    summary = json.loads(summary_path.read_text()) if summary_path.exists() and set(args.models) != set(MODELS) else {}
+    summary.update({"rowCount": int(len(data)), "firstDay": str(F.from_epoch_day(int(data["day"].min()))), "lastDay": str(F.from_epoch_day(int(data["day"].max())))})
+    for model_name in args.models:
+        rows = data if model_name == "today" else lagged_rows(model_name, data, 47, lagged, histories, observations, None)
+        best_iterations = [(b if model_name == "today" else b[f"{model_name}Model"])["bestIteration"] for b in walk["folds"].values()]
         iterations = int(np.mean(best_iterations) * 1.15) + 1
         print(f"final {model_name} fit on {len(rows)} rows, {iterations} iterations", flush=True)
         model = fit(rows, None, iterations=iterations)
@@ -353,11 +417,11 @@ def final(args) -> None:
         network = fit_network(rows)
         network.write(output_dir / f"network_{model_name}.mlp")
         # Decision thresholds from honest out-of-fold predictions (models that never saw those rows).
-        oof = pd.read_pickle(Path(args.walkforward_dir) / oof_file)
+        oof = pd.read_pickle(Path(args.walkforward_dir) / f"oof_{model_name}.pkl")
         probabilities = oof[[f"p{k}" for k in range(6)]].to_numpy()
         y = oof["rank"].to_numpy()
         thresholds = E.tune_thresholds(y, probabilities)
-        if model_name == "horizon":
+        if model_name in MODEL_LAGS:
             thresholds[E.HIGH_RANK - 1] = min(thresholds[E.HIGH_RANK - 1], MAX_HORIZON_HIGH_THRESHOLD)
         importances = model.get_feature_importance()
         summary[model_name] = {
@@ -369,7 +433,7 @@ def final(args) -> None:
             "topFeatures": sorted(zip(F.FEATURE_NAMES, importances.tolist()), key=lambda item: -item[1])[:40],
         }
         rows[["observationId", "canyonId", "day", "rank"] + F.FEATURE_NAMES].head(2000).to_pickle(output_dir / f"sample_rows_{model_name}.pkl")
-    (output_dir / "summary.json").write_text(json.dumps(summary, indent=1))
+    summary_path.write_text(json.dumps(summary, indent=1))
     print(json.dumps({k: (v if not isinstance(v, dict) else {kk: vv for kk, vv in v.items() if kk != "topFeatures"}) for k, v in summary.items()}, indent=1))
 
 
@@ -379,7 +443,9 @@ def main() -> None:
     parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
     parser.add_argument("--walkforward-dir", default="build/debit-model/walkforward")
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--models", default=",".join(MODELS), help="comma-separated, among " + ", ".join(MODELS))
     args = parser.parse_args()
+    args.models = [name for name in MODELS if name in {part.strip() for part in args.models.split(",")}]
     if args.mode == "walkforward":
         walkforward(args)
     else:

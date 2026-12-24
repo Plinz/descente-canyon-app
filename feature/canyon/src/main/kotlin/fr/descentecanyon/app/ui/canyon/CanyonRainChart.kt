@@ -56,7 +56,7 @@ internal fun RainTimelineChart(rain: RainOutlook, now: LocalDateTime, modifier: 
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val textMeasurer = rememberTextMeasurer()
     val today = now.toLocalDate()
-    val scaleMm = rainScaleMm(hours.maxOf { it.precipitationMm })
+    val scaleMm = rainScaleMm(hours.maxOf { it.precipitationMm ?: 0.0 })
 
     // Each bar is the rain of the hour before its time: it belongs to the day that hour starts in.
     val barDays = hours.map { it.dateTime.minusHours(1).toLocalDate() }
@@ -105,8 +105,9 @@ internal fun RainTimelineChart(rain: RainOutlook, now: LocalDateTime, modifier: 
             // One bar per hour, rounded at the data end, at least visible when it rained at all.
             val corner = min(barWidth / 2f, 2.dp.toPx())
             hours.forEachIndexed { index, hour ->
-                if (hour.precipitationMm <= 0.0) return@forEachIndexed
-                val height = max((hour.precipitationMm / scaleMm).toFloat().coerceAtMost(1f) * plotHeight, hairline)
+                val rainMm = hour.precipitationMm ?: 0.0
+                if (rainMm <= 0.0) return@forEachIndexed
+                val height = max((rainMm / scaleMm).toFloat().coerceAtMost(1f) * plotHeight, hairline)
                 val left = index * slot + gap / 2f
                 val path = Path().apply {
                     addRoundRect(
@@ -185,8 +186,9 @@ private fun ThunderstormHoursLegend() {
 /** What the chart shows, for screen readers: the window and its heaviest hour. */
 @Composable
 private fun rainChartDescription(rain: RainOutlook): String {
-    val heaviest = rain.hours.maxByOrNull { it.precipitationMm }
-    if (heaviest == null || heaviest.precipitationMm <= 0.0) {
+    val heaviest = rain.hours.maxByOrNull { it.precipitationMm ?: 0.0 }
+    val heaviestMm = heaviest?.precipitationMm ?: 0.0
+    if (heaviest == null || heaviestMm <= 0.0) {
         return stringResource(R.string.weather_rain_chart_description_dry, rain.past.size, rain.next.size)
     }
     val locale = LocalLocale.current.platformLocale
@@ -196,7 +198,7 @@ private fun rainChartDescription(rain: RainOutlook): String {
         R.string.weather_rain_chart_description,
         rain.past.size,
         rain.next.size,
-        String.format(locale, "%.1f mm/h", heaviest.precipitationMm),
+        String.format(locale, "%.1f mm/h", heaviestMm),
         "${dayName(hourStart.toLocalDate())} $time",
     )
 }

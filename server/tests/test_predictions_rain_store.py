@@ -81,3 +81,29 @@ def test_a_failing_reader_keeps_what_it_gave_and_a_provisional_day_stays_below_a
     assert report["errors"] and report["days"] == 2
     assert rain.daily([CODE, "OTHER_1"]) == {CODE: {day - 5: 2.0, day: 8.0}}
     rain.close()
+
+
+def test_a_day_added_up_from_every_hour_does_not_lose_the_hours_dropped_later(tmp_path):
+    day = date(2026, 12, 5)
+    first = datetime(2026, 12, 5, 0, 0, tzinfo=ZONE)
+    given = [NETWORKS.Sample(CODE, int((first + timedelta(hours=i)).timestamp()), 1.0) for i in range(1, 25)]
+    rain = _store(_repo(tmp_path), _reader(lambda ctx: list(given)))
+    rain.refresh(SimpleNamespace(calls=0), NOW)
+    assert rain.daily([CODE])[CODE][epoch_day(day)] == 24.0
+    # Six hours apart, the runs drop the samples of the day hour after hour, five days later.
+    for hours in range(6, 24 * 6, 6):
+        now = NOW + hours * 3600
+        given[:] = [NETWORKS.Sample(CODE, int(now) // 3600 * 3600, 0.0)]
+        rain.refresh(SimpleNamespace(calls=0), now)
+        assert rain.daily([CODE])[CODE][epoch_day(day)] == 24.0
+    assert rain.db.execute("SELECT COUNT(*) FROM sample WHERE end <= ?", (int(first.timestamp()) + 86400,)).fetchone() == (0,)
+    rain.close()
+
+
+def test_the_first_reading_adds_up_the_days_older_than_the_samples_kept(tmp_path):
+    first = datetime(2026, 11, 28, 0, 0, tzinfo=ZONE)
+    samples = [NETWORKS.Sample(CODE, int((first + timedelta(hours=i)).timestamp()), 0.5) for i in range(1, 25)]
+    rain = _store(_repo(tmp_path), _reader(samples))
+    rain.refresh(SimpleNamespace(calls=0), NOW)
+    assert rain.daily([CODE])[CODE] == {epoch_day(date(2026, 11, 28)): 12.0}
+    rain.close()

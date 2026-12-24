@@ -100,6 +100,8 @@ class DebitModelInfoStore @Inject constructor(
 
         startsWith("mf") -> DebitPredictionDriver.RAIN_GAUGES
 
+        startsWith("rg") -> DebitPredictionDriver.RIVER_GAUGE
+
         startsWith("massif") || startsWith("region") -> DebitPredictionDriver.AREA_CONTEXT
 
         startsWith("wPrecip") || startsWith("hLiquid") || startsWith("hQ") || startsWith("hZQ") ||

@@ -3,6 +3,7 @@ package fr.descentecanyon.app.data.repository
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.remote.backend.LiveCheckDto
+import fr.descentecanyon.app.data.remote.backend.LiveRiversDto
 import fr.descentecanyon.app.data.remote.backend.ServerCanyonPredictionDto
 import fr.descentecanyon.app.data.remote.backend.ServerFlowZoneDto
 import fr.descentecanyon.app.data.remote.backend.ServerPredictionsDto
@@ -33,6 +34,10 @@ import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -51,6 +56,9 @@ import kotlinx.serialization.json.longOrNull
  * The file is current while its first day is today in the canyon's time zone and it is less than
  * [MAX_AGE] old. Older, up to [KEPT_MAX_AGE] (no network in the mountains, no newer file yet), its
  * days still to come are shown as an earlier estimate.
+ *
+ * The latest flows of the river gauges come in a small file of their own, read more often: they
+ * replace those of the estimates when they are newer.
  */
 @Singleton
 class ServerPredictionStore internal constructor(private val directory: File, private val json: Json, private val clock: Clock) {
@@ -64,26 +72,57 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
     @Volatile
     private var loaded: Pair<String, ServerPredictionsDto>? = null
 
-    fun installedSha256(): String? = shaFile.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+    private val riversFile: File get() = File(directory, RIVERS_FILE_NAME)
+    private val riversShaFile: File get() = File(directory, RIVERS_SHA_FILE_NAME)
+
+    @Volatile
+    private var loadedRivers: Pair<String, LiveRiversDto>? = null
+
+    private val _revision = MutableStateFlow(0)
+
+    /** Changes each time newer estimates or river flows are kept. */
+    val revision: StateFlow<Int> = _revision.asStateFlow()
+
+    fun installedSha256(): String? = shaOf(shaFile)
+
+    fun installedRiversSha256(): String? = shaOf(riversShaFile)
+
+    private fun shaOf(file: File): String? = file.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
 
     /** Keeps [gzipped] (already checked against the manifest) as the estimates in use. */
     @Synchronized
     fun install(gzipped: ByteArray, sha256: String) {
         val parsed = decode(gzipped)
+        write(gzipped, file)
+        shaFile.writeText(sha256)
+        loaded = sha256 to parsed
+        _revision.update { it + 1 }
+    }
+
+    /** Keeps [gzipped] (already checked against the manifest) as the latest river flows. */
+    @Synchronized
+    fun installRivers(gzipped: ByteArray, sha256: String) {
+        val parsed = decodeRivers(gzipped)
+        write(gzipped, riversFile)
+        riversShaFile.writeText(sha256)
+        loadedRivers = sha256 to parsed
+        _revision.update { it + 1 }
+    }
+
+    private fun write(gzipped: ByteArray, file: File) {
         directory.mkdirs()
-        val partial = File(directory, "$FILE_NAME.part")
+        val partial = File(directory, "${file.name}.part")
         partial.writeBytes(gzipped)
         if (!partial.renameTo(file)) {
             partial.delete()
-            throw IOException("Cannot keep the server estimates")
+            throw IOException("Cannot keep ${file.name}")
         }
-        shaFile.writeText(sha256)
-        loaded = sha256 to parsed
     }
 
     @Synchronized
     fun clear() {
         loaded = null
+        loadedRivers = null
         directory.deleteRecursively()
     }
 
@@ -91,7 +130,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
     fun predictions(canyonId: Int, reliability: DebitPredictionReliability? = null): CanyonDebitPredictions? {
         val estimates = kept() ?: return null
         val canyon = estimates.canyons[canyonId.toString()] ?: return null
-        return runCatching { toDomain(estimates, canyon, reliability, clock.instant()) }.getOrNull()
+        return runCatching { toDomain(estimates, canyon, reliability, clock.instant(), rivers()?.gauges.orEmpty()) }.getOrNull()
     }
 
     /**
@@ -109,7 +148,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             val canyon = estimates.canyons[canyonId.toString()] ?: continue
             val today = todayByZone.getOrPut(canyon.tz) { now.atZone(zoneOf(canyon.tz)).toLocalDate() }
             if (date.isBefore(today)) continue
-            val day = canyon.days.firstOrNull { it.firstOrNull()?.jsonPrimitive?.content == wanted } ?: continue
+            val day = canyon.allDays().firstOrNull { it.firstOrNull()?.jsonPrimitive?.content == wanted } ?: continue
             runCatching { dailyPrediction(day, today) }.getOrNull()?.let { result[canyonId] = it }
         }
         return result
@@ -117,6 +156,9 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
 
     /** Epoch day of the last report the server knew for [canyonId] when it computed its estimate. */
     fun lastReportDay(canyonId: Int): Long? = kept()?.canyons?.get(canyonId.toString())?.last
+
+    /** A river gauge is published for [canyonId], whether or not it measured lately. */
+    fun hasGauge(canyonId: Int): Boolean = kept()?.canyons?.get(canyonId.toString())?.shownGauge() != null
 
     fun liveCheck(): DebitLiveCheck? = estimates()?.liveCheck?.let(::toDomain)
 
@@ -134,18 +176,38 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
         return parsed
     }
 
+    @Synchronized
+    private fun rivers(): LiveRiversDto? {
+        val sha = installedRiversSha256() ?: return null
+        loadedRivers?.takeIf { it.first == sha }?.let { return it.second }
+        val parsed = runCatching { decodeRivers(riversFile.readBytes()) }.getOrNull() ?: return null
+        loadedRivers = sha to parsed
+        return parsed
+    }
+
+    private fun decodeRivers(gzipped: ByteArray): LiveRiversDto {
+        val parsed = json.decodeFromString(LiveRiversDto.serializer(), unzip(gzipped))
+        require(parsed.schema == RIVERS_SCHEMA) { "Unknown rivers schema ${parsed.schema}" }
+        return parsed
+    }
+
+    private fun unzip(gzipped: ByteArray): String =
+        GZIPInputStream(gzipped.inputStream()).bufferedReader(Charsets.UTF_8).use { it.readText() }
+
     private fun decode(gzipped: ByteArray): ServerPredictionsDto {
-        val text = GZIPInputStream(gzipped.inputStream()).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val parsed = json.decodeFromString(ServerPredictionsDto.serializer(), text)
+        val parsed = json.decodeFromString(ServerPredictionsDto.serializer(), unzip(gzipped))
         require(parsed.schema == SCHEMA) { "Unknown estimates schema ${parsed.schema}" }
         return parsed
     }
 
     internal companion object {
         const val SCHEMA = 1
+        const val RIVERS_SCHEMA = 1
         private const val DIRECTORY_NAME = "server-predictions"
         private const val FILE_NAME = "predictions.json.gz"
         private const val SHA_FILE_NAME = "predictions.sha256"
+        private const val RIVERS_FILE_NAME = "rivers.json.gz"
+        private const val RIVERS_SHA_FILE_NAME = "rivers.sha256"
         private const val HIGH_RANK = 3
         private const val LOW_RANK = 1
 
@@ -157,8 +219,19 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
 
         private const val USUAL_VALUES = 4
 
-        /** A file estimates today and the next two days: after that it has nothing left to show. */
-        val KEPT_MAX_AGE: Duration = Duration.ofDays(2)
+        /** A file estimates today and the next four days: after that it has nothing left to show. */
+        val KEPT_MAX_AGE: Duration = Duration.ofDays(4)
+
+        private fun ServerCanyonPredictionDto.allDays(): List<JsonArray> = days + later
+
+        private fun ServerCanyonPredictionDto.shownGauge(): ServerRiverGaugeDto? = nearGauge ?: flowGauge ?: riverGauge ?: gauge
+
+        /** The gauge with the flow of [live] (`[epoch second, m³/s, 24 h before]`) when it is newer. */
+        private fun ServerRiverGaugeDto.withLatest(live: List<Double?>?): ServerRiverGaugeDto {
+            val measuredAt = live?.getOrNull(0)?.toLong() ?: return this
+            val flow = live.getOrNull(1) ?: return this
+            return if (at != null && at >= measuredAt) this else copy(q = flow, at = measuredAt, q24h = live.getOrNull(2))
+        }
 
         /** [canyon]'s days from today on (null when none is left), current or from an earlier file. */
         internal fun toDomain(
@@ -166,10 +239,11 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             canyon: ServerCanyonPredictionDto,
             reliability: DebitPredictionReliability?,
             now: Instant,
+            rivers: Map<String, List<Double?>> = emptyMap(),
         ): CanyonDebitPredictions? {
             val computedAt = Instant.ofEpochSecond(file.computedAt)
             val today = now.atZone(zoneOf(canyon.tz)).toLocalDate()
-            val days = canyon.days.map { dailyPrediction(it, today) }.filterNot { it.date.isBefore(today) }
+            val days = canyon.allDays().map { dailyPrediction(it, today) }.filterNot { it.date.isBefore(today) }
             if (days.isEmpty()) return null
             // The file's first day is the day its inputs (basis) were read for.
             val firstDay = canyon.days.firstOrNull()?.get(0)?.jsonPrimitive?.content?.let(LocalDate::parse)
@@ -182,9 +256,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
                 isFromCache = !current,
                 basis = firstDay?.takeIf { it == today }?.let { basisOf(canyon.basis, it) },
                 reliability = reliability,
-                measuredFlow = (canyon.nearGauge ?: canyon.flowGauge ?: canyon.riverGauge ?: canyon.gauge)?.let {
-                    measuredFlowOf(it, computedAt, now)
-                },
+                measuredFlow = canyon.shownGauge()?.let { measuredFlowOf(it.withLatest(rivers[it.code]), computedAt, now) },
             )
         }
 
@@ -320,7 +392,7 @@ class ServerPredictionStore internal constructor(private val directory: File, pr
             return DebitLiveCheck(
                 since = since,
                 days = check.days,
-                horizons = check.byHorizon.sortedBy { it.horizon }.map {
+                horizons = (check.byHorizon + check.laterByHorizon).sortedBy { it.horizon }.map {
                     DebitLiveCheckHorizon(
                         horizonDays = it.horizon,
                         reportCount = it.reports,

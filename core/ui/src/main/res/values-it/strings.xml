@@ -357,6 +357,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="edf_status_projection">Soglia rossa verso le %1$s al ritmo attuale (calcolo dell\'app, non di EDF).</string>
     <string name="notification_outing_dam_title">Invaso in zona rossa EDF</string>
     <string name="notification_outing_dam_body">%1$s: %2$s è in zona rossa, EDF segnala un rischio elevato di sfioro nelle prossime 4 ore.</string>
+    <string name="notification_outing_weather_title">Meteo della tua uscita: %1$s</string>
     <string name="prediction_title">Stima della portata</string>
     <string name="prediction_loading">Caricamento della stima…</string>
     <string name="prediction_unavailable">Stima non disponibile per questo canyon.</string>
@@ -364,6 +365,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_today">Oggi</string>
     <string name="prediction_tomorrow">Domani</string>
     <string name="prediction_day_after_tomorrow">Dopodomani</string>
+    <string name="prediction_until_day">Stima fino a %1$s nei dettagli</string>
     <string name="prediction_level_low">Basso</string>
     <string name="prediction_level_medium">Medio</string>
     <string name="prediction_level_high">Alto</string>
@@ -374,11 +376,11 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_info_title">Capire la stima</string>
     <string name="prediction_info_error">Impossibile caricare le informazioni sulla stima.</string>
     <string name="prediction_info_reading_title">Leggere l\'indicatore</string>
-    <string name="prediction_info_reading_p1">Ogni riga corrisponde a un giorno: oggi, domani e dopodomani. L\'indicatore mostra la portata probabile tra Asciutto e Piena.</string>
+    <string name="prediction_info_reading_p1">Ogni riga corrisponde a un giorno: da oggi a quattro giorni dopo. L\'indicatore mostra la portata probabile tra Asciutto e Piena.</string>
     <string name="prediction_info_reading_p2">Più il cursore si avvicina ad Alta, Molto alta o Piena, più il modello stima che la portata possa diventare carica.</string>
     <string name="prediction_info_data_title">Quali dati vengono utilizzati</string>
     <string name="prediction_info_data_p1">Il modello simula lo stato idrologico del bacino negli ultimi 400 giorni a partire dai dati meteo (rianalisi ERA5, poi previsioni ECMWF): manto nevoso per fascia di quota, fusione, umidità del suolo e serbatoi da rapidi a lenti (temporali, falde, carsismo).</string>
-    <string name="prediction_info_data_p2">Combina questo stato con le caratteristiche fisiche del bacino, le portate segnalate negli ultimi giorni sul torrente e sui torrenti vicini (entro 30 km), la pioggia misurata dai pluviometri vicini delle reti pubbliche (Francia, Svizzera, Spagna, Italia, Austria, Slovenia, Creta e Madera) e, per le forre collegate a una stazione del loro fiume (in Francia, in Svizzera, in Spagna, in Italia e in Slovenia), la portata che ha misurato il giorno prima. Domani e dopodomani usano un secondo modello, addestrato con le informazioni disponibili il giorno prima.</string>
+    <string name="prediction_info_data_p2">Combina questo stato con le caratteristiche fisiche del bacino, le portate segnalate negli ultimi giorni sul torrente e sui torrenti vicini (entro 30 km), la pioggia misurata dai pluviometri vicini delle reti pubbliche (Francia, Svizzera, Spagna, Portogallo, Italia, Austria, Germania, Slovenia e Grecia) e, per le forre collegate a una stazione del loro fiume (in Francia, in Svizzera, in Spagna, in Italia e in Slovenia), la portata che ha misurato il giorno prima. I giorni successivi hanno modelli propri, uno per domani e dopodomani, uno per i due giorni seguenti, addestrati con le informazioni disponibili in anticipo.</string>
     <string name="prediction_info_training_title">Dati di addestramento</string>
     <string name="prediction_info_stat_total_observations">%1$s osservazioni passate utilizzate in totale</string>
     <string name="prediction_info_stat_feature_count">%1$s variabili prese in considerazione dal modello</string>
@@ -711,7 +713,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="river_info_basis_neighbour_km">Fiume vicino, a %1$s km in linea d\'aria: non è il fiume del canyon</string>
     <string name="river_info_basis_neighbour">Fiume vicino: non è il fiume del canyon</string>
     <string name="river_info_basis_measure_now">Ultima misura: %1$s</string>
-    <string name="river_info_basis_measure_yesterday">Nessuna misura da più di 24 ore: viene mostrata la media di ieri</string>
+    <string name="river_info_basis_measure_yesterday">Nessuna misura da più di 12 ore: viene mostrata la media di ieri</string>
     <string name="river_info_basis_bands">Fasce colorate: %1$d, secondo le relazioni del canyon</string>
     <string name="river_info_basis_no_bands">Nessuna fascia colorata: le relazioni del canyon non bastano a collegare i suoi livelli a questa stazione</string>
     <string name="river_info_read_title">Leggere il grafico</string>
@@ -734,7 +736,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="river_info_where_p3">Per un canyon con poche relazioni, è semplicemente il fiume più vicino: dà allora solo una tendenza.</string>
     <string name="river_info_limits_title">Limiti importanti</string>
     <string name="river_info_limits_p1">La stazione non è al canyon: affluenti, prese d\'acqua, rilasci delle dighe o temporali molto localizzati possono rendere il canyon molto diverso dal fiume misurato.</string>
-    <string name="river_info_limits_p2">Se la stazione non ha pubblicato nulla da più di 24 ore, la scheda mostra la media di ieri; senza misura di ieri, non compare.</string>
+    <string name="river_info_limits_p2">Se la stazione non ha pubblicato nulla da più di 12 ore, la scheda mostra la media di ieri; senza misura di ieri, non compare.</string>
     <string name="river_info_limits_p3">Nessun colore sostituisce un\'occhiata all\'acqua sul posto.</string>
     <string name="prediction_gauge_note">Colori dalle relazioni della forra. Guarda l\'acqua sul posto.</string>
     <string name="prediction_gauge_note_no_ranges">Dice soprattutto se l\'acqua sale o scende. Guarda l\'acqua sul posto.</string>
@@ -1680,6 +1682,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_driver_neighbor_reports_description">I livelli segnalati negli ultimi giorni nei canyon entro 30 km, confrontati con il loro livello abituale, dicono se la zona ha più o meno acqua del solito.</string>
     <string name="prediction_driver_rain_gauges_title">Pluviometri vicini</string>
     <string name="prediction_driver_rain_gauges_description">La pioggia misurata dai pluviometri delle reti pubbliche entro 25 km, il giorno prima e nelle ultime settimane, completa il modello meteo.</string>
+    <string name="prediction_driver_river_gauge_title">Stazione del fiume</string>
+    <string name="prediction_driver_river_gauge_description">Per le forre collegate a una stazione, la portata misurata il giorno prima, confrontata con quella dei giorni in cui è stata segnalata una portata.</string>
     <string name="prediction_basis_title">Su cosa si basa la stima</string>
     <string name="prediction_basis_no_report">Nessuna portata segnalata in questo canyon: la stima si basa sul suo massiccio e sui canyon vicini.</string>
     <string name="prediction_basis_neighbors_above">più acqua del solito</string>
@@ -1830,6 +1834,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="prediction_info_live_same_day">Lo stesso giorno</string>
     <string name="prediction_info_live_day_before">Il giorno prima</string>
     <string name="prediction_info_live_two_days_before">Due giorni prima</string>
+    <string name="prediction_info_live_three_days_before">Tre giorni prima</string>
+    <string name="prediction_info_live_four_days_before">Quattro giorni prima</string>
     <string name="prediction_info_live_empty">Ancora nessuna portata segnalata dall\'avvio del servizio.</string>
 
     <!-- Canyons proposed in the app -->

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 
+from dcserver.predictions import live_rivers as LR
 from dcserver.predictions import river_gauges as RGS
 from dcserver.predictions.days import epoch_day
 from dcserver.predictions.river_networks import lombardia as LO
@@ -58,4 +59,13 @@ def test_failures_are_reported(tmp_path):
 
     store = _store(tmp_path)
     assert len(LO.refresh(store, FakeNet(down), NOW)["errors"]) == 2
+    store.close()
+
+
+def test_the_latest_values_alone_take_one_request(tmp_path):
+    store = _store(tmp_path)
+    net = FakeNet(lambda url, params: [{"idsensore": "10797", "data": "2026-12-08T08:00:00.000", "valore": "28.5"}])
+    report = LO.refresh_latest(store, net, NOW)
+    assert net.calls == 1 and report["latest"] == 1
+    assert LR.payload(store, NOW)["gauges"][CODE][1:] == [28.5, None]
     store.close()

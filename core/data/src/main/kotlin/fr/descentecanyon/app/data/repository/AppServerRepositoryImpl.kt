@@ -10,6 +10,7 @@ import fr.descentecanyon.app.data.local.catalog.toInstantOrNull
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
 import fr.descentecanyon.app.data.remote.backend.BackendClient
+import fr.descentecanyon.app.data.remote.backend.ManifestFileDto
 import fr.descentecanyon.app.data.remote.backend.ManifestMessageDto
 import fr.descentecanyon.app.data.remote.backend.ManifestPayloadDto
 import fr.descentecanyon.app.data.remote.backend.ManifestVerifier
@@ -103,8 +104,31 @@ class AppServerRepositoryImpl @Inject constructor(
     override suspend fun refreshIfOlderThan(maxAge: Duration): Result<Unit> {
         if (!config.isConfigured) return Result.success(Unit)
         return refreshMutex.withLock {
-            val checkedAt = load(KEY_MANIFEST, StoredManifest.serializer())?.checkedAtMs
-            if (checkedAt != null && clock.millis() - checkedAt < maxAge.toMillis()) Result.success(Unit) else refreshNow()
+            val stored = load(KEY_MANIFEST, StoredManifest.serializer())
+            // After a failure (a moment without network), the wait before the next try is short.
+            val wait = if (stored?.failed == true || stored?.incomplete == true) minOf(maxAge, FAILED_RETRY_AFTER) else maxAge
+            if (isRecent(stored?.checkedAtMs, wait)) Result.success(Unit) else refreshNow()
+        }
+    }
+
+    private fun isRecent(checkedAtMs: Long?, maxAge: Duration): Boolean =
+        checkedAtMs != null && clock.millis() - checkedAtMs < maxAge.toMillis()
+
+    override suspend fun refreshRiversIfOlderThan(maxAge: Duration): Result<Unit> {
+        if (!config.isConfigured) return Result.success(Unit)
+        return refreshMutex.withLock {
+            val settings = load(KEY_SETTINGS, StoredSettings.serializer()) ?: StoredSettings()
+            val previous = load(KEY_MANIFEST, StoredManifest.serializer())
+            val askedAt = listOfNotNull(previous?.riversAskedAtMs, previous?.checkedAtMs).maxOrNull()
+            if (!settings.enabled || isRecent(askedAt, maxAge)) return@withLock Result.success(Unit)
+            suspendRunCatching {
+                // Noted first: without network, the next page does not wait for it again.
+                save(KEY_MANIFEST, StoredManifest.serializer(), (previous ?: StoredManifest()).copy(riversAskedAtMs = clock.millis()))
+                val received = verifier.verify(client.fetchManifest())
+                if (received.sequence >= (previous?.payload?.sequence ?: 0) && received.features[FEATURE_PREDICTIONS] != false) {
+                    updateRivers(received)
+                }
+            }
         }
     }
 
@@ -122,8 +146,12 @@ class AppServerRepositoryImpl @Inject constructor(
             save(KEY_MANIFEST, StoredManifest.serializer(), StoredManifest(accepted, clock.millis(), failed = false))
             if (accepted.features[FEATURE_CATALOG] != false) updateCatalog(accepted, settings)
             if (accepted.features[FEATURE_PREDICTIONS] != false) {
-                // The estimates are a bonus: a failed download keeps the previous ones.
-                suspendRunCatching { updatePredictions(accepted) }
+                // The estimates are a bonus: a failed download keeps the previous ones, and is tried again soon.
+                val estimates = suspendRunCatching { updatePredictions(accepted) }
+                val rivers = suspendRunCatching { updateRivers(accepted) }
+                if (estimates.isFailure || rivers.isFailure) {
+                    save(KEY_MANIFEST, StoredManifest.serializer(), StoredManifest(accepted, clock.millis(), incomplete = true))
+                }
             } else {
                 predictionStore.clear()
             }
@@ -155,10 +183,21 @@ class AppServerRepositoryImpl @Inject constructor(
     private suspend fun updatePredictions(payload: ManifestPayloadDto) {
         val entry = payload.predictions ?: return
         if (entry.schemaVersion != ServerPredictionStore.SCHEMA || entry.sha256 == predictionStore.installedSha256()) return
-        require(entry.size in 1..MAX_PREDICTIONS_BYTES) { "Unexpected estimates size ${entry.size}" }
+        predictionStore.install(fetchChecked(entry), entry.sha256)
+    }
+
+    /** Downloads the latest river flows the manifest announces when they differ from the ones kept (about 6 KB). */
+    private suspend fun updateRivers(payload: ManifestPayloadDto) {
+        val entry = payload.rivers ?: return
+        if (entry.schemaVersion != ServerPredictionStore.RIVERS_SCHEMA || entry.sha256 == predictionStore.installedRiversSha256()) return
+        predictionStore.installRivers(fetchChecked(entry), entry.sha256)
+    }
+
+    private suspend fun fetchChecked(entry: ManifestFileDto): ByteArray {
+        require(entry.size in 1..MAX_PREDICTIONS_BYTES) { "Unexpected size ${entry.size} of ${entry.path}" }
         val bytes = client.fetchFile(entry.path, MAX_PREDICTIONS_BYTES)
-        check(bytes.size.toLong() == entry.size && sha256Hex(bytes) == entry.sha256) { "Estimates file does not match the manifest" }
-        predictionStore.install(bytes, entry.sha256)
+        check(bytes.size.toLong() == entry.size && sha256Hex(bytes) == entry.sha256) { "${entry.path} does not match the manifest" }
+        return bytes
     }
 
     /** Downloads the catalog the last accepted manifest announces, when it is still newer (worker). */
@@ -238,7 +277,15 @@ class AppServerRepositoryImpl @Inject constructor(
     )
 
     @Serializable
-    private data class StoredManifest(val payload: ManifestPayloadDto? = null, val checkedAtMs: Long? = null, val failed: Boolean = false)
+    private data class StoredManifest(
+        val payload: ManifestPayloadDto? = null,
+        val checkedAtMs: Long? = null,
+        val failed: Boolean = false,
+        /** The manifest was read, but not the estimates it announces. */
+        val incomplete: Boolean = false,
+        /** When the river flows were last asked apart from the rest. */
+        val riversAskedAtMs: Long? = null,
+    )
 
     internal companion object {
         const val KEY_SETTINGS = "app_server_settings"
@@ -250,6 +297,7 @@ class AppServerRepositoryImpl @Inject constructor(
         const val FEATURE_SHARES = "shares"
         const val FEATURE_MAP_TILES = "mapTiles"
         const val FEATURE_PREDICTIONS = "serverPredictions"
+        val FAILED_RETRY_AFTER: Duration = Duration.ofMinutes(5)
         const val MAX_PREDICTIONS_BYTES = 16L * 1024 * 1024
     }
 }

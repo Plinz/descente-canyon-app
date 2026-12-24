@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import json
 import math
-import sqlite3
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -39,6 +38,7 @@ from typing import Any, Callable
 from . import aca as ACA
 from . import bafu as BAFU
 from . import hubeau as HUBEAU
+from . import parallel as P
 from . import river_networks as NETWORKS
 from . import saih as SAIH
 from .days import epoch_day
@@ -93,7 +93,7 @@ class RiverGauges:
                     station = {k: v for k, v in self.stations[code].items() if k not in OWN_SERIES_OF_STATION}
                     self.stations[stand_in] = {**station, "provider": provider}
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = P.SharedDb(path)
         self.db.executescript(
             """
             CREATE TABLE IF NOT EXISTS daily (code TEXT NOT NULL, day INTEGER NOT NULL, q REAL NOT NULL, source TEXT NOT NULL,
@@ -116,30 +116,30 @@ class RiverGauges:
                 bafu: BAFU.BafuClient | None = None, net: Net | None = None, only: set[str] | None = None) -> dict[str, Any]:
         """Reads every network for its gauges of the asset: Hub'Eau and ACA through [fetch_json], SAIH
         Ebro with its key or through [saih] (the client the run shares with the rain gauges), BAFU
-        through [bafu], the others with [net]; only the providers of [only] when given. Returns the
-        report of the run (Hub'Eau's at the top level)."""
-        def wanted(provider: str) -> bool:
-            return only is None or provider in only
+        through [bafu], the others with [net]; only the providers of [only] when given. The providers
+        are read at the same time (each has its own site). Returns the report of the run (Hub'Eau's
+        at the top level)."""
+        def reader(task: Callable[[], dict[str, Any]]) -> Callable[[], dict[str, Any]]:
+            def read() -> dict[str, Any]:
+                try:
+                    return task()
+                finally:
+                    # What it wrote is kept whatever happens to the others.
+                    self.db.commit()
+            return read
 
-        report = HUBEAU.refresh(self, fetch_json, now) if wanted(HUBEAU.PROVIDER) else {}
-        self.db.commit()
-        if wanted(SAIH.PROVIDER):
-            report["saih"] = SAIH.refresh_gauges(self, saih or SAIH.SaihClient(fetch_json, saih_key, sleep), now)
-        if wanted(BAFU.PROVIDER):
-            report["bafu"] = BAFU.refresh(self, bafu or BAFU.BafuClient(None), now)
-        if wanted(ACA.PROVIDER):
-            report["aca"] = ACA.refresh(self, fetch_json, now)
-        self.db.commit()
+        tasks: dict[str, Callable[[], dict[str, Any]]] = {
+            HUBEAU.PROVIDER: lambda: HUBEAU.refresh(self, fetch_json, now),
+            SAIH.PROVIDER: lambda: SAIH.refresh_gauges(self, saih or SAIH.SaihClient(fetch_json, saih_key, sleep), now),
+            BAFU.PROVIDER: lambda: BAFU.refresh(self, bafu or BAFU.BafuClient(None), now),
+            ACA.PROVIDER: lambda: ACA.refresh(self, fetch_json, now),
+        }
         if net is not None:
             for provider, module in sorted(NETWORKS.readers().items()):
-                if not wanted(provider) or not self.stations_of(provider):
-                    continue
-                try:
-                    report[provider] = module.refresh(self, net, now)
-                except Exception as error:  # noqa: BLE001 - one network never stops the others
-                    report[provider] = {"error": repr(error)[:300]}
-                self.db.commit()
-        return report
+                if self.stations_of(provider):
+                    tasks[provider] = lambda module=module: P.with_own_net(net, lambda mine: module.refresh(self, mine, now))
+        reports = P.run_all({name: reader(task) for name, task in tasks.items() if only is None or name in only})
+        return {**reports.pop(HUBEAU.PROVIDER, {}), **reports}
 
     # For the network modules
 

@@ -21,7 +21,9 @@ DEBIT_MODEL_DIR = Path("scripts/debit_model")
 ASSETS_DIR = Path("modele_statistique")
 HIGH_RANK = 3
 LOW_RANK = 1
-HORIZONS = (0, 1, 2)
+HORIZONS = (0, 1, 2, 3, 4)
+# Days beyond this one are published apart (job.entry_of).
+NEAR_HORIZON = 2
 
 # Fields of the J0 feature values the app shows in "Sur quoi repose l'estimation" (ServerPredictionStore.basisOf).
 BASIS_FEATURES = (
@@ -84,6 +86,11 @@ class FeatureRow:
     values: dict[str, Any]
 
 
+def group_of(horizon: int) -> int:
+    """The model of a horizon: 0 today, 1 for J+1 and J+2, 2 beyond."""
+    return 0 if horizon == 0 else 1 if horizon <= NEAR_HORIZON else 2
+
+
 class ModelRunner:
     """Loads the repository's model once and estimates any number of canyons.
 
@@ -116,13 +123,16 @@ class ModelRunner:
         horizon = thresholds["horizonModel"]
         self.models = {
             0: self._load(models_dir, tree_model, network, "model.trees", thresholds.get("network")),
-            1: self._load(models_dir, tree_model, network, horizon["modelAsset"], horizon.get("network")),
         }
-        self.cumulative = {0: np.array(thresholds["cumulativeThresholds"]), 1: np.array(horizon["cumulativeThresholds"])}
-        self.high_threshold = {
-            0: thresholds["policies"][self.policy]["highThreshold"],
-            1: horizon["policies"][self.policy]["highThreshold"],
-        }
+        self.cumulative = {0: np.array(thresholds["cumulativeThresholds"])}
+        self.high_threshold = {0: thresholds["policies"][self.policy]["highThreshold"]}
+        # J+1 and J+2, then J+3 and J+4 (a model without this last one stops at J+2).
+        for group, entry in enumerate((horizon, thresholds.get("laterModel")), start=1):
+            if entry is not None:
+                self.models[group] = self._load(models_dir, tree_model, network, entry["modelAsset"], entry.get("network"))
+                self.cumulative[group] = np.array(entry["cumulativeThresholds"])
+                self.high_threshold[group] = entry["policies"][self.policy]["highThreshold"]
+        self.horizons = tuple(h for h in HORIZONS if group_of(h) in self.models)
         if share is not None:
             self.static, self.lookups = share.static, share.lookups
         else:
@@ -184,27 +194,27 @@ class ModelRunner:
         return list(zip(self.group(rows, self.decide_rows(rows), len(items)), bases))
 
     def feature_rows(self, items: list[tuple[CanyonInputs, date]]) -> tuple[list[FeatureRow], list[dict[str, float | None] | None]]:
-        """The feature values of J0, J+1 and J+2 of each canyon (fewer when its weather window is
-        short), with its J0 basis (the values shown with the estimate)."""
+        """The feature values of each canyon for today and the next days (fewer when its weather
+        window is short), with its J0 basis (the values shown with the estimate)."""
+        asked = [(index, horizon, today + timedelta(days=horizon)) for index, (_, today) in enumerate(items) for horizon in self.horizons]
+        prepared = []
+        for index, horizon, target in asked:
+            inputs = items[index][0]
+            prepared.append(self.R.prepare(
+                target, inputs.weather, inputs.grid_latitude, inputs.grid_longitude, inputs.grid_elevation,
+                inputs.static, inputs.canyon, inputs.history, inputs.lookup,
+                canyon_id=inputs.canyon_id, neighbor_list=inputs.neighbors, recent_cells=inputs.recent_cells,
+                cell_aggregates=inputs.cell_aggregates, rain_stations=inputs.rain_stations, rain_values=inputs.rain_values,
+                horizon=horizon, automatic_rain=inputs.automatic_rain, river_gauge=inputs.river_gauge,
+            ))
         rows: list[FeatureRow] = []
-        bases: list[dict[str, float | None] | None] = []
-        for index, (inputs, today) in enumerate(items):
-            first_values = None
-            for horizon in HORIZONS:
-                target = today + timedelta(days=horizon)
-                values = self.R.compute_features(
-                    target, inputs.weather, inputs.grid_latitude, inputs.grid_longitude, inputs.grid_elevation,
-                    inputs.static, inputs.canyon, inputs.history, inputs.lookup,
-                    canyon_id=inputs.canyon_id, neighbor_list=inputs.neighbors, recent_cells=inputs.recent_cells,
-                    cell_aggregates=inputs.cell_aggregates, rain_stations=inputs.rain_stations, rain_values=inputs.rain_values,
-                    horizon=horizon, automatic_rain=inputs.automatic_rain, river_gauge=inputs.river_gauge,
-                )
-                if values is None:
-                    continue
-                if first_values is None:
-                    first_values = values
-                rows.append(FeatureRow(index, horizon, target, values))
-            bases.append({name: first_values.get(name) for name in BASIS_FEATURES} if first_values else None)
+        bases: list[dict[str, float | None] | None] = [None] * len(items)
+        for (index, horizon, target), values in zip(asked, self.R.compute_batch(prepared)):
+            if values is None:
+                continue
+            if bases[index] is None:
+                bases[index] = {name: values.get(name) for name in BASIS_FEATURES}
+            rows.append(FeatureRow(index, horizon, target, values))
         return rows, bases
 
     def matrix(self, rows: list[FeatureRow]) -> np.ndarray:
@@ -218,12 +228,12 @@ class ModelRunner:
         return [n for n in self.feature_names if rows and n not in rows[0].values]
 
     def decide_rows(self, rows: list[FeatureRow], matrix: np.ndarray | None = None) -> list[DayEstimate]:
-        """One estimate per row, in the order of [rows]: J0 rows by the J0 model, the others by the
-        horizon model."""
+        """One estimate per row, in the order of [rows], each by the model of its horizon (the last
+        one this runner has)."""
         matrix = self.matrix(rows) if matrix is None else matrix
         out: list[DayEstimate | None] = [None] * len(rows)
-        for group in (0, 1):
-            indexes = [i for i, row in enumerate(rows) if min(row.horizon, 1) == group]
+        for group in self.models:
+            indexes = [i for i, row in enumerate(rows) if min(group_of(row.horizon), max(self.models)) == group]
             if not indexes:
                 continue
             decided = self._decide(group, [(rows[i].horizon, rows[i].target, None) for i in indexes], self.probabilities(group, matrix[indexes]))

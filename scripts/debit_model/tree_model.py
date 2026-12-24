@@ -180,7 +180,7 @@ def main() -> None:
     args = parser.parse_args()
 
     final_dir, output_dir = Path(args.final_dir), Path(args.output_dir)
-    for name, file_name in (("today", "model.trees"), ("horizon", "model_horizon.trees")):
+    for name, file_name in (("today", "model.trees"), ("horizon", "model_horizon.trees"), ("later", "model_later.trees")):
         model = CatBoostClassifier()
         model.load_model(str(final_dir / f"model_{name}.cbm"))
         sample = pd.read_pickle(final_dir / f"sample_rows_{name}.pkl")[F.FEATURE_NAMES].to_numpy(dtype=np.float64)

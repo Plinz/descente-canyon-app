@@ -357,6 +357,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="edf_status_projection">Red threshold around %1$s at the current rate (app calculation, not EDF\'s).</string>
     <string name="notification_outing_dam_title">Reservoir in the EDF red zone</string>
     <string name="notification_outing_dam_body">%1$s: %2$s is in the red zone, EDF reports a high risk of spill within the next 4 hours.</string>
+    <string name="notification_outing_weather_title">Weather for your outing: %1$s</string>
     <string name="prediction_title">Flow estimate</string>
     <string name="prediction_loading">Loading the estimate…</string>
     <string name="prediction_unavailable">Estimate unavailable for this canyon.</string>
@@ -364,6 +365,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_today">Today</string>
     <string name="prediction_tomorrow">Tomorrow</string>
     <string name="prediction_day_after_tomorrow">Day after tomorrow</string>
+    <string name="prediction_until_day">Estimate up to %1$s in the details</string>
     <string name="prediction_level_low">Low</string>
     <string name="prediction_level_medium">Medium</string>
     <string name="prediction_level_high">High</string>
@@ -374,11 +376,11 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_info_title">Understand the estimate</string>
     <string name="prediction_info_error">Unable to load information about the estimate.</string>
     <string name="prediction_info_reading_title">Reading the gauge</string>
-    <string name="prediction_info_reading_p1">Each row corresponds to one day: today, tomorrow, and the day after tomorrow. The gauge indicates the likely flow between Dry and Flood.</string>
+    <string name="prediction_info_reading_p1">Each row corresponds to one day: from today to four days later. The gauge indicates the likely flow between Dry and Flood.</string>
     <string name="prediction_info_reading_p2">The closer the cursor gets to High, Very high, or Flood, the more the model estimates that the flow may become heavy.</string>
     <string name="prediction_info_data_title">What data is used</string>
     <string name="prediction_info_data_p1">The model simulates the watershed hydrological state over the last 400 days from weather data (ERA5 reanalysis, then ECMWF forecasts): snowpack per elevation band, melt, soil moisture and fast to slow reservoirs (storms, groundwater, karst).</string>
-    <string name="prediction_info_data_p2">It combines this state with the physical characteristics of the watershed, the flows reported in recent days on the canyon and on nearby canyons (within 30 km), the rain measured by nearby rain gauges of public networks (France, Switzerland, Spain, Italy, Austria, Slovenia, Crete and Madeira) and, for canyons linked to a gauge on their river (in France, Switzerland, Spain, Italy and Slovenia), the flow it measured the day before. Tomorrow and the day after use a second model, trained with the information available the day before.</string>
+    <string name="prediction_info_data_p2">It combines this state with the physical characteristics of the watershed, the flows reported in recent days on the canyon and on nearby canyons (within 30 km), the rain measured by nearby rain gauges of public networks (France, Switzerland, Spain, Portugal, Italy, Austria, Germany, Slovenia and Greece) and, for canyons linked to a gauge on their river (in France, Switzerland, Spain, Italy and Slovenia), the flow it measured the day before. The following days have their own models, one for tomorrow and the day after, one for the next two days, trained with the information available in advance.</string>
     <string name="prediction_info_training_title">Training data</string>
     <string name="prediction_info_stat_total_observations">%1$s past observations used in total</string>
     <string name="prediction_info_stat_feature_count">%1$s variables considered by the model</string>
@@ -699,7 +701,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="river_info_basis_neighbour_km">Nearby river, %1$s km as the crow flies: not the canyon\'s river</string>
     <string name="river_info_basis_neighbour">Nearby river: not the canyon\'s river</string>
     <string name="river_info_basis_measure_now">Latest measure: %1$s</string>
-    <string name="river_info_basis_measure_yesterday">No measure for over 24 h: yesterday\'s average is shown</string>
+    <string name="river_info_basis_measure_yesterday">No measure for over 12 h: yesterday\'s average is shown</string>
     <string name="river_info_basis_bands">Coloured bands: %1$d, from the canyon\'s reports</string>
     <string name="river_info_basis_no_bands">No coloured bands: the canyon\'s reports are not enough to link its levels to this gauge</string>
     <string name="river_info_read_title">Reading the chart</string>
@@ -722,7 +724,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="river_info_where_p3">For a canyon with few reports, it is simply the nearest river: it then only gives a trend.</string>
     <string name="river_info_limits_title">Important limits</string>
     <string name="river_info_limits_p1">The gauge is not at the canyon: tributaries, water intakes, dam releases or very local storms can make the canyon very different from the measured river.</string>
-    <string name="river_info_limits_p2">If the gauge has published nothing for over 24 hours, the card shows yesterday\'s average; with no measure from yesterday either, it does not appear.</string>
+    <string name="river_info_limits_p2">If the gauge has published nothing for over 12 hours, the card shows yesterday\'s average; with no measure from yesterday either, it does not appear.</string>
     <string name="river_info_limits_p3">No colour replaces a look at the water on site.</string>
     <string name="prediction_gauge_note">Colours from the canyon\'s reports. Look at the water on site.</string>
     <string name="prediction_gauge_note_no_ranges">It mostly tells whether the water rises or falls. Look at the water on site.</string>
@@ -1641,6 +1643,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_driver_neighbor_reports_description">The levels reported in the last days on canyons within 30 km, compared with their usual level, tell whether the area has more or less water than usual.</string>
     <string name="prediction_driver_rain_gauges_title">Nearby rain gauges</string>
     <string name="prediction_driver_rain_gauges_description">The rain measured by rain gauges of public networks within 25 km, the day before and over the past weeks, completes the weather model.</string>
+    <string name="prediction_driver_river_gauge_title">River gauge</string>
+    <string name="prediction_driver_river_gauge_description">For canyons linked to a gauge, the flow it measured the day before, compared with the days when a flow was reported.</string>
     <string name="prediction_basis_title">What the estimate is based on</string>
     <string name="prediction_basis_no_report">No flow reported on this canyon: the estimate leans on its massif and nearby canyons.</string>
     <string name="prediction_basis_neighbors_above">more water than usual</string>
@@ -1786,6 +1790,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="prediction_info_live_same_day">Same day</string>
     <string name="prediction_info_live_day_before">Day before</string>
     <string name="prediction_info_live_two_days_before">Two days before</string>
+    <string name="prediction_info_live_three_days_before">Three days before</string>
+    <string name="prediction_info_live_four_days_before">Four days before</string>
     <string name="prediction_info_live_empty">No flow reported since the service started.</string>
 
     <!-- Canyons proposed in the app -->

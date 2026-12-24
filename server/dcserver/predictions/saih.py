@@ -96,6 +96,33 @@ MIN_DAY_HOURS = 18
 GAUGE_RECHECK_DAYS = 7
 
 
+def refresh_latest(store: RiverGauges, client: SaihClient, now: float) -> dict[str, Any]:
+    """The latest values and the change over 24 hours only (``live_rivers.py``)."""
+    code_of = {s["signal"]: code for code, s in store.stations_of(PROVIDER).items() if s.get("signal")}
+    report: dict[str, Any] = {"gauges": len(code_of), "calls": 0, "errors": []}
+    if not client.key:
+        report["errors"].append("no DC_SAIH_API_KEY")
+        return report
+    calls_before = client.calls
+    _latest(store, lambda params: client.rows(sorted(code_of), params, report["errors"]), code_of, datetime.fromtimestamp(now, ZONE), report)
+    report["calls"] = client.calls - calls_before
+    return report
+
+
+def _latest(store: RiverGauges, get: Callable[[dict], list[dict] | None], code_of: dict[str, str], local_now: datetime, report: dict) -> None:
+    latest = get({})
+    if latest is None:
+        return
+    current = values(latest, code_of)
+    start = (local_now - timedelta(hours=25)).replace(minute=0, second=0, microsecond=0)
+    before = values(get({"inicio": start.strftime("%Y-%m-%dT%H:%M:%S")}) or [], code_of)
+    for code, series in current.items():
+        at, q = series[-1]
+        earlier = [v for t, v in before.get(code, []) if t <= at - 24 * 3600]
+        store.put_latest(code, at, q, earlier[-1] if earlier else None)
+    report["latest"] = len(current)
+
+
 def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[str, Any]:
     """The latest values (one call) and the 24 hours before the run (one call) for the change over 24
     hours; the daily mean of each local day missing since the latest ``seriesEnd`` (one call a day,
@@ -117,16 +144,7 @@ def refresh_gauges(store: RiverGauges, client: SaihClient, now: float) -> dict[s
         return client.rows(asked, params, report["errors"])
 
     local_now = datetime.fromtimestamp(now, ZONE)
-    latest = get({})
-    if latest is not None:
-        current = values(latest, code_of)
-        start = (local_now - timedelta(hours=25)).replace(minute=0, second=0, microsecond=0)
-        before = values(get({"inicio": start.strftime("%Y-%m-%dT%H:%M:%S")}) or [], code_of)
-        for code, series in current.items():
-            at, q = series[-1]
-            earlier = [v for t, v in before.get(code, []) if t <= at - 24 * 3600]
-            store.put_latest(code, at, q, earlier[-1] if earlier else None)
-        report["latest"] = len(current)
+    _latest(store, get, code_of, local_now, report)
     # Daily means of the local days not read yet, the latest first, after the asset's series (the
     # latest seriesEnd: a gauge whose series stops earlier had no values to give for those days).
     yesterday = epoch_day(local_now.date()) - 1

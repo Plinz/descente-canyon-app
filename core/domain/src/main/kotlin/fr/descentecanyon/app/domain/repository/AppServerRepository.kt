@@ -16,6 +16,12 @@ interface AppServerRepository {
     /** [refresh] when the last check is older than [maxAge] (the debit estimates change a few times a day). */
     suspend fun refreshIfOlderThan(maxAge: java.time.Duration): Result<Unit> = refresh()
 
+    /**
+     * Reads the latest river flows (a few KB, measured every hour) when they were asked more than
+     * [maxAge] ago, without the estimates nor the catalog.
+     */
+    suspend fun refreshRiversIfOlderThan(maxAge: java.time.Duration): Result<Unit> = Result.success(Unit)
+
     suspend fun setEnabled(enabled: Boolean)
 
     suspend fun setCatalogOnMobileData(enabled: Boolean)

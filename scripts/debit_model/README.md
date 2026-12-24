@@ -63,18 +63,18 @@ PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/gauge_areas.
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/fetch_arpa_piemonte.py --no-flow
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/link_river_gauges.py --max-ratio 2000
 
-# 4. Dataset (time, static, weather/hydro, neighbour reports, rain gauges + copies lagged by 1 and
-#    2 days for the J+1/J+2 model, including what is measured since the canyon's last report; ~4 min)
+# 4. Dataset (time, static, weather/hydro, neighbour reports, rain gauges + copies lagged by 1 to
+#    4 days for the J+1/J+2 and J+3/J+4 models, including what is measured since the canyon's last report; ~4 min)
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/build_dataset.py
 
-# 5. Honest walk-forward evaluation (J0 and J+1/J+2 models per test period: CatBoost + 3 network
-#    seeds each, ~40 min per fold)
+# 5. Honest walk-forward evaluation (J0, J+1/J+2 and J+3/J+4 models per test period: CatBoost + 3
+#    network seeds each, ~20 min per model and fold; --models for some of them)
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/train.py walkforward --output-dir build/debit-model/walkforward-v4
 
 # 6. Final models on all rows + decision thresholds from out-of-fold predictions
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/train.py final --walkforward-dir build/debit-model/walkforward-v4 --output-dir build/debit-model/final-v4
 
-# 7. App assets (model.trees, model.mlp, model_horizon.*, lookups, canyon_reliability.json from the
+# 7. App assets (model.trees, model.mlp, model_horizon.*, model_later.*, lookups, canyon_reliability.json from the
 #    walk-forward predictions...), CatBoost parity check and golden vectors
 PYTHONPATH=scripts/debit_model .venv/bin/python scripts/debit_model/export_app_assets.py --final-dir build/debit-model/final-v4 --walkforward-dir build/debit-model/walkforward-v4
 #    River gauges read by the server (links, climatology, report-day flows, what the app shows)
@@ -133,8 +133,8 @@ Rules that keep training and runtime identical:
 * weather is ERA5 (`models=era5`) for the past and ECMWF IFS 0.25° (`models=ecmwf_ifs025`) for the
   last days and the forecast — never Open-Meteo `best_match`, whose sharper convective peaks are
   outside the training distribution;
-* every feature only uses reports dated strictly before the target day, and for J+1 / J+2 before
-  J - horizon (known on the morning of today); massif/region priors in training are causal (never
+* every feature only uses reports dated strictly before the target day, and for J+h before
+  J - (h - 1) (today's own reports are known for the days after, `runtime_reference.report_lag`); massif/region priors in training are causal (never
   leave-one-out: it leaks the label);
 * the app completes the saved debit list with the canyon's own cells of the site's day grid on the
   days it lacks (`runtime_reference.with_grid_cells`, `DebitFeatureBuilder.withGridCells`);

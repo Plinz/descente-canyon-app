@@ -31,6 +31,9 @@ PAGE_SIZE = 20000
 MAX_PAGES = 5
 # The latest value and the one 24 hours before it (the latest being up to an hour late).
 REALTIME_HOURS = 25
+# The hourly reading of the latest values: gauges per call, and how far back the latest one is looked for.
+LATEST_BATCH = 100
+LATEST_HOURS = 3
 # Yesterday's mean from the real-time observations needs most of the day (96 quarter-hours).
 MIN_DAY_OBSERVATIONS = 72
 
@@ -53,6 +56,24 @@ def refresh(store: RiverGauges, fetch_json: FetchJson, now: float) -> dict[str, 
     report["withYesterday"] = store.with_value(yesterday, "QmnJ", "TR")
     report["fromRealtime"] = store.with_value(yesterday, "TR")
     report["latest"] = store.db.execute("SELECT COUNT(*) FROM latest WHERE at >= ?", (int(now) - 6 * 3600,)).fetchone()[0]
+    report["errors"] = report["errors"][:10]
+    return report
+
+
+def refresh_latest(store: RiverGauges, fetch_json: FetchJson, now: float) -> dict[str, Any]:
+    """The latest value of every gauge and the one 24 hours before it, nothing else: two short windows
+    for [LATEST_BATCH] gauges at a time (``live_rivers.py``)."""
+    codes = sorted(store.stations_of(PROVIDER))
+    report: dict[str, Any] = {"gauges": len(codes), "calls": 0, "errors": [], "truncated": 0, "latest": 0}
+    for index in range(0, len(codes), LATEST_BATCH):
+        batch = codes[index:index + LATEST_BATCH]
+        recent = _observations(fetch_json, batch, now - LATEST_HOURS * 3600, None, report)
+        before = _observations(fetch_json, batch, now - (LATEST_HOURS + 25) * 3600, now - 24 * 3600, report)
+        for code, values in recent.items():
+            at, q = values[-1]
+            earlier = [v for t, v in before.get(code, []) if t <= at - timedelta(hours=24)]
+            store.put_latest(code, int(at.timestamp()), q, earlier[-1] if earlier else None)
+            report["latest"] += 1
     report["errors"] = report["errors"][:10]
     return report
 
@@ -95,22 +116,32 @@ def _realtime(store: RiverGauges, fetch_json: FetchJson, codes: list[str], now: 
         datetime.combine(today - timedelta(days=1), datetime.min.time(), timezone.utc),
         datetime.fromtimestamp(now - REALTIME_HOURS * 3600, timezone.utc).replace(minute=0, second=0, microsecond=0),
     )
-    rows = _get(fetch_json, "observations_tr", {
-        "code_entite": ",".join(codes), "grandeur_hydro": "Q", "date_debut_obs": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "fields": "code_site,code_station,date_obs,resultat_obs", "size": PAGE_SIZE,
-    }, report)
-    by_code: dict[str, list[tuple[datetime, float]]] = defaultdict(list)
-    for code, moment, litres in _site_values(rows or [], "date_obs", "resultat_obs"):
-        by_code[code].append((moment, litres / 1000.0))
     yesterday = today - timedelta(days=1)
-    for code, values in by_code.items():
-        values.sort()
+    for code, values in _observations(fetch_json, codes, since.timestamp(), None, report).items():
         at, q = values[-1]
         before = [v for t, v in values if t <= at - timedelta(hours=24)]
         store.put_latest(code, int(at.timestamp()), q, before[-1] if before else None)
         day_values = [v for t, v in values if t.date() == yesterday]
         if len(day_values) >= MIN_DAY_OBSERVATIONS:
             store.put_provisional_daily(code, epoch_day(yesterday), sum(day_values) / len(day_values), "TR")
+
+
+def _observations(fetch_json: FetchJson, codes: list[str], since: float, until: float | None, report: dict) -> dict[str, list[tuple[datetime, float]]]:
+    """(time, m³/s) of each gauge between two moments, in time order."""
+    def stamp(moment: float) -> str:
+        return datetime.fromtimestamp(moment, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    rows = _get(fetch_json, "observations_tr", {
+        "code_entite": ",".join(codes), "grandeur_hydro": "Q", "date_debut_obs": stamp(since),
+        **({} if until is None else {"date_fin_obs": stamp(until)}),
+        "fields": "code_site,code_station,date_obs,resultat_obs", "size": PAGE_SIZE,
+    }, report)
+    by_code: dict[str, list[tuple[datetime, float]]] = defaultdict(list)
+    for code, moment, litres in _site_values(rows or [], "date_obs", "resultat_obs"):
+        by_code[code].append((moment, litres / 1000.0))
+    for values in by_code.values():
+        values.sort()
+    return by_code
 
 
 def _cursor_of(next_url: str | None) -> str | None:

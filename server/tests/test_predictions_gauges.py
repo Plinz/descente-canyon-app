@@ -228,3 +228,31 @@ def test_http_stream_answers_none_to_a_404(monkeypatch):
 
     monkeypatch.setattr(G.urllib.request, "urlopen", urlopen)
     assert G.http_stream("https://example.invalid/f.csv.gz", "ua") is None
+
+
+def test_a_swiss_file_started_again_on_1_january_keeps_the_last_weeks_of_the_year_before(tmp_path):
+    def csv(first: date, last: date) -> bytes:
+        days = [first + timedelta(days=k) for k in range((last - first).days + 1)]
+        return "\n".join(["station_abbr;reference_timestamp;rre150d0"] + [f"SIO;{d:%d.%m.%Y} 00:00;1.0" for d in days]).encode("iso-8859-1")
+
+    server = Server()
+    before, today = date(2026, 12, 31), date(2027, 1, 3)
+    server.put("swiss", csv(date(2026, 1, 1), date(2026, 12, 30)), "Thu, 31 Dec 2026 11:27:02 GMT")
+    tables(tmp_path, server, at(before, 12, 40)).swiss("CHS_SIO", before)
+    server.put("swiss", csv(date(2027, 1, 1), date(2027, 1, 2)), "Sun, 03 Jan 2027 11:27:02 GMT")
+    rain = tables(tmp_path, server, at(today, 12, 40)).swiss("CHS_SIO", today)
+    # The new file, and what the copy kept of the 30 days the features read (31 December is in no file).
+    missing = G.epoch_day(date(2026, 12, 31))
+    assert set(rain) == set(range(G.epoch_day(today) - G.KEEP_DAYS, G.epoch_day(today))) - {missing}
+
+
+def test_the_french_files_keep_their_old_name_until_they_are_renamed_in_january(tmp_path):
+    server = Server()
+    today = date(2027, 1, 2)
+    server.put("daily", daily_file(today - timedelta(days=2)), "Sat, 02 Jan 2027 10:34:19 GMT")  # ..._2025-2026
+    early = tables(tmp_path, server, at(today, 12, 40))
+    assert "06037002" in early.daily("06", today) and early.incomplete == []
+    renamed = G.METEO_FRANCE_DAILY.format(dept="06", first=2026, last=2027)
+    server.files[renamed] = (daily_file(today, rain=9.0), "Sun, 03 Jan 2027 10:34:19 GMT")
+    later = tables(tmp_path, server, at(today + timedelta(days=1), 12, 40))
+    assert later.daily("06", today + timedelta(days=1))["06037002"][G.epoch_day(today)] == 9.0

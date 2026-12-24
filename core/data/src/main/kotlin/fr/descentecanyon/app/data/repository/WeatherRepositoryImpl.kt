@@ -129,7 +129,7 @@ class WeatherRepositoryImpl @Inject constructor(
             val dateTime = runCatching { LocalDateTime.parse(rawTime) }.getOrNull() ?: return@mapIndexedNotNull null
             HourlyPrecipitation(
                 dateTime = dateTime,
-                precipitationMm = precipitation.getOrNull(index) ?: 0.0,
+                precipitationMm = precipitation.getOrNull(index),
                 rainMm = rain.getOrNull(index),
                 showersMm = showers.getOrNull(index),
                 precipitationProbabilityPercent = precipitationProbability.getOrNull(index),

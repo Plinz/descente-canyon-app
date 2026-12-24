@@ -5,6 +5,7 @@ import json
 import math
 from datetime import date, datetime, timedelta, timezone
 
+from dcserver.predictions import live_rivers as LR
 from dcserver.predictions import river_gauges as RGS
 
 NOW = datetime(2026, 12, 2, 7, 0, tzinfo=timezone.utc).timestamp()
@@ -483,3 +484,52 @@ def test_aca_gauges_read_the_daily_means_since_the_last_one_kept(tmp_path):
     assert gauges.daily_m3s(ACA_CODE, RGS.epoch_day(date(2026, 12, 1))) == 0.6
     shown = gauges.published(4001, date(2026, 12, 2), NOW)
     assert shown["source"] == "aca" and shown["q"] is None and shown["qYesterday"] == 0.6
+
+
+def merged_gauges(tmp_path, *writers):
+    """The gauges of several of the tests' assets in one."""
+    stations: dict = {}
+    for index, writer in enumerate(writers):
+        repo = tmp_path / f"asset{index}"
+        writer(repo)
+        stations |= json.loads((repo / "modele_statistique" / "river_gauges.json").read_text())["stations"]
+    asset = tmp_path / "modele_statistique" / "river_gauges.json"
+    asset.parent.mkdir()
+    asset.write_text(json.dumps({"stations": stations, "canyons": {}}))
+    return RGS.RiverGauges(tmp_path, tmp_path / "river-gauges.sqlite3")
+
+
+def refresh_live(gauges, hubeau, saih=None, bafu=None):
+    return LR.refresh(gauges, lambda url, params: (saih if url == RGS.SAIH.API else hubeau)(url, params), NOW,
+                      saih=RGS.SAIH.SaihClient(saih, "secret-key", lambda s: None), bafu=RGS.BAFU.BafuClient(bafu), net=None)
+
+
+def test_the_latest_values_are_read_without_the_daily_means(tmp_path):
+    gauges = merged_gauges(tmp_path, write_asset, write_saih_asset, write_bafu_asset)
+    hubeau, saih, bafu = FakeHubEau(), FakeSaih(), FakeBafu()
+    report = refresh_live(gauges, hubeau, saih, bafu)
+
+    assert set(report) == {"hubeau", "saih", "bafu"} and not any(r["errors"] for r in report.values())
+    # Two short windows of real-time observations, never the daily means.
+    assert [name for name, _ in hubeau.calls] == ["observations_tr"] * 2
+    assert len(saih.calls) == 2 and len(bafu.queries) == 2 and not any("data_1day_mean" in q for q in bafu.queries)
+    assert gauges.db.execute("SELECT COUNT(*) FROM daily").fetchone() == (0,)
+
+    published = LR.payload(gauges, NOW)
+    assert published["schema"] == 1 and set(published["gauges"]) == {CODE, SAIH, BAFU_CODE}
+    assert published["gauges"][CODE] == [int(datetime(2026, 12, 2, 6, 0, tzinfo=timezone.utc).timestamp()), 5.4, 5.0]
+    assert published["gauges"][SAIH][1:] == [5.0, 4.0]
+    assert published["gauges"][BAFU_CODE][1:] == [6.0, 3.0]
+    # A day later nothing of it is "now".
+    assert LR.payload(gauges, NOW + 2 * 86400)["gauges"] == {}
+    gauges.close()
+
+
+def test_a_provider_that_fails_keeps_its_values_and_does_not_stop_the_others(tmp_path):
+    gauges = merged_gauges(tmp_path, write_asset, write_saih_asset)
+    gauges.put_latest(SAIH, int(NOW) - 7200, 2.0, None)
+    report = refresh_live(gauges, FakeHubEau(), FakeSaih(fail=True))
+    assert report["saih"]["errors"] and not report["hubeau"]["errors"]
+    published = LR.payload(gauges, NOW)["gauges"]
+    assert published[SAIH] == [int(NOW) - 7200, 2.0, None] and CODE in published
+    gauges.close()

@@ -54,8 +54,8 @@ DEFAULT_WEATHER = "build/debit-model/weather/era5_daily-2026-10-29.npz"
 DEFAULT_RIVER_GAUGE_LINKS = "build/debit-model/river-gauges/links.json"
 DEFAULT_HUBEAU_SERIES = "build/debit-model/hubeau/series"
 DEFAULT_SAIH_SERIES = "build/debit-model/saih/series"
-# Information lags of the J+1 / J+2 model (realtime_lag<lag>.pkl).
-LAGS = (1, 2)
+# Information lags of the J+1 / J+2 and J+3 / J+4 models (realtime_lag<lag>.pkl).
+LAGS = (1, 2, 3, 4)
 
 
 def load_observations(path: Path) -> list[dict]:
@@ -206,7 +206,7 @@ def build_rows(observations, canyons, static_values, targets, store, histories, 
         since = np.array([last_report_before(histories[row["canyonId"]], row["day"]) for row in batch])
         hydro_values = F.hydro_features(*hydro_inputs, since, log_mean, log_std)
         frame = pd.DataFrame({name: np.asarray(values, dtype=float) for name, values in hydro_values.items()})
-        # J+1 / J+2 rows: the canyon's last report known on the morning of today = J - lag.
+        # J+1 to J+4 rows: the canyon's last report known on the morning of today = J - lag.
         for lag in LAGS:
             lagged_since = np.array([last_report_before(histories[row["canyonId"]], row["day"] - lag) + lag for row in batch])
             lagged_values = F.hydro_features(*hydro_inputs, lagged_since, log_mean, log_std)

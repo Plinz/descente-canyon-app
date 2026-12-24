@@ -23,7 +23,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -32,6 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * and the dam or intake known on it from the APK ([DebitModelInfoStore]). The file is checked again every [SERVER_CHECK_AFTER], and
  * after [BEHIND_CHECK_AFTER] while a canyon page shows a report the file did not know (the server
  * estimates such a canyon again within a quarter of an hour) or the file kept is an earlier one.
+ * The flow of a river shown on a canyon page is read again every [RIVERS_CHECK_AFTER].
  */
 @Singleton
 class DebitPredictionRepositoryImpl @Inject constructor(
@@ -45,28 +49,20 @@ class DebitPredictionRepositoryImpl @Inject constructor(
 
     private val backgroundScope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
-    override fun observeEstimates(canyonIds: List<Int>): Flow<Map<Int, CanyonDebitPredictions>> = flow {
+    override fun observeEstimates(canyonIds: List<Int>): Flow<Map<Int, CanyonDebitPredictions>> {
         // No estimate for the canyons added in the app yet (no flow report, no checked watershed).
         val ids = canyonIds.distinct().filterNot(AppCanyons::isAppCanyon)
-        suspend fun read(): Map<Int, CanyonDebitPredictions> = ids.mapNotNull { id -> server(id)?.let { id to it } }.toMap()
-        val kept = read()
-        emit(kept)
-        refreshServerEstimates(SERVER_CHECK_AFTER)
-        val fresh = read()
-        if (fresh != kept) emit(fresh)
+        return keptThenFresh { ids.mapNotNull { id -> server(id)?.let { id to it } }.toMap() }
     }
 
-    override fun observeServerEstimates(canyonIds: List<Int>, date: LocalDate): Flow<Map<Int, DailyDebitPrediction>> = flow {
+    override fun observeServerEstimates(canyonIds: List<Int>, date: LocalDate): Flow<Map<Int, DailyDebitPrediction>> {
         val ids = canyonIds.distinct().filterNot(AppCanyons::isAppCanyon)
-        suspend fun read() = withContext(ioDispatcher) {
-            suspendRunCatching { serverPredictions.dailyFor(ids, date) }.getOrDefault(emptyMap())
+        return keptThenFresh {
+            withContext(ioDispatcher) { suspendRunCatching { serverPredictions.dailyFor(ids, date) }.getOrDefault(emptyMap()) }
         }
-        val kept = read()
-        emit(kept)
-        refreshServerEstimates(SERVER_CHECK_AFTER)
-        val fresh = read()
-        if (fresh != kept) emit(fresh)
     }
+
+    override fun observeUpdates(): Flow<Unit> = serverPredictions.revision.drop(1).map { }
 
     override suspend fun getCachedPredictions(canyonId: Int): CanyonDebitPredictions? = server(canyonId)
 
@@ -80,6 +76,9 @@ class DebitPredictionRepositoryImpl @Inject constructor(
         val kept = server(canyonId)
         val behind = kept == null || kept.isFromCache || isBehind(detail, kept)
         refreshServerEstimates(if (behind) BEHIND_CHECK_AFTER else SERVER_CHECK_AFTER)
+        if (withContext(ioDispatcher) { serverPredictions.hasGauge(canyonId) }) {
+            inBackground { appServer.refreshRiversIfOlderThan(RIVERS_CHECK_AFTER) }
+        }
         return server(canyonId)?.let { Result.success(it) } ?: Result.failure(AppException(AppError.DataUnavailable))
     }
 
@@ -108,13 +107,24 @@ class DebitPredictionRepositoryImpl @Inject constructor(
 
     /**
      * Reads the manifest again when it is older than [maxAge], waiting at most [SERVER_WAIT_MS]: the
-     * check goes on in the background and its estimates serve the next screens.
+     * check goes on in the background and what it brings is told by [observeUpdates].
      */
-    private suspend fun refreshServerEstimates(maxAge: Duration) {
+    private suspend fun refreshServerEstimates(maxAge: Duration) = inBackground { appServer.refreshIfOlderThan(maxAge) }
+
+    private suspend fun inBackground(check: suspend () -> Unit) {
         if (!connectivityObserver.isCurrentlyOnline()) return
-        val check = backgroundScope.async { appServer.refreshIfOlderThan(maxAge) }
-        withTimeoutOrNull(SERVER_WAIT_MS) { check.await() }
+        val running = backgroundScope.async { check() }
+        withTimeoutOrNull(SERVER_WAIT_MS) { running.await() }
     }
+
+    /** What [read] gives now, then again each time newer estimates are kept, the server being checked meanwhile. */
+    private fun <T> keptThenFresh(read: suspend () -> T): Flow<T> = flow {
+        val updates = serverPredictions.revision
+        val kept = updates.value
+        emit(read())
+        refreshServerEstimates(SERVER_CHECK_AFTER)
+        updates.collect { if (it != kept) emit(read()) }
+    }.distinctUntilChanged()
 
     internal companion object {
         /** The server publishes new estimates four times a day: the manifest is read again after this. */
@@ -122,6 +132,9 @@ class DebitPredictionRepositoryImpl @Inject constructor(
 
         /** While the file lags behind what the page shows: the server's reports run comes every 15 min. */
         val BEHIND_CHECK_AFTER: Duration = Duration.ofMinutes(5)
+
+        /** The server measures the rivers again every hour. */
+        val RIVERS_CHECK_AFTER: Duration = Duration.ofMinutes(30)
 
         private const val SERVER_WAIT_MS = 5_000L
     }

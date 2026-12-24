@@ -108,8 +108,8 @@ def make_predictions_fixture(out: Path) -> None:
         shift = (today - date.fromisoformat(vector["targetDate"])).days
         inputs = __import__("tests.test_predictions_model", fromlist=["golden_inputs"]).golden_inputs(vector)
         inputs.weather = {d + timedelta(days=shift): v for d, v in inputs.weather.items()}
-        # The forecast of the next two days (the golden window stops at its target day).
-        inputs.weather.update({today + timedelta(days=k): (2.0 * k, inputs.weather[today][1]) for k in (1, 2)})
+        # The forecast of the next four days (the golden window stops at its target day).
+        inputs.weather.update({today + timedelta(days=k): (2.0 * k, inputs.weather[today][1]) for k in (1, 2, 3, 4)})
         inputs.history = [(d + shift, r) for d, r in inputs.history]
         inputs.recent_cells = [(c, d + shift, r) for c, d, r in inputs.recent_cells]
         inputs.rain_values = {k: {d + shift: rr for d, rr in v.items()} for k, v in inputs.rain_values.items()}
@@ -122,6 +122,9 @@ def make_predictions_fixture(out: Path) -> None:
         {"horizon": 0, "reports": 40, "exact": 31, "withinOne": 39, "highReports": 6, "highCaught": 5, "highShown": 7, "highShownRight": 5},
         {"horizon": 1, "reports": 38, "exact": 27, "withinOne": 37, "highReports": 6, "highCaught": 4, "highShown": 6, "highShownRight": 4},
         {"horizon": 2, "reports": 0, "exact": 0, "withinOne": 0, "highReports": 0, "highCaught": 0, "highShown": 0, "highShownRight": 0},
+    ], "laterByHorizon": [
+        {"horizon": 3, "reports": 20, "exact": 14, "withinOne": 19, "highReports": 3, "highCaught": 2, "highShown": 3, "highShownRight": 2},
+        {"horizon": 4, "reports": 0, "exact": 0, "withinOne": 0, "highReports": 0, "highCaught": 0, "highShown": 0, "highShownRight": 0},
     ]}
     (out / "predictions.json.gz").write_bytes(J.payload_bytes(runner, entries, live, now))
 

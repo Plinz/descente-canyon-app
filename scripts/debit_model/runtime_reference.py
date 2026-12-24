@@ -1,12 +1,16 @@
-"""Single-prediction reference implementation of the app feature path.
+"""The feature path of the published estimates, run by the server for every canyon and day.
 
-Mirrors ``DebitFeatureBuilder.computeFeatureValues`` exactly (same inputs, same fallbacks), so its
-output can be used as golden vectors for the Kotlin test and to replay app predictions offline.
+``compute_features`` gives the features of one canyon and target day; ``compute_batch`` those of
+many at once, with the same values: nearly all the time goes to the water balance of the 400 days
+before each target, simulated for all of them together. ``export_app_assets.py`` writes the golden
+vectors that check it.
 """
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Any
 
 import numpy as np
 
@@ -34,7 +38,63 @@ def with_grid_cells(history: list[tuple[int, int]], recent_cells: list[tuple[int
     return list(history) + sorted(added.items())
 
 
-def compute_features(
+def report_lag(horizon: int) -> int:
+    """How many days before the morning of J the reports stop, ``horizon`` days ahead: those of today
+    are read as they are posted, so an estimate for tomorrow already knows them. What is measured
+    (gauges) stops at yesterday: ``horizon`` days."""
+    return max(horizon - 1, 0)
+
+
+@dataclass
+class Row:
+    """A canyon and target day before its water balance: the window (not filled) and its parameters."""
+
+    precipitation: np.ndarray  # (WINDOW_DAYS,)
+    temperature: np.ndarray
+    latitude: float
+    reference_elevation: float
+    static: dict[str, float]
+    past: list[tuple[int, int]]  # the canyon's reports the estimate knows
+    history: list[tuple[int, int]]
+    inputs: dict[str, Any]  # the arguments of compute_features
+
+
+def compute_features(target: date, *args, **kwargs) -> dict[str, float | None] | None:
+    """The features of one canyon and day (arguments of ``prepare``), None without enough weather."""
+    return compute_batch([prepare(target, *args, **kwargs)])[0]
+
+
+def compute_batch(rows: list[Row | None]) -> list[dict[str, float | None] | None]:
+    """The features of every row of ``prepare`` (None for a None, and without enough weather)."""
+    out: list[dict[str, float | None] | None] = [None] * len(rows)
+    kept = [index for index, row in enumerate(rows) if row is not None]
+    if not kept:
+        return out
+    precipitation = np.stack([rows[index].precipitation for index in kept])
+    p, t, valid = hydro.fill_window(precipitation, np.stack([rows[index].temperature for index in kept]))
+    usable = (valid >= hydro.MIN_VALID_DAYS) & ~np.isnan(precipitation[:, -1])
+    if not usable.any():
+        return out
+    p, t, kept = p[usable], t[usable], [index for index, ok in zip(kept, usable) if ok]
+    found = [rows[index] for index in kept]
+    days = [F.to_epoch_day(row.inputs["target"]) for row in found]
+    hydro_values = F.hydro_features(
+        p, t, np.array(days),
+        np.array([row.latitude for row in found]),
+        np.array([row.reference_elevation for row in found]),
+        np.array([[row.static[key] for key in BAND_KEYS] for row in found]),
+        np.array([row.static["hydroSoilCapacityMm"] for row in found]),
+        np.array([float(day - max(d for d, _ in row.past)) if row.past else math.nan for day, row in zip(days, found)]),
+        np.array([[row.static.get(f"hydroLog{n}Mean", math.nan) for n in F.RESERVOIR_NAMES] for row in found]),
+        np.array([[row.static.get(f"hydroLog{n}Std", math.nan) for n in F.RESERVOIR_NAMES] for row in found]),
+    )
+    for position, index in enumerate(kept):
+        numbers = {name: float(array[position]) for name, array in hydro_values.items()}
+        out[index] = _finish(rows[index], {name: None if math.isnan(number) else number for name, number in numbers.items()})
+    return out
+
+
+def prepare(
     target: date,
     weather: dict[date, tuple[float | None, float | None]],
     grid_latitude: float | None,
@@ -53,7 +113,10 @@ def compute_features(
     horizon: int = 0,
     automatic_rain: dict[str, float] | None = None,
     river_gauge: tuple[dict, RG.Station, dict[int, float]] | None = None,
-) -> dict[str, float | None] | None:
+) -> Row | None:
+    """The window and the parameters of one canyon and day (None without a place). ``history`` and
+    ``recent_cells``: the reports up to today; ``rain_values``, ``automatic_rain`` and the flows of
+    ``river_gauge``: what is measured up to yesterday."""
     static = {k: v for k, v in static_values.items() if v is not None}
     for key, canyon_key in (("altitudeDepartM", "altitudeDepart"), ("deniveleM", "denivele"), ("longueurM", "longueur"), ("cascadeMaxM", "cascadeMax")):
         if key not in static and canyon.get(canyon_key) is not None:
@@ -72,17 +135,14 @@ def compute_features(
 
     window = hydro.WINDOW_DAYS
     first = target - timedelta(days=window - 1)
-    precipitation = np.full((1, window), np.nan)
-    temperature = np.full((1, window), np.nan)
+    precipitation = np.full(window, np.nan)
+    temperature = np.full(window, np.nan)
     for index in range(window):
         p, t = weather.get(first + timedelta(days=index), (None, None))
         if p is not None:
-            precipitation[0, index] = p
+            precipitation[index] = p
         if t is not None:
-            temperature[0, index] = t
-    p, t, valid = hydro.fill_window(precipitation, temperature)
-    if valid[0] < hydro.MIN_VALID_DAYS or np.isnan(precipitation[0, -1]):
-        return None
+            temperature[index] = t
     latitude = grid_latitude if grid_latitude is not None else static.get("weatherLatitude")
     reference = grid_elevation if grid_elevation is not None else static.get("weatherElevationM", static.get("altitudeDepartM"))
     if latitude is None or reference is None:
@@ -90,17 +150,21 @@ def compute_features(
 
     target_day = F.to_epoch_day(target)
     history = with_grid_cells(history, recent_cells or [], canyon_id)
-    # The canyon's reports are known up to today - 1 = J - horizon - 1 (ages counted from J).
-    past = [(d, r) for d, r in history if d < target_day - horizon]
-    last_day = max((d for d, _ in past), default=None)
-    since = np.array([float(target_day - last_day) if last_day is not None else math.nan])
-    log_mean = np.array([[static.get(f"hydroLog{n}Mean", math.nan) for n in F.RESERVOIR_NAMES]])
-    log_std = np.array([[static.get(f"hydroLog{n}Std", math.nan) for n in F.RESERVOIR_NAMES]])
-    hydro_values = F.hydro_features(
-        p, t, np.array([target_day]), np.array([latitude]), np.array([reference]),
-        np.array([[static[key] for key in BAND_KEYS]]), np.array([static["hydroSoilCapacityMm"]]),
-        since, log_mean, log_std,
-    )
+    # The canyon's reports known when the estimate is made (ages counted from J).
+    past = [(d, r) for d, r in history if d < target_day - report_lag(horizon)]
+    return Row(precipitation, temperature, latitude, reference, static, past, history, {
+        "target": target, "canyon_id": canyon_id, "lookup_values": lookup_values, "neighbor_list": neighbor_list,
+        "recent_cells": recent_cells, "cell_aggregates": cell_aggregates, "rain_stations": rain_stations,
+        "rain_values": rain_values, "horizon": horizon, "automatic_rain": automatic_rain, "river_gauge": river_gauge,
+    })
+
+
+def _finish(row: Row, hydro_values: dict[str, float | None]) -> dict[str, float | None]:
+    """Every feature of [row], its weather and water balance given."""
+    inputs = row.inputs
+    target, horizon, canyon_id, lookup_values = inputs["target"], inputs["horizon"], inputs["canyon_id"], inputs["lookup_values"]
+    rain_stations, recent_cells = inputs["rain_stations"], inputs["recent_cells"]
+    target_day = F.to_epoch_day(target)
     priors = F.area_priors(
         target.month,
         aggregate_from_lookup(lookup_values, "s"),
@@ -109,22 +173,20 @@ def compute_features(
     )
     values: dict[str, float | None] = {}
     values.update(F.time_features(target))
-    values.update(static)
-    for name, array in hydro_values.items():
-        number = float(array[0])
-        values[name] = None if math.isnan(number) else number
-    values.update(F.history_features(past, target_day, target.month, priors))
+    values.update(row.static)
+    values.update(hydro_values)
+    values.update(F.history_features(row.past, target_day, target.month, priors))
     cells: dict[int, list[tuple[int, int]]] = {}
     for cell_canyon, cell_day, cell_rank in recent_cells or []:
         cells.setdefault(cell_canyon, []).append((cell_day, cell_rank))
     for entries in cells.values():
         entries.sort()
     values.update(N.features_for(
-        canyon_id, target_day, {canyon_id: neighbor_list or []}, cells, N.FrozenSeasonalMeans(cell_aggregates or {}),
-        lag_days=horizon,
+        canyon_id, target_day, {canyon_id: inputs["neighbor_list"] or []}, cells,
+        N.FrozenSeasonalMeans(inputs["cell_aggregates"] or {}), lag_days=report_lag(horizon),
     ))
     series = {}
-    for code, by_day in (rain_values or {}).items():
+    for code, by_day in (inputs["rain_values"] or {}).items():
         if by_day:
             start = min(by_day)
             array = np.full(max(by_day) - start + 1, np.nan)
@@ -135,11 +197,11 @@ def compute_features(
     # Daily gauge file known up to today - 2, i.e. features as of J - horizon - 1.
     values.update(M.features_for(canyon_id, target_day - horizon - 1, series, {canyon_id: stations}))
     # Yesterday's rain (today - 1 = J - horizon - 1) at the automatic gauges.
-    values.update(M.auto_features_from_values(rain_stations or [], automatic_rain or {}))
+    values.update(M.auto_features_from_values(rain_stations or [], inputs["automatic_rain"] or {}))
     values["infoLagDays"] = float(horizon)
     # Gauge on the canyon's stream: (link of river_gauges.json, station, log daily flow by epoch day).
-    link, station, flows = river_gauge if river_gauge is not None else (None, None, {})
+    link, station, flows = inputs["river_gauge"] if inputs["river_gauge"] is not None else (None, None, {})
     gauge_link = None if link is None else {"areaC": link["areaKm2"], "areaG": link["gaugeAreaKm2"], "kind": link["kind"]}
-    for name, value in RG.features_for(gauge_link, station, lambda day: flows.get(day, math.nan), target_day, horizon, history).items():
+    for name, value in RG.features_for(gauge_link, station, lambda day: flows.get(day, math.nan), target_day, horizon, row.history).items():
         values[name] = None if math.isnan(value) else value
     return values

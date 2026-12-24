@@ -25,12 +25,12 @@ def _slots(start: datetime, count: int, mm: float, zone: str = "CET", step: int 
 
 class FakeNet:
     def __init__(self, rows):
-        self.rows, self.calls, self.params = rows, 0, None
+        self.rows, self.calls, self.params = rows, 0, {}
 
     def get_bytes(self, url, params=None, headers=None):
         assert url == BZ.URL and headers == {"Accept-Encoding": "gzip"}
         self.calls += 1
-        self.params = params
+        self.params.update(params)       # shared with the copies the parallel readers make
         return gzip.compress(json.dumps(self.rows).encode())
 
 

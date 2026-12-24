@@ -99,7 +99,7 @@ internal fun UnlocatedConditionsCard(modifier: Modifier = Modifier) {
 @Composable
 private fun WeatherContent(weather: CanyonWeather, isRefreshing: Boolean) {
     // Times of the forecast are those of the weather point.
-    val now = remember(weather) { LocalDateTime.now(weather.zoneId) }
+    val now = rememberNow(weather.zoneId)
     val rain = remember(weather, now) { weather.rainAround(now) }
     if (weather.isFromCache) {
         CachedForecastLine(weather, isRefreshing = isRefreshing)
@@ -107,7 +107,7 @@ private fun WeatherContent(weather: CanyonWeather, isRefreshing: Boolean) {
     WeatherSection(title = stringResource(R.string.weather_rain_section)) {
         RainTotals(rain)
         // Without any rain nor storm over the period, the totals say it all.
-        if (rain.hours.any { it.precipitationMm > 0.0 || it.isThunderstorm() }) {
+        if (rain.hours.any { (it.precipitationMm ?: 0.0) > 0.0 || it.isThunderstorm() }) {
             RainTimelineChart(rain = rain, now = now)
         }
     }
@@ -141,14 +141,14 @@ private fun RainTotals(rain: RainOutlook) {
     ) {
         RainStatTile(
             label = stringResource(R.string.weather_rain_past_hours, rain.past.size),
-            value = formatRainMm(rain.pastTotalMm),
+            value = rainTotalText(rain.past, rain.pastTotalMm),
             modifier = Modifier.weight(1f),
         )
         // A forecast read offline long after its download has no coming hour left.
         val nextHours = rain.next.size.takeIf { it > 0 } ?: CanyonWeather.FORECAST_HOURS
         RainStatTile(
             label = stringResource(R.string.weather_rain_next_hours, nextHours),
-            value = if (rain.next.isEmpty()) "--" else formatRainMm(rain.nextTotalMm),
+            value = rainTotalText(rain.next, rain.nextTotalMm),
             modifier = Modifier.weight(1f),
         )
         RainStatTile(
@@ -191,9 +191,16 @@ private fun WeatherFooter(weather: CanyonWeather, now: LocalDateTime) {
                 // The download time is already given at the top of the card.
                 stringResource(R.string.weather_point, point)
             } else {
-                val updatedAt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                val fetchedAt = weather.fetchedAt.atZone(weather.zoneId)
+                // The date too when the page stayed open since another day.
+                val style = if (fetchedAt.toLocalDate() == now.toLocalDate()) {
+                    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                } else {
+                    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                }
+                val updatedAt = style
                     .withLocale(LocalLocale.current.platformLocale)
-                    .format(weather.fetchedAt.atZone(weather.zoneId))
+                    .format(fetchedAt)
                 stringResource(R.string.weather_point_updated, point, updatedAt)
             },
             style = MaterialTheme.typography.bodySmall,

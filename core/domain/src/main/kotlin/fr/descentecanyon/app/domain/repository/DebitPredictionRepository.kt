@@ -6,6 +6,7 @@ import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DebitPredictionInfoSummary
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -21,6 +22,9 @@ interface DebitPredictionRepository {
 
     /** The estimate of the canyon in the file kept on the phone, if it still covers today. */
     suspend fun getCachedPredictions(canyonId: Int): CanyonDebitPredictions?
+
+    /** Emits each time newer estimates or river flows are kept on the phone, however long their download took. */
+    fun observeUpdates(): Flow<Unit> = emptyFlow()
 
     /** Facts about the model (training data, main drivers, live check) for the explanation screen. */
     suspend fun getModelSummary(): Result<DebitPredictionInfoSummary>

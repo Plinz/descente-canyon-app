@@ -5,7 +5,9 @@ import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
+import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.DailyWeather
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
 import fr.descentecanyon.app.domain.model.EdfPracticabilityReference
 import fr.descentecanyon.app.domain.model.GeoPoint
@@ -13,16 +15,20 @@ import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.WeatherLocationSource
+import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
+import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.testutil.InMemoryKeyValueDao
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -61,6 +67,12 @@ class OutingEstimateMonitorTest {
             Result.success(CanyonEdfPracticability(40746705L, "Canyon d'Ossoue", "Lac d'Ossoue", "https://mariviereetmoi.edf.fr", edfState))
         }
     }
+    private var weatherCode = 95
+    private var isWeatherReadable = true
+    private val weatherRepository = mockk<WeatherRepository> {
+        coEvery { getCachedCanyonWeather(42) } returns null
+        coEvery { getCanyonWeather(any()) } answers { if (isWeatherReadable) Result.success(weather()) else Result.failure(IOException()) }
+    }
     private val appServer = mockk<AppServerRepository> { coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit) }
     private val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
     private val monitor =
@@ -69,6 +81,7 @@ class OutingEstimateMonitorTest {
             canyonRepository,
             predictionRepository,
             edfRepository,
+            weatherRepository,
             appServer,
             InMemoryKeyValueDao(),
             online,
@@ -146,6 +159,45 @@ class OutingEstimateMonitorTest {
         assertTrue(monitor.refreshDamAlerts().isEmpty())
         coVerify(exactly = 0) { edfRepository.getStatus(any()) }
     }
+
+    @Test
+    fun `a storm appearing on the day of an outing is told once, and again only if it had gone`() = runTest {
+        val alert = monitor.refreshWeatherAlerts().single()
+        assertEquals("Riolan", alert.canyonName)
+        assertEquals(1, alert.horizonDays)
+        assertEquals(tomorrow, alert.risk.storm?.date)
+        monitor.markWeatherAlerted(alert)
+        assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+
+        // A forecast that could not be read says nothing: the storm already told is not told again.
+        isWeatherReadable = false
+        assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+        isWeatherReadable = true
+        assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+
+        weatherCode = 3
+        assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+        weatherCode = 95
+        assertEquals(1, monitor.refreshWeatherAlerts().size)
+    }
+
+    @Test
+    fun `a forecast read lately is not read again, and one more than two days ahead is left out`() = runTest {
+        coEvery { weatherRepository.getCachedCanyonWeather(42) } answers { weather() }
+        assertEquals(1, monitor.refreshWeatherAlerts().size)
+        coVerify(exactly = 0) { weatherRepository.getCanyonWeather(any()) }
+
+        outings.value =
+            listOf(outing.copy(start = outing.start.plusSeconds(3 * 86_400), expectedBack = outing.expectedBack.plusSeconds(3 * 86_400)))
+        assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+    }
+
+    private fun weather() = CanyonWeather(
+        target = WeatherTarget(43.9, 6.9, WeatherLocationSource.UPSTREAM_PARKING),
+        timezone = "Europe/Paris",
+        fetchedAt = clock.instant(),
+        daily = listOf(DailyWeather(tomorrow, weatherCode = weatherCode)),
+    )
 
     private fun predictions(level: PredictedDebitLevel) = CanyonDebitPredictions(
         timezone = "Europe/Paris",

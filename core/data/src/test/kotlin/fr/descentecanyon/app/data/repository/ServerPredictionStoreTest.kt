@@ -70,7 +70,7 @@ class ServerPredictionStoreTest {
     }
 
     @Test
-    fun `an earlier file shows its days still to come as an earlier estimate, for two days`() {
+    fun `an earlier file shows its days still to come as an earlier estimate, while it has some`() {
         store(MORNING).install(fixture, SHA)
 
         assertFalse(checkNotNull(store("2026-11-25T20:30:00Z").predictions(23222)).isFromCache)
@@ -87,9 +87,9 @@ class ServerPredictionStoreTest {
         // The inputs were read for the file's first day: not shown with another day.
         assertNull(nextDay.basis)
         assertEquals(listOf(0), checkNotNull(store("2026-11-27T05:00:00Z").predictions(23222)).predictions.map { it.horizonDays })
-        // Two days later the file has nothing left to show.
-        assertNull(store("2026-11-27T07:00:01Z").predictions(23222))
-        assertNull(store("2026-11-27T07:00:01Z").lastReportDay(23222))
+        // Four days later the file has nothing left to show.
+        assertNull(store("2026-11-29T07:00:01Z").predictions(23222))
+        assertNull(store("2026-11-29T07:00:01Z").lastReportDay(23222))
     }
 
     @Test
@@ -109,7 +109,7 @@ class ServerPredictionStoreTest {
         // The next day (in Paris): tomorrow's estimate is today's, yesterday's is gone.
         assertEquals(0, store("2026-11-25T23:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 26)).getValue(23222).horizonDays)
         assertTrue(store("2026-11-25T23:30:00Z").dailyFor(ids, LocalDate.of(2026, 11, 25)).isEmpty())
-        assertTrue(store("2026-11-27T07:00:01Z").dailyFor(ids, LocalDate.of(2026, 11, 27)).isEmpty())
+        assertTrue(store("2026-11-29T07:00:01Z").dailyFor(ids, LocalDate.of(2026, 11, 27)).isEmpty())
     }
 
     @Test
@@ -282,6 +282,50 @@ class ServerPredictionStoreTest {
         assertTrue(flow.zones.isEmpty())
         assertTrue(flow.history.isEmpty())
         assertNull(flow.position)
+    }
+
+    @Test
+    fun `the days three and four ahead come apart and follow the others`() {
+        val store = store(MORNING)
+        store.install(gzip(fileWith(gaugeAt = "2026-11-25T06:00:00Z")), SHA)
+
+        val predictions = checkNotNull(store.predictions(42))
+        assertEquals(listOf(0, 3, 4), predictions.predictions.map { it.horizonDays })
+        assertEquals(4, store.dailyFor(listOf(42), LocalDate.of(2026, 11, 29)).getValue(42).horizonDays)
+        assertEquals(listOf(0, 3), checkNotNull(store.liveCheck()).horizons.map { it.horizonDays })
+        // Four days of estimates: three days later the last ones are still there.
+        assertEquals(listOf(0, 1), checkNotNull(store("2026-11-28T06:00:00Z").predictions(42)).predictions.map { it.horizonDays })
+    }
+
+    @Test
+    fun `the latest river flow replaces the one of the estimates only when it is newer`() {
+        val store = store(MORNING)
+        val rivers = """{"schema":1,"gauges":{"Y1":[${Instant.parse("2026-11-25T09:00:00Z").epochSecond},2.5,1.0]}}"""
+        store.install(gzip(fileWith(gaugeAt = "2026-11-25T06:00:00Z")), SHA)
+        assertTrue(store.hasGauge(42))
+        assertFalse(store.hasGauge(1))
+        assertEquals(1.0, checkNotNull(checkNotNull(store.predictions(42)).measuredFlow).flowM3s)
+
+        store.installRivers(gzip(rivers), "rivers")
+        val flow = checkNotNull(checkNotNull(store.predictions(42)).measuredFlow)
+        assertEquals(2.5, flow.flowM3s)
+        assertEquals(Instant.parse("2026-11-25T09:00:00Z"), flow.measuredAt)
+        assertEquals(FlowTrend.RISING, flow.trend)
+
+        store.install(gzip(fileWith(gaugeAt = "2026-11-25T09:30:00Z")), "newer")
+        assertEquals(1.0, checkNotNull(checkNotNull(store.predictions(42)).measuredFlow).flowM3s)
+    }
+
+    private fun fileWith(gaugeAt: String): String {
+        fun day(date: String, horizon: Int) = """["$date",$horizon,[0.1,0.6,0.2,0.05,0.03,0.02],1,1.0,0.27]"""
+        fun check(horizon: Int) = """{"horizon":$horizon,"reports":10,"exact":7,"withinOne":10,"high":1,"highCaught":1}"""
+        val later = "${day("2026-11-28", 3)},${day("2026-11-29", 4)}"
+        val gauge = """{"code":"Y1","name":"Station","kind":"downstream","q":1.0,"at":${Instant.parse(gaugeAt).epochSecond},"q24h":1.0}"""
+        return """
+            {"schema":1,"computedAt":${Instant.parse("2026-11-25T07:00:00Z").epochSecond},
+             "liveCheck":{"days":90,"since":"2026-08-27","byHorizon":[${check(0)}],"laterByHorizon":[${check(3)}]},
+             "canyons":{"42":{"tz":"Europe/Paris","days":[${day("2026-11-25", 0)}],"later":[$later],"gauge":$gauge}}}
+        """.trimIndent()
     }
 
     private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out ->

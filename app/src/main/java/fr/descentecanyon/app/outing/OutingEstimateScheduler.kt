@@ -15,6 +15,8 @@ import fr.descentecanyon.app.data.repository.OutingTracksPrefetcher
 import fr.descentecanyon.app.domain.repository.OfflineMapRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -31,7 +33,7 @@ import kotlinx.coroutines.launch
  * Runs [OutingEstimateWorker] every few hours while an outing is planned (the worker reads the
  * server's estimates again and checks the outings of the days estimated, so the evening before and
  * the morning of each), and once right away when the outings change: the estimates are then kept on
- * the phone before leaving. The shared
+ * the phone before leaving. One more run comes [BEFORE_START] before each outing. The shared
  * tracks of the canyons of the outings not over yet are read once the network is there
  * ([OutingTracksWorker]), whenever those canyons change, then again with the estimates, and the
  * base map around them is kept for use without network ([OfflineMapRepository]).
@@ -53,7 +55,10 @@ class OutingEstimateScheduler @Inject constructor(
             outingRepository.observeAll()
                 .map { outings -> outings.map { Triple(it.id, it.start, it.canyonIds) }.takeIf { monitor.isWatched(outings) } }
                 .distinctUntilChanged()
-                .collect { upcoming -> schedule(hasUpcoming = upcoming != null) }
+                .collect { upcoming ->
+                    schedule(hasUpcoming = upcoming != null)
+                    upcoming.orEmpty().forEach { (outingId, start, _) -> scheduleBefore(outingId, start) }
+                }
         }
         scope.launch {
             outingRepository.observeAll()
@@ -78,6 +83,21 @@ class OutingEstimateScheduler @Inject constructor(
             TRACKS_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<OutingTracksWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
+                .build(),
+        )
+    }
+
+    /** A last look before leaving. The run of an outing moved or removed since finds nothing new to tell. */
+    private fun scheduleBefore(outingId: Long, start: Instant) {
+        val delay = Duration.between(clock.instant(), start.minus(BEFORE_START))
+        if (delay.isNegative || delay.isZero) return
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "$BEFORE_START_WORK_PREFIX$outingId",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<OutingEstimateWorker>()
+                .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
                 .build(),
@@ -116,6 +136,10 @@ class OutingEstimateScheduler @Inject constructor(
         const val BACKOFF_MINUTES = 15L
         const val PERIODIC_WORK_NAME = "outing-estimate-refresh"
         const val IMMEDIATE_WORK_NAME = "outing-estimate-refresh-now"
+        const val BEFORE_START_WORK_PREFIX = "outing-estimate-before-"
+
+        /** The planned start is the meeting time: before the drive for most outings. */
+        val BEFORE_START: Duration = Duration.ofHours(2)
         const val TRACKS_WORK_NAME = "outing-tracks-prefetch"
     }
 }

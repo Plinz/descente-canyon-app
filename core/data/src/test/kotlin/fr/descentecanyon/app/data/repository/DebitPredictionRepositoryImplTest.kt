@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -88,6 +89,30 @@ class DebitPredictionRepositoryImplTest {
         assertTrue(repository.getPredictions(detail(AppCanyons.FIRST_ID, null)).isFailure)
         coVerify(exactly = 1) { appServer.refreshIfOlderThan(any<Duration>()) }
     }
+
+    @Test
+    fun `estimates that come after the wait are still told, and given to the lists`() = runTest {
+        var updates = 0
+        val watching = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.observeUpdates().collect { updates++ } }
+        val seen = mutableListOf<Int>()
+        val day = LocalDate.of(2026, 11, 25)
+        val listing = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.observeServerEstimates(listOf(23222), day).collect { seen += it.size }
+        }
+        assertEquals(listOf(1), seen)
+
+        store.clear()
+        store.installRivers(gzip("""{"schema":1,"gauges":{}}"""), "rivers")
+
+        assertEquals(1, updates)
+        assertEquals(listOf(1, 0), seen)
+        watching.cancel()
+        listing.cancel()
+    }
+
+    private fun gzip(text: String): ByteArray = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+    }.toByteArray()
 
     private fun detail(canyonId: Int, reportDay: LocalDate?) = CanyonDetail(
         canyon = Canyon(

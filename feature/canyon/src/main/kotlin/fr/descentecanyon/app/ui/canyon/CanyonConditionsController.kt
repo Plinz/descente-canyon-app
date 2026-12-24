@@ -13,6 +13,9 @@ import fr.descentecanyon.app.domain.usecase.GetCanyonWeatherUseCase
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.ui.common.UiText
 import fr.descentecanyon.app.ui.common.toUiText
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +52,7 @@ class CanyonConditionsController @Inject constructor(
     private val getCanyonDebitPredictionsUseCase: GetCanyonDebitPredictionsUseCase,
     private val connectivityObserver: ConnectivityObserver,
     private val shownPredictions: ShownPredictions,
+    private val clock: Clock,
 ) {
 
     private val _state = MutableStateFlow(CanyonConditionsState())
@@ -57,6 +61,16 @@ class CanyonConditionsController @Inject constructor(
     private lateinit var scope: CoroutineScope
     private var canyonId: Int = 0
     private var predictionLoadJob: Job? = null
+    private var weatherLoadJob: Job? = null
+    private var edfLoadJob: Job? = null
+
+    /** When the EDF status shown was read, and the estimate last asked. */
+    private var edfLoadedAt: Instant? = null
+    private var predictionsAskedAt: Instant? = null
+
+    /** The user asked to refresh the page: the weather and the EDF status are read again, however recent. */
+    private var weatherReloadRequested = false
+    private var edfReloadRequested = false
 
     /** Reports (day, level) the estimate shown or being computed was made from. */
     private var predictionReports: Set<Pair<LocalDate, NiveauDebit>>? = null
@@ -71,13 +85,26 @@ class CanyonConditionsController @Inject constructor(
         scope.launch {
             state.map { it.predictions }.filterNotNull().distinctUntilChanged().collect { shownPredictions.put(canyonId, it) }
         }
+        // Newer estimates can come after the page stopped waiting for them (a slow network), or a newer river flow.
+        scope.launch {
+            getCanyonDebitPredictionsUseCase.updates().collect {
+                if (predictionsAskedAt == null) return@collect
+                getCanyonDebitPredictionsUseCase.cached(canyonId)?.let { newer ->
+                    _state.update { it.copy(predictions = newer, predictionError = null) }
+                }
+            }
+        }
     }
 
     /** The canyon is being (re)loaded: pending loads are dropped and reloaded with the new detail. */
     fun onReloadStarted() {
         predictionLoadJob?.cancel()
+        weatherLoadJob?.cancel()
+        edfLoadJob?.cancel()
         predictionReloadRequested = true
-        _state.update { it.copy(isLoadingWeather = false, isLoadingPredictions = false) }
+        weatherReloadRequested = true
+        edfReloadRequested = true
+        _state.update { it.copy(isLoadingWeather = false, isLoadingEdfStatus = false, isLoadingPredictions = false) }
     }
 
     /**
@@ -93,7 +120,7 @@ class CanyonConditionsController @Inject constructor(
         _state.update { it.copy(isLoadingWeather = false, isLoadingPredictions = false) }
     }
 
-    /** Loads the sections that are missing or failed for [detail]. */
+    /** Loads the sections that are missing, failed or older than [REFRESH_AFTER] for [detail]. */
     fun loadFor(detail: CanyonDetail) {
         maybeLoadEdfStatus()
         // Without a position there is nowhere to ask the weather for (the screen says so instead).
@@ -105,7 +132,7 @@ class CanyonConditionsController @Inject constructor(
     private fun maybeLoadEdfStatus() {
         val current = _state.value
         val sourceUrl = current.edfStatusSourceUrl ?: return
-        val shouldLoad = current.edfStatus == null || current.edfStatusError != null
+        val shouldLoad = current.edfStatus == null || current.edfStatusError != null || edfReloadRequested || isOld(edfLoadedAt)
         if (!shouldLoad || current.isLoadingEdfStatus) return
         if (!connectivityObserver.isCurrentlyOnline()) {
             _state.update {
@@ -119,8 +146,9 @@ class CanyonConditionsController @Inject constructor(
             return
         }
 
+        edfReloadRequested = false
         _state.update { it.copy(isLoadingEdfStatus = true, edfStatusError = null, edfStatusSourceUrl = sourceUrl) }
-        scope.launch {
+        edfLoadJob = scope.launch {
             PerformanceTrace.start(edfStatusLoadKey(canyonId), "canyon_edf_status_load", "canyonId" to canyonId)
             getCanyonEdfPracticabilityUseCase(canyonId).fold(
                 onSuccess = { status ->
@@ -130,6 +158,7 @@ class CanyonConditionsController @Inject constructor(
                         "canyonId" to canyonId,
                         "state" to status.state.name,
                     )
+                    edfLoadedAt = clock.instant()
                     _state.update { it.copy(edfStatus = status, isLoadingEdfStatus = false, edfStatusError = null) }
                 },
                 onFailure = { throwable ->
@@ -139,9 +168,9 @@ class CanyonConditionsController @Inject constructor(
                         "canyonId" to canyonId,
                         "error" to throwable::class.simpleName,
                     )
+                    // The status read before stays, with the time of its measure and the error.
                     _state.update {
                         it.copy(
-                            edfStatus = null,
                             isLoadingEdfStatus = false,
                             edfStatusError = throwable.toUiText(
                                 fallback = R.string.edf_status_unavailable_now,
@@ -157,17 +186,21 @@ class CanyonConditionsController @Inject constructor(
     private fun maybeLoadWeather(detail: CanyonDetail) {
         val current = _state.value
         val shouldLoad = current.weather == null || current.weatherError != null ||
-            (current.weather.isFromCache && connectivityObserver.isCurrentlyOnline())
+            (
+                (current.weather.isFromCache || weatherReloadRequested || isOld(current.weather.fetchedAt)) &&
+                    connectivityObserver.isCurrentlyOnline()
+                )
         if (!shouldLoad || current.isLoadingWeather) return
         if (!connectivityObserver.isCurrentlyOnline()) {
             PerformanceTrace.logEvent("canyon_weather_load_skipped", "canyonId" to detail.canyon.id, "reason" to "offline")
             _state.update { it.copy(isLoadingWeather = true, weatherError = null) }
-            scope.launch { showCachedWeatherOr(detail.canyon.id, UiText.res(R.string.weather_offline)) }
+            weatherLoadJob = scope.launch { showCachedWeatherOr(detail.canyon.id, UiText.res(R.string.weather_offline)) }
             return
         }
 
+        weatherReloadRequested = false
         _state.update { it.copy(isLoadingWeather = true, weatherError = null) }
-        scope.launch {
+        weatherLoadJob = scope.launch {
             // On a weak connection the download can take long: the forecast saved is shown meanwhile.
             if (_state.value.weather == null) {
                 getCanyonWeatherUseCase.cached(detail.canyon.id)?.let { cached ->
@@ -211,7 +244,7 @@ class CanyonConditionsController @Inject constructor(
             if (cached != null) {
                 it.copy(weather = cached, isLoadingWeather = false, weatherError = null)
             } else {
-                it.copy(weather = null, isLoadingWeather = false, weatherError = error)
+                it.copy(isLoadingWeather = false, weatherError = error)
             }
         }
     }
@@ -224,13 +257,16 @@ class CanyonConditionsController @Inject constructor(
         val pastDay = !current.isLoadingPredictions && current.predictions?.isForAnEarlierDay() == true
         // The page shows a report the estimate did not know: the server estimates it again within a quarter of an hour.
         val behind = !current.isLoadingPredictions && current.predictions?.isBehind(detail) == true
-        val mustRecompute = (reportsChanged || predictionReloadRequested || pastDay || behind) && online
+        // The river is measured again every hour, the estimate computed a few times a day.
+        val old = !current.isLoadingPredictions && isOld(predictionsAskedAt)
+        val mustRecompute = (reportsChanged || predictionReloadRequested || pastDay || behind || old) && online
         val shouldLoad = current.predictions == null || current.predictionError != null ||
             (current.predictions.isFromCache && online) || mustRecompute
         if (!shouldLoad || (current.isLoadingPredictions && !mustRecompute)) return
 
         predictionReloadRequested = false
         predictionReports = detail.reportKey()
+        predictionsAskedAt = clock.instant()
         _state.update { it.copy(isLoadingPredictions = true, predictionError = null) }
         predictionLoadJob?.cancel()
         predictionLoadJob = scope.launch {
@@ -291,6 +327,8 @@ class CanyonConditionsController @Inject constructor(
         }
     }
 
+    private fun isOld(readAt: Instant?): Boolean = readAt != null && readAt.isBefore(clock.instant().minus(REFRESH_AFTER))
+
     private fun CanyonDetail.reportKey(): Set<Pair<LocalDate, NiveauDebit>> = debits.mapTo(HashSet()) { it.date to it.niveau }
 
     private fun CanyonDebitPredictions.isForAnEarlierDay(): Boolean {
@@ -307,6 +345,9 @@ class CanyonConditionsController @Inject constructor(
     }
 
     private companion object {
+        /** Back on the page after that long, its conditions are read again. */
+        val REFRESH_AFTER: Duration = Duration.ofMinutes(30)
+
         fun weatherLoadKey(canyonId: Int): String = "screen.canyon.$canyonId.weather"
 
         fun edfStatusLoadKey(canyonId: Int): String = "screen.canyon.$canyonId.edf"

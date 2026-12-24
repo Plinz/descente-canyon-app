@@ -55,8 +55,8 @@ import fr.descentecanyon.app.domain.model.isAddedInApp
 import fr.descentecanyon.app.ui.components.debitRangeWord
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.test.TestTags
+import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -166,7 +166,7 @@ private fun ConditionsAlerts(data: ConditionsData) {
     val alerts = buildList {
         data.weather?.takeIf { data.detail.isLocated }?.let { weather ->
             // Times of the forecast are those of the weather point.
-            val now = remember(weather) { LocalDateTime.now(weather.zoneId) }
+            val now = rememberNow(weather.zoneId)
             stormWarningText(weather, now)?.let(::add)
             heavyRainWarningText(weather, now)?.let(::add)
         }
@@ -312,7 +312,7 @@ private fun RiverRow(flow: MeasuredRiverFlow, onClick: () -> Unit) {
 @Composable
 private fun WeatherRow(data: ConditionsData, onClick: () -> Unit) {
     val weather = data.weather
-    val now = remember(weather) { weather?.let { LocalDateTime.now(it.zoneId) } }
+    val now = weather?.let { rememberNow(it.zoneId) }
     val sunset = now?.let { weather?.dayOf(it.toLocalDate())?.sunset }
     ConditionRow(
         label = sunset?.let {
@@ -327,8 +327,8 @@ private fun WeatherRow(data: ConditionsData, onClick: () -> Unit) {
             RowValue(
                 stringResource(
                     R.string.conditions_rain_summary,
-                    formatRainMm(rain.pastTotalMm),
-                    if (rain.next.isEmpty()) "--" else formatRainMm(rain.nextTotalMm),
+                    rainTotalText(rain.past, rain.pastTotalMm),
+                    rainTotalText(rain.next, rain.nextTotalMm),
                 ),
             )
             if (weather.isFromCache) CachedForecastLine(weather, isRefreshing = data.isLoadingWeather)
@@ -340,13 +340,24 @@ private fun WeatherRow(data: ConditionsData, onClick: () -> Unit) {
     }
 }
 
+/** Past that age, the time of the reservoir's last measure is said on the row. */
+private val EDF_RECENT: Duration = Duration.ofHours(2)
+
 @Composable
 private fun EdfRow(data: ConditionsData, onClick: () -> Unit) {
     ConditionRow(label = stringResource(R.string.edf_status_title), testTag = TestTags.DETAIL_CONDITIONS_EDF, onClick = onClick) {
         val status = data.edfStatus
         when {
-            status != null -> RowValue(edfRowText(status))
+            status != null -> {
+                RowValue(edfRowText(status))
+                val now = rememberNow(ZoneId.systemDefault()).atZone(ZoneId.systemDefault()).toInstant()
+                status.lastSample?.recordedAt?.takeIf { it.isBefore(now.minus(EDF_RECENT)) }?.let { measuredAt ->
+                    RowNote(stringResource(R.string.edf_status_updated_at, measureTime(measuredAt, LocalLocale.current.platformLocale)))
+                }
+            }
+
             data.isLoadingEdfStatus -> RowNote(stringResource(R.string.edf_status_loading))
+
             else -> RowNote(data.edfStatusError ?: stringResource(R.string.edf_status_unavailable))
         }
     }

@@ -367,8 +367,8 @@ private fun ResultsCountLine(
             modifier = Modifier.padding(top = 6.dp, end = 8.dp, bottom = 6.dp),
         )
         // The flow filter itself is in the filters, on this day.
-        estimateDay.dayOffset?.takeIf { estimates != null || flowFilter }?.let { offset ->
-            EstimateDayChip(dayOffset = offset, onSelect = onSelectEstimateDay)
+        estimateDay.dayOffset?.takeIf { estimates != null || flowFilter || it > 0 }?.let { offset ->
+            EstimateDayChip(dayOffset = offset, today = estimateDay.date.minusDays(offset.toLong()), onSelect = onSelectEstimateDay)
         }
     }
 }

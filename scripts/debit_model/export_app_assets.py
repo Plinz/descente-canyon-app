@@ -3,7 +3,7 @@ estimates job reads (the APK keeps only ``metrics.json`` and ``canyon_reliabilit
 
 Also writes the golden vectors checked by the server's tests and verifies that the exported tree
 models (``tree_model.py``) reproduce CatBoost probabilities. Each model is CatBoost averaged with the
-network of ``network.py`` (``model.mlp``, ``model_horizon.mlp``).
+network of ``network.py`` (``model.mlp``, ``model_horizon.mlp``, ``model_later.mlp``).
 """
 from __future__ import annotations
 
@@ -131,6 +131,10 @@ def export_network(final_dir: Path, output_dir: Path, model_name: str, file_name
 
 
 RELIABILITY_MIN_REPORTS = 10
+# The model of each day ahead, as the server picks it (``model.group_of``).
+MODEL_OF_HORIZON = ("today", "horizon", "horizon", "later", "later")
+# Horizons of the golden vectors, in turn: every model, today's the most.
+GOLDEN_HORIZONS = (0, 0, 1, 0, 3, 2, 0, 4, 1, 0, 3, 2)
 
 
 def export_reliability(walkforward_dir: Path, output_dir: Path) -> dict:
@@ -170,9 +174,9 @@ def golden_vectors(
     histories: dict[int, list[tuple[int, int]]],
     output_path: Path,
     count: int,
-    models: dict[int, CatBoostClassifier],
-    networks: dict[int, NN.Network],
-    thresholds: dict[int, list[float]],
+    models: dict[str, CatBoostClassifier],
+    networks: dict[str, NN.Network],
+    thresholds: dict[str, list[float]],
     cells: dict[int, list[tuple[int, int]]] | None = None,
     rain_series: dict | None = None,
     hourly_codes: set[str] | None = None,
@@ -197,7 +201,7 @@ def golden_vectors(
     picks = pd.concat([snowy, gauged, others])
     vectors = []
     for pick_number, (_, row) in enumerate(picks.iterrows()):
-        horizon = (1 if pick_number % 3 == 2 else 0) + (1 if pick_number % 6 == 5 else 0)  # J0, J+1 and J+2
+        horizon = GOLDEN_HORIZONS[pick_number % len(GOLDEN_HORIZONS)]
         canyon_id = int(row["canyonId"])
         series = store.get(targets[canyon_id])
         target = F.from_epoch_day(int(row["day"]))
@@ -264,10 +268,11 @@ def golden_vectors(
         if values is None:
             continue
         vector = np.array([[F.finalize_value(values.get(name)) for name in F.FEATURE_NAMES]], dtype=np.float32)
-        model = models[min(horizon, 1)]
-        tau = np.array(thresholds[min(horizon, 1)])
+        model_name = MODEL_OF_HORIZON[horizon]
+        model = models[model_name]
+        tau = np.array(thresholds[model_name])
         order = [list(model.classes_).index(level) for level in F.LEVELS]
-        probabilities = NN.blend(model.predict_proba(vector)[:, order], networks[min(horizon, 1)].predict_proba(vector))
+        probabilities = NN.blend(model.predict_proba(vector)[:, order], networks[model_name].predict_proba(vector))
         vectors.append({
             "horizon": horizon,
             "probabilities": [round(float(p), 6) for p in probabilities[0]],
@@ -320,6 +325,8 @@ def main() -> None:
     parser.add_argument("--dataset-dir", default="build/debit-model/dataset")
     parser.add_argument("--final-dir", default="build/debit-model/final")
     parser.add_argument("--walkforward-dir", default="build/debit-model/walkforward")
+    parser.add_argument("--later-walkforward-dir", default=None,
+                        help="walk-forward of the horizon and later models, when trained apart from today's")
     parser.add_argument("--weather", default="build/debit-model/weather/era5_daily-2026-10-29.npz")
     parser.add_argument("--targets", default="build/debit-pipeline/weather-planning-2026-10-29/weather_targets.jsonl")
     parser.add_argument("--output-dir", default="modele_statistique")
@@ -349,10 +356,18 @@ def main() -> None:
     summary = json.loads((final_dir / "summary.json").read_text())
     walk = json.loads((Path(args.walkforward_dir) / "report.json").read_text())
 
+    if args.later_walkforward_dir:
+        later_walk = json.loads((Path(args.later_walkforward_dir) / "report.json").read_text())
+        walk.update({key: later_walk[key] for key in ("pooledHorizonJ1", "pooledLaterJ3") if key in later_walk})
+        for name, block in later_walk["folds"].items():
+            walk["folds"][name]["horizons"] = block["horizons"]
+
     model_info = export_model(final_dir, output_dir, pd.read_pickle(final_dir / "sample_rows_today.pkl"), "today", "model.trees")
     horizon_info = export_model(final_dir, output_dir, pd.read_pickle(final_dir / "sample_rows_horizon.pkl"), "horizon", "model_horizon.trees")
+    later_info = export_model(final_dir, output_dir, pd.read_pickle(final_dir / "sample_rows_later.pkl"), "later", "model_later.trees")
     network_info = export_network(final_dir, output_dir, "today", "model.mlp")
     horizon_network_info = export_network(final_dir, output_dir, "horizon", "model_horizon.mlp")
+    later_network_info = export_network(final_dir, output_dir, "later", "model_later.mlp")
     static = export_static(dataset_dir, output_dir)
     reliability_info = export_reliability(Path(args.walkforward_dir), output_dir)
     points = N.canyon_points(Path("offline-data/full/room-import/geo_points.json"), Path(args.targets))
@@ -396,6 +411,13 @@ def main() -> None:
             "policies": {name: {"highThreshold": value} for name, value in summary["horizon"]["riskThresholds"].items()},
             "cumulativeThresholds": [round(v, 4) for v in summary["horizon"]["thresholds"]],
         },
+        # J+3 / J+4 model, trained with information three and four days old.
+        "laterModel": {
+            "modelAsset": "model_later.trees",
+            "network": {"asset": "model_later.mlp", "weight": NN.WEIGHT},
+            "policies": {name: {"highThreshold": value} for name, value in summary["later"]["riskThresholds"].items()},
+            "cumulativeThresholds": [round(v, 4) for v in summary["later"]["thresholds"]],
+        },
     })
     importances = sorted(zip(F.FEATURE_NAMES, model_info["importances"]), key=lambda item: -item[1])
     pooled = walk.get("pooled", {})
@@ -411,11 +433,12 @@ def main() -> None:
         "calibrationRowCount": 0,
         "testRowCount": int(pooled.get("model", {}).get("n", 0)),
         "trainingPeriod": {"first": summary["firstDay"], "last": summary["lastDay"]},
-        "iterations": {"today": summary["today"]["iterations"], "horizon": summary["horizon"]["iterations"]},
+        "iterations": {"today": summary["today"]["iterations"], "horizon": summary["horizon"]["iterations"], "later": summary["later"]["iterations"]},
         "weatherSources": {"history": "Open-Meteo archive, models=era5", "recentAndForecast": "Open-Meteo forecast, models=ecmwf_ifs025"},
         "decision": {
             "today": {"cumulativeThresholds": summary["today"]["thresholds"], "riskThresholds": risk},
             "horizon": {"cumulativeThresholds": summary["horizon"]["thresholds"], "riskThresholds": summary["horizon"]["riskThresholds"]},
+            "later": {"cumulativeThresholds": summary["later"]["thresholds"], "riskThresholds": summary["later"]["riskThresholds"]},
         },
         "realtimeSources": {
             "neighbourReports": "descente-canyon.com 'derniers débits' day grid, canyons within 30 km",
@@ -425,6 +448,7 @@ def main() -> None:
         "walkForward": {
             "pooled": pooled,
             "pooledHorizonJ1": walk.get("pooledHorizonJ1", {}),
+            "pooledLaterJ3": walk.get("pooledLaterJ3", {}),
             "folds": {name: {key: block[key] for key in ("model", "persistence", "seasonalClimatology", "segments", "seasons", "calibrationHigh", "horizons", "coldCanyon") if key in block} for name, block in walk["folds"].items()},
         },
         "topFeatureImportances": [{"feature": name, "importance": round(value, 4)} for name, value in importances[:30]],
@@ -433,32 +457,33 @@ def main() -> None:
             "massifCount": len(lookups["massifs"]),
             "canyonCount": len(lookups["canyons"]),
         },
-        "files": {"model": "model.trees", "horizonModel": "model_horizon.trees", "network": "model.mlp", "horizonNetwork": "model_horizon.mlp", "featureSpec": "feature_spec.json", "canyonStaticFeatures": "canyon_static_features.json", "runtimeLookups": "runtime_feature_lookups.json", "thresholds": "thresholds.json", "reliability": "canyon_reliability.json"},
-        "treeModel": {"format": "DCOT v1 (scripts/debit_model/tree_model.py)", "maxAbsDiffVsCatBoost": float(f"{max(model_info['treeMaxAbsDiff'], horizon_info['treeMaxAbsDiff']):.3g}")},
+        "files": {"model": "model.trees", "horizonModel": "model_horizon.trees", "network": "model.mlp", "horizonNetwork": "model_horizon.mlp", "laterModel": "model_later.trees", "laterNetwork": "model_later.mlp", "featureSpec": "feature_spec.json", "canyonStaticFeatures": "canyon_static_features.json", "runtimeLookups": "runtime_feature_lookups.json", "thresholds": "thresholds.json", "reliability": "canyon_reliability.json"},
+        "treeModel": {"format": "DCOT v1 (scripts/debit_model/tree_model.py)", "maxAbsDiffVsCatBoost": float(f"{max(info['treeMaxAbsDiff'] for info in (model_info, horizon_info, later_info)):.3g}")},
         "networkModel": {
             "format": "DCMN v1 (scripts/debit_model/network.py)",
             "weight": NN.WEIGHT,
             "today": network_info,
             "horizon": horizon_network_info,
-            "maxAbsDiffVsTorch": float(f"{max(summary['today']['network']['maxDiffVsTorch'], summary['horizon']['network']['maxDiffVsTorch']):.3g}"),
+            "later": later_network_info,
+            "maxAbsDiffVsTorch": float(f"{max(summary[name]['network']['maxDiffVsTorch'] for name in ('today', 'horizon', 'later')):.3g}"),
         },
     })
     models, networks = {}, {}
-    for horizon, name in ((0, "today"), (1, "horizon")):
-        models[horizon] = CatBoostClassifier()
-        models[horizon].load_model(str(final_dir / f"model_{name}.cbm"))
-        networks[horizon] = NN.Network.read(final_dir / f"network_{name}.mlp")
+    for name in ("today", "horizon", "later"):
+        models[name] = CatBoostClassifier()
+        models[name].load_model(str(final_dir / f"model_{name}.cbm"))
+        networks[name] = NN.Network.read(final_dir / f"network_{name}.mlp")
     golden = golden_vectors(
         dataset_dir, Path(args.weather), Path(args.targets), lookups, static, canyons, histories,
         Path(args.golden_path), args.golden_count, models, networks,
-        {0: summary["today"]["thresholds"], 1: summary["horizon"]["thresholds"]}, cells, rain_cache["series"],
+        {name: summary[name]["thresholds"] for name in models}, cells, rain_cache["series"],
         {code for codes in json.loads(Path(args.hourly_stations).read_text()).values() for code in codes},
         RG.load(Path(args.river_gauge_links), {"hubeau": Path(args.hubeau_series), "saih": Path(args.saih_series),
                                                 "bafu": Path(args.bafu_series), "aca": Path(args.aca_series),
                                                 **RG.extra_series_dirs()}) if Path(args.river_gauge_links).exists() else None,
     )
     quality = report_quality_cases(Path(args.history_observations), Path(args.golden_path))
-    print(json.dumps({"treeModel": max(model_info["treeMaxAbsDiff"], horizon_info["treeMaxAbsDiff"]), "network": [network_info, horizon_network_info], "reliability": reliability_info, "goldenVectors": golden, "reportQualityCases": quality}, indent=1))
+    print(json.dumps({"treeModel": max(info["treeMaxAbsDiff"] for info in (model_info, horizon_info, later_info)), "network": [network_info, horizon_network_info, later_network_info], "reliability": reliability_info, "goldenVectors": golden, "reportQualityCases": quality}, indent=1))
 
 
 if __name__ == "__main__":

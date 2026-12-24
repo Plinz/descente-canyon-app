@@ -20,7 +20,7 @@ data class DebitPredictionInfoSummary(
 data class DebitLiveCheck(val since: java.time.LocalDate, val days: Int, val horizons: List<DebitLiveCheckHorizon>)
 
 data class DebitLiveCheckHorizon(
-    /** 0 = estimate of the day itself, 1 = made the day before, 2 = two days before. */
+    /** 0 = estimate of the day itself, 1 = made the day before, up to 4 = four days before. */
     val horizonDays: Int,
     val reportCount: Int,
     val exactCount: Int,
@@ -35,6 +35,7 @@ enum class DebitPredictionDriver {
     CANYON_HISTORY,
     NEIGHBOR_REPORTS,
     RAIN_GAUGES,
+    RIVER_GAUGE,
     AREA_CONTEXT,
     RECENT_RAIN,
     TEMPERATURE_SNOW,

@@ -10,14 +10,18 @@ import dagger.hilt.components.SingletonComponent
 import fr.descentecanyon.app.data.repository.OutingEstimateMonitor
 import fr.descentecanyon.app.data.repository.OutingTracksPrefetcher
 import fr.descentecanyon.app.domain.error.suspendRunCatching
+import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.notifications.AppNotificationPublisher
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalTime
 
 /**
  * Computes again the flow estimates of the outings planned in the next days (see
  * [OutingEstimateMonitor]) and tells the user when the day of one becomes a high-flow risk, or when
- * the reservoir above one of its canyons goes into EDF's red zone on the day. At
- * night the alert waits for the next run, after [QUIET_UNTIL]. The shared tracks of their canyons
+ * the reservoir above one of its canyons goes into EDF's red zone on the day, or when a storm or
+ * heavy rain appears in the forecast of the day. At night the alert waits for the next run, after
+ * [QUIET_UNTIL], unless the outing starts within [BEFORE_START]. The shared tracks of their canyons
  * are read again along the way when they are old ([OutingTracksPrefetcher]).
  */
 class OutingEstimateWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
@@ -29,15 +33,23 @@ class OutingEstimateWorker(appContext: Context, params: WorkerParameters) : Coro
         val monitor = entryPoint.outingEstimateMonitor()
         val alerts = runCatching { monitor.refresh() }.getOrElse { return Result.retry() }
         val damAlerts = runCatching { monitor.refreshDamAlerts() }.getOrDefault(emptyList())
-        val now = LocalTime.now()
-        if (now.isBefore(QUIET_UNTIL) || !now.isBefore(QUIET_FROM)) return Result.success()
+        val weatherAlerts = runCatching { monitor.refreshWeatherAlerts() }.getOrDefault(emptyList())
         val publisher = entryPoint.appNotificationPublisher()
-        alerts.forEach { alert -> if (publisher.publishOutingFlowAlert(alert)) monitor.markAlerted(alert) }
-        damAlerts.forEach { alert -> if (publisher.publishOutingDamAlert(alert)) monitor.markDamAlerted(alert) }
+        alerts.filter { canTell(it.outing) }.forEach { if (publisher.publishOutingFlowAlert(it)) monitor.markAlerted(it) }
+        damAlerts.filter { canTell(it.outing) }.forEach { if (publisher.publishOutingDamAlert(it)) monitor.markDamAlerted(it) }
+        weatherAlerts.filter { canTell(it.outing) }.forEach { if (publisher.publishOutingWeatherAlert(it)) monitor.markWeatherAlerted(it) }
         return Result.success()
     }
 
+    /** Not at night, but shortly before leaving at any hour. */
+    private fun canTell(outing: PlannedOuting): Boolean {
+        val now = LocalTime.now()
+        val isNight = now.isBefore(QUIET_UNTIL) || !now.isBefore(QUIET_FROM)
+        return !isNight || outing.start.isBefore(Instant.now().plus(BEFORE_START))
+    }
+
     private companion object {
+        val BEFORE_START: Duration = Duration.ofHours(3)
         val QUIET_FROM: LocalTime = LocalTime.of(22, 0)
         val QUIET_UNTIL: LocalTime = LocalTime.of(7, 0)
     }

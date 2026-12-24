@@ -2,7 +2,7 @@
 
 Same sources and merge rule as the app (DebitPredictionSupportRepositoryImpl): ERA5 reanalysis
 (Open-Meteo archive, the training source) for the past, ECMWF IFS 0.25 deg (forecast endpoint,
-14 past days + 3 forecast days) for the days ERA5 does not cover yet and for the forecast.
+14 past days + the next days) for the days ERA5 does not cover yet and for the forecast.
 
 The weather is kept by grid cell, not by canyon. Open-Meteo answers a point with the values of one
 0.25 deg cell (the same cell for ERA5 and IFS, checked on 12 points on 2026-11-25), the temperature
@@ -34,7 +34,9 @@ DAILY_VARIABLES = "precipitation_sum,temperature_2m_mean"
 FORECAST_MODEL = "ecmwf_ifs025"
 ARCHIVE_MODEL = "era5"
 FORECAST_PAST_DAYS = 14
-FORECAST_DAYS = 4
+# Today and the four days estimated after it, and one more: a canyon far east is already on the next
+# day before the following run.
+FORECAST_DAYS = 6
 WINDOW_DAYS = 400
 ARCHIVE_REFRESH_DAYS = 12
 ARCHIVE_REFRESH_EVERY_S = 2 * 86400 - 3600
