@@ -31,6 +31,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -192,6 +194,9 @@ class OutingPlanE2ETest : BaseE2eTest() {
         openRiolan()
         waitForTag(TestTags.DETAIL_PLAN_OUTING)
         composeRule.onNodeWithTag(TestTags.DETAIL_PLAN_OUTING).performSemanticsAction(SemanticsActions.OnClick)
+        // With the times of the day, a tap away.
+        waitForTag(TestTags.OUTING_SUMMARY)
+        composeRule.onNodeWithTag(TestTags.OUTING_SUMMARY).performClick()
         waitForTag(TestTags.OUTING_DEPARTURE_ROW)
         composeRule.onNodeWithTag(TestTags.OUTING_DEPARTURE_ROW).performClick()
         waitForTag(TestTags.OUTING_DEPART_NOW)
@@ -207,6 +212,42 @@ class OutingPlanE2ETest : BaseE2eTest() {
         assertTrue("$date", date != null && date in dayBefore..LocalDate.now(RIOLAN_ZONE))
         // Under way at once: the main action is the return.
         waitForTag(TestTags.OUTING_END_BUTTON)
+    }
+
+    @Test
+    fun aDoubtOnSiteSaysWhatToDoAndLetsTheGroupGiveUp() {
+        // At the car park of the Riolan, before the start on foot.
+        val now = ZonedDateTime.now(RIOLAN_ZONE)
+        runBlocking {
+            outingRepository.save(
+                PlannedOuting(
+                    canyonId = 101,
+                    canyonName = "Riolan",
+                    start = now.plusMinutes(10).toInstant(),
+                    expectedBack = now.plusHours(3).toInstant(),
+                    alertAt = now.plusHours(5).toInstant(),
+                    choices = OutingChoices(date = now.toLocalDate(), anchorTime = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES)),
+                ),
+            )
+        }
+        relaunchWith {}
+
+        waitForTag(TestTags.HOME_UPCOMING_OUTINGS)
+        composeRule.onNodeWithText(string(R.string.home_all_outings)).performClick()
+        val id = runBlocking { outingRepository.observeAll().first().single().id }
+        waitForTag(TestTags.outingRow(id))
+        composeRule.onNodeWithTag(TestTags.outingRow(id), useUnmergedTree = true).performClick()
+
+        waitForTag(TestTags.OUTING_DECISION)
+        composeRule.onNodeWithTag(TestTags.OUTING_DECISION).performSemanticsAction(SemanticsActions.OnClick)
+        waitForTag(TestTags.decisionDoubt("HIGH_WATER"))
+        // Nothing touched, nothing concluded.
+        assertTrue(composeRule.onAllNodes(hasTestTag(TestTags.DECISION_GIVE_UP)).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag(TestTags.decisionDoubt("HIGH_WATER")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForTag(TestTags.DECISION_GIVE_UP)
+        composeRule.onNodeWithTag(TestTags.DECISION_GIVE_UP).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText(string(R.string.outing_delete_action)).performClick()
+        composeRule.waitUntil(10_000) { runBlocking { outingRepository.observeAll().first().isEmpty() } }
     }
 
     @Test
@@ -237,7 +278,7 @@ class OutingPlanE2ETest : BaseE2eTest() {
         composeRule.onNodeWithTag(TestTags.outingRow(id), useUnmergedTree = true).performClick()
 
         waitForTag(TestTags.OUTING_STATUS)
-        composeRule.onNodeWithText(plural(R.plurals.outing_group_size, 6), substring = true).assertExists()
+        composeRule.onNodeWithText(plural(R.plurals.outing_people_short, 6)).assertExists()
     }
 
     @Test

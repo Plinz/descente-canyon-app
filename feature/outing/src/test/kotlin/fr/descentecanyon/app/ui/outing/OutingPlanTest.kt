@@ -12,7 +12,9 @@ import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonLink
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
+import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
+import fr.descentecanyon.app.domain.model.DailyWeather
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.DriveTime
@@ -46,6 +48,8 @@ import fr.descentecanyon.app.domain.model.SharedOuting
 import fr.descentecanyon.app.domain.model.SharedOutingSummary
 import fr.descentecanyon.app.domain.model.SharedTiming
 import fr.descentecanyon.app.domain.model.Stay
+import fr.descentecanyon.app.domain.model.WeatherLocationSource
+import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.model.normalizeForSearch
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
@@ -77,6 +81,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Month
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -833,6 +838,35 @@ class OutingPlanTest {
 
     private val shares = FakeShareRepository()
 
+    @Test
+    fun `the forecast kept on the phone shows while the network answers, then stays when it fails`() = runTest {
+        val kept = forecast(maxC = 21.0)
+        val failing = CompletableDeferred<Result<CanyonWeather>>()
+        val viewModel = viewModel(date = DAY, keptWeather = kept, remoteWeather = failing)
+        advanceUntilIdle()
+
+        assertEquals(21.0, viewModel.uiState.value.dayWeather?.temperatureMaxC)
+        assertEquals(kept.fetchedAt, viewModel.uiState.value.forecastAt)
+        assertTrue(viewModel.uiState.value.isWeatherLoading)
+
+        failing.complete(Result.failure(AppException(AppError.DataUnavailable)))
+        advanceUntilIdle()
+        assertEquals(21.0, viewModel.uiState.value.dayWeather?.temperatureMaxC)
+        assertFalse(viewModel.uiState.value.isWeatherLoading)
+
+        val answering = CompletableDeferred(Result.success(forecast(maxC = 18.0)))
+        val online = viewModel(date = DAY, keptWeather = kept, remoteWeather = answering)
+        advanceUntilIdle()
+        assertEquals(18.0, online.uiState.value.dayWeather?.temperatureMaxC)
+    }
+
+    private fun forecast(maxC: Double) = CanyonWeather(
+        target = WeatherTarget(43.95, 6.9, WeatherLocationSource.UNKNOWN),
+        timezone = "Europe/Paris",
+        fetchedAt = clock.instant(),
+        daily = listOf(DailyWeather(DAY, weatherCode = 1, temperatureMaxC = maxC)),
+    )
+
     private fun viewModel(
         outingId: Long = 0,
         date: LocalDate? = null,
@@ -844,6 +878,9 @@ class OutingPlanTest {
         reports: List<Debit> = emptyList(),
         /** An outing from someone's link: sharedPayload, sharedCode, sharedVersion, sharedPlan. */
         shared: Map<String, Any?> = emptyMap(),
+        /** The forecast kept on the phone, and the one of the network when there is one. */
+        keptWeather: CanyonWeather? = null,
+        remoteWeather: CompletableDeferred<Result<CanyonWeather>>? = null,
     ): OutingPlanViewModel {
         val canyonRepository = mockk<CanyonRepository> {
             coEvery { getChainsFrom(any()) } answers { chains.filter { it.fromCanyonId == firstArg<Int>() } }
@@ -876,13 +913,19 @@ class OutingPlanTest {
                 listOf(searchItem(42, "Riolan", 43.95, 6.9), searchItem(43, "Riolan aval", 43.96, 6.9), searchItem(44, "Loin", 44.4, 6.9)),
             )
         }
-        val weather = mockk<WeatherRepository> { coEvery { getCachedCanyonWeather(42) } returns null }
-        val predictions = mockk<DebitPredictionRepository> { coEvery { getCachedPredictions(42) } returns null }
+        val weather = mockk<WeatherRepository> {
+            coEvery { getCachedCanyonWeather(42) } returns keptWeather
+            coEvery { getCanyonWeather(any()) } coAnswers { requireNotNull(remoteWeather).await() }
+        }
+        val predictions = mockk<DebitPredictionRepository> {
+            coEvery { getCachedPredictions(42) } returns null
+            coEvery { getPredictions(any()) } returns Result.failure(AppException(AppError.DataUnavailable))
+        }
         val debits = mockk<DebitRepository> {
             every { observeLatestKnownDebits(setOf(42)) } returns flowOf(emptyMap())
             every { getDebitsForCanyon(42) } returns flowOf(Result.success(reports))
         }
-        val connectivity = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns false }
+        val connectivity = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns (remoteWeather != null) }
         val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
         return OutingPlanViewModel(
             savedStateHandle = SavedStateHandle(
@@ -897,7 +940,10 @@ class OutingPlanTest {
             canyonRepository = canyonRepository,
             getCanyonWeatherUseCase = GetCanyonWeatherUseCase(weather),
             getCanyonDebitPredictionsUseCase = GetCanyonDebitPredictionsUseCase(predictions),
-            vigilanceRepository = mockk { every { observe(any()) } returns flowOf(null) },
+            vigilanceRepository = mockk(relaxUnitFun = true) {
+                every { observe(any()) } returns flowOf(null)
+                coEvery { refreshIfOlderThan(any()) } returns mockk(relaxed = true)
+            },
             debitRepository = debits,
             outingRepository = outingRepository,
             canyonNotesRepository = canyonNotesRepository,

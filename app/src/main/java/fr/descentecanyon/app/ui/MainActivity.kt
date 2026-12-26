@@ -387,7 +387,14 @@ private fun MainScreen(
                 // Resolved by the activity, which ends the outing first.
                 is AppLaunchTarget.OutingBack -> navController.openDebitForm(target.canyonId)
 
-                is AppLaunchTarget.OutingPlan -> navController.navigateSingleTop(Screen.OutingPlan(target.canyonId, target.outingId))
+                is AppLaunchTarget.OutingPlan -> navController.navigateSingleTop(
+                    Screen.OutingPlan(
+                        target.canyonId,
+                        target.outingId,
+                        // A new value each time: asked again, the sheet opens again on the same plan.
+                        decisionRequest = if (target.openDecision) System.currentTimeMillis() else 0,
+                    ),
+                )
 
                 is AppLaunchTarget.CanyonDetail -> {
                     val screen = Screen.CanyonDetail(

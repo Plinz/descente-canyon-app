@@ -41,6 +41,7 @@ internal data class OutingSources(
     val zone: ZoneId? = null,
     val isLoading: Boolean = true,
     val weather: CanyonWeather? = null,
+    val isWeatherLoading: Boolean = false,
     val predictions: CanyonDebitPredictions? = null,
     /** Of every canyon of the outing. */
     val vigilance: CanyonVigilance? = null,
@@ -146,6 +147,7 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
     val saved = sources.saved
     return OutingPlanUiState(
         canyon = detail,
+        isWeatherLoading = sources.isWeatherLoading,
         isLoading = sources.isLoading || choices == null || !sources.savedResolved,
         choices = current,
         today = today,
@@ -167,8 +169,10 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
         sunset = sunset,
         daylight = schedule?.let { DaylightCheck.of(it, sunset) } ?: DaylightCheck.Unknown,
         dayWeather = dayWeather,
+        forecastAt = sources.weather?.fetchedAt?.takeIf { dayWeather != null },
         // None for a forbidden canyon, on the plan nor in the message shared.
         estimate = sources.predictions?.predictions?.takeUnless { canyon?.isForbidden == true }?.firstOrNull { it.date == current.date },
+        estimateAt = sources.predictions?.computedAt,
         vigilance = outingVigilance(sources.vigilance, current.date, schedule?.walkStart, latestBack, zone, clock.instant()),
         lastReport = sources.lastReport,
         emergencyNumbers = canyon?.pays?.let(EmergencyNumbers::forCountries) ?: listOf(EmergencyNumbers.EUROPEAN),

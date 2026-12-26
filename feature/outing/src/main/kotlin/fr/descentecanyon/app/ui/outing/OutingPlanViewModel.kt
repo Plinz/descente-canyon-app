@@ -583,17 +583,24 @@ class OutingPlanViewModel @Inject constructor(
     private fun load() {
         viewModelScope.launch {
             val detail = getCanyonPreviewUseCase(canyonId).getOrNull()
-            sources.update { it.copy(canyon = detail, zone = detail?.timeZone(), isLoading = false) }
-            detail ?: return@launch
             val online = connectivityObserver.isCurrentlyOnline()
-            val weather = if (online) {
-                getCanyonWeatherUseCase(detail).getOrNull() ?: getCanyonWeatherUseCase.cached(canyonId)
-            } else {
-                getCanyonWeatherUseCase.cached(canyonId)
+            // What the phone kept shows at once, with its date: at the canyon the network may take long to fail.
+            val keptWeather = detail?.let { getCanyonWeatherUseCase.cached(canyonId) }
+            val keptPredictions = detail?.let { getCanyonDebitPredictionsUseCase.cached(canyonId) }
+            sources.update {
+                it.copy(
+                    canyon = detail,
+                    zone = detail?.timeZone(),
+                    weather = keptWeather,
+                    predictions = keptPredictions,
+                    isWeatherLoading = detail != null && online,
+                    isLoading = false,
+                )
             }
-            sources.update { it.copy(weather = weather, predictions = getCanyonDebitPredictionsUseCase.cached(canyonId)) }
-            // The estimate saved shows at once; online, it is computed again with the day's weather and reports.
+            detail ?: return@launch
             if (online) {
+                val weather = getCanyonWeatherUseCase(detail).getOrNull()
+                sources.update { it.copy(weather = weather ?: it.weather, isWeatherLoading = false) }
                 getCanyonDebitPredictionsUseCase(detail).onSuccess { predictions -> sources.update { it.copy(predictions = predictions) } }
             }
         }
