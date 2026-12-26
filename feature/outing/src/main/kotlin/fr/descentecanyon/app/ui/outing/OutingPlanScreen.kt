@@ -56,6 +56,7 @@ import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
 import fr.descentecanyon.app.ui.test.TestTags
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -69,7 +70,7 @@ import kotlinx.coroutines.launch
 fun OutingPlanScreen(
     onBackClick: () -> Unit,
     onOpenEmergency: (Int) -> Unit,
-    onReportFlow: (Int) -> Unit,
+    onReportFlow: (Int, LocalDate) -> Unit,
     onOpenCanyon: (canyonId: Int) -> Unit,
     onManagePlaces: () -> Unit,
     onOpenOutingSettings: () -> Unit,
@@ -291,7 +292,7 @@ private fun PlanActionBar(
     onActivate: () -> Unit,
     onNotify: (MessageAudience) -> Unit,
     onOpenEmergency: (Int) -> Unit,
-    onReportFlow: (Int) -> Unit,
+    onReportFlow: (Int, LocalDate) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -316,7 +317,7 @@ private fun PlanActionBar(
                         message = resources.getString(R.string.outing_back_report_prompt),
                         actionLabel = resources.getString(R.string.outing_report_action),
                     )
-                    if (result == SnackbarResult.ActionPerformed) latestState.canyon?.canyon?.id?.let(onReportFlow)
+                    if (result == SnackbarResult.ActionPerformed) latestState.canyon?.canyon?.id?.let { onReportFlow(it, latestState.choices.date) }
                 }
             }
         },

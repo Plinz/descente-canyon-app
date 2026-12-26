@@ -2,6 +2,9 @@ package fr.descentecanyon.app.ui.outing
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.descentecanyon.app.domain.model.AppCanyons
+import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
+import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.LogbookEntry
@@ -41,12 +44,17 @@ data class OutingsUiState(
     val pastStays: List<StaySummary> = emptyList(),
     /** The logbook: what was done, the last outings first. */
     val logbookStats: LogbookStats = LogbookStats(0, 0, 0),
+    /** The outings of the last days with no flow report, the last ones first. */
+    val awaitingReport: List<AwaitingReport> = emptyList(),
     val recentEntries: List<LogbookEntry> = emptyList(),
     /** The zone of each canyon of the outings, where their hours are told. */
     val zones: Map<Int, ZoneId> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = underway == null && upcoming.isEmpty() && stays.isEmpty()
 }
+
+/** An outing of the last days to report on; [outingId] when it was planned and nobody said it took place. */
+data class AwaitingReport(val canyonId: Int, val canyonName: String, val date: LocalDate, val outingId: Long? = null)
 
 /** Canyons offered when nothing is planned: the favourites, or else the canyons looked at last. */
 data class OutingSuggestions(val canyons: List<CanyonSummary> = emptyList(), val fromFavorites: Boolean = false)
@@ -55,7 +63,8 @@ data class OutingSuggestions(val canyons: List<CanyonSummary> = emptyList(), val
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class OutingsViewModel @Inject constructor(
-    outingRepository: OutingRepository,
+    private val outingRepository: OutingRepository,
+    private val endOutingUseCase: EndOutingUseCase,
     stayRepository: StayRepository,
     placeRepository: PlaceRepository,
     logbookRepository: LogbookRepository,
@@ -76,8 +85,8 @@ class OutingsViewModel @Inject constructor(
         stayRepository.observeAll(),
         placeRepository.observeAll(),
         logbookRepository.observeAll(),
-        zones,
-    ) { agenda, stays, places, logbook, zones ->
+        combine(zones, outingRepository.observeUnconfirmed(), ::Pair),
+    ) { agenda, stays, places, logbook, (zones, unconfirmed) ->
         val today = LocalDate.now(clock)
         val (over, shown) = stays.partition { it.isOver(today) }
         val all = listOfNotNull(agenda.underway) + agenda.upcoming
@@ -95,6 +104,12 @@ class OutingsViewModel @Inject constructor(
             pastStays = over.sortedByDescending { it.end }.map(::summary),
             logbookStats = LogbookStats.of(logbook, today),
             // The canyons descended last, each once with its last descent.
+            awaitingReport = (
+                unconfirmed.filterNot { AppCanyons.isAppCanyon(it.canyonId) }
+                    .map { AwaitingReport(it.canyonId, it.canyonName, it.dayIn(clock.zone), it.id) } +
+                    logbook.filter { it.awaitsFlowReport(today) && !it.date.isBefore(today.minusDays(AWAITING_DAYS)) }
+                        .map { AwaitingReport(it.canyonId, it.canyonName, it.date) }
+                ).sortedByDescending { it.date }.distinctBy { it.canyonId to it.date }.take(MAX_AWAITING),
             recentEntries = logbook.sortedByDescending { it.date }.distinctBy { it.canyonId }.take(RECENT_ENTRIES),
             zones = zones,
         )
@@ -113,7 +128,17 @@ class OutingsViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OutingSuggestions())
 
+    fun markDone(outingId: Long) {
+        viewModelScope.launch { endOutingUseCase(outingId) }
+    }
+
+    fun markNotDone(outingId: Long) {
+        viewModelScope.launch { outingRepository.delete(outingId) }
+    }
+
     private companion object {
+        const val AWAITING_DAYS = 7L
+        const val MAX_AWAITING = 3
         const val STOP_TIMEOUT_MS = 5_000L
         const val RECENT_ENTRIES = 3
         const val SUGGESTIONS = 3

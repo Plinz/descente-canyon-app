@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.AirTemperature
 import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.domain.model.ObservationType
 import fr.descentecanyon.app.domain.model.WaterTemperature
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.contribute.LoginSuggestionCard
@@ -207,9 +208,10 @@ internal fun ObserverIdentitySection(
     onLoginClick: () -> Unit,
     onNameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(R.string.debit_identity_title),
             style = MaterialTheme.typography.titleSmall,
@@ -253,6 +255,32 @@ internal fun ObserverIdentitySection(
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_OBSERVER_EMAIL_FIELD),
                 )
             }
+        }
+    }
+}
+
+/** Descended or only seen: two choices on one line, none made beforehand. */
+@Composable
+internal fun ObservationTypeSection(selected: ObservationType?, onSelected: (ObservationType) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.debit_type_question),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactChoiceChip(
+                title = stringResource(R.string.debit_type_descended_short),
+                selected = selected == ObservationType.PARCOURU,
+                onClick = { onSelected(ObservationType.PARCOURU) },
+                modifier = Modifier.weight(1f),
+            )
+            CompactChoiceChip(
+                title = stringResource(R.string.debit_type_seen_short),
+                selected = selected == ObservationType.NON_PARCOURU,
+                onClick = { onSelected(ObservationType.NON_PARCOURU) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

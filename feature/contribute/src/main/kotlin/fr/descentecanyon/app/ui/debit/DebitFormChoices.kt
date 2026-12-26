@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,7 +53,7 @@ internal fun DebitLevelChoiceSection(
         )
         options.chunked(2).forEach { rowOptions ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 rowOptions.forEach { option ->
@@ -59,7 +61,7 @@ internal fun DebitLevelChoiceSection(
                         option = option,
                         selected = option.value == selected,
                         onClick = { onSelected(option.value) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
                 if (rowOptions.size == 1) {
@@ -77,7 +79,7 @@ private fun DebitLevelChoiceCard(option: FormOption<NiveauDebit>, selected: Bool
     val accent = option.indicatorColor ?: MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier
-            .heightIn(min = 104.dp)
+            .heightIn(min = 80.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = shapes.lg,
         color = if (selected) accent.copy(alpha = 0.16f) else colors.surfaceBase,
@@ -197,7 +199,7 @@ internal fun <T> CompactChoiceSection(title: String, options: List<FormOption<T>
 }
 
 @Composable
-private fun CompactChoiceChip(title: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CompactChoiceChip(title: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalDcColors.current
     val shapes = LocalDcShapes.current
     Surface(

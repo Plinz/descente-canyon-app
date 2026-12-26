@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
             val ended = endOutingUseCase(target.outingId)
             if (ended?.relativeInformed == true) shareOutingBackMessage(ended.title)
         }
-        return AppLaunchTarget.DebitForm(target.canyonId)
+        return AppLaunchTarget.DebitForm(target.canyonId, target.date)
     }
 }
 
@@ -382,10 +382,10 @@ private fun MainScreen(
                     if (target.section == LaunchSection.MAP) navController.requestExplorerMap()
                 }
 
-                is AppLaunchTarget.DebitForm -> navController.openDebitForm(target.canyonId)
+                is AppLaunchTarget.DebitForm -> navController.openDebitForm(target.canyonId, target.date)
 
                 // Resolved by the activity, which ends the outing first.
-                is AppLaunchTarget.OutingBack -> navController.openDebitForm(target.canyonId)
+                is AppLaunchTarget.OutingBack -> navController.openDebitForm(target.canyonId, target.date)
 
                 is AppLaunchTarget.OutingPlan -> navController.navigateSingleTop(Screen.OutingPlan(target.canyonId, target.outingId))
 
@@ -506,11 +506,11 @@ private fun MainScreen(
 }
 
 /** The flow report form over the canyon page, from a notification (only the page for a canyon added in the app). */
-private fun NavHostController.openDebitForm(canyonId: Int) {
+private fun NavHostController.openDebitForm(canyonId: Int, date: String?) {
     navigate(Screen.CanyonDetail(canyonId)) {
         applyAppRootNavigation(graph.findStartDestination().id)
     }
-    if (!AppCanyons.isAppCanyon(canyonId)) navigate(Screen.DebitForm(canyonId))
+    if (!AppCanyons.isAppCanyon(canyonId)) navigate(Screen.DebitForm(canyonId, date = date))
 }
 
 internal fun BottomNavItem.launchSection(): LaunchSection? = when (this) {

@@ -112,6 +112,7 @@ fun OutingsScreen(
     onOpenOutingSettings: () -> Unit,
     onOpenLogbook: () -> Unit,
     onOpenLogbookFigures: () -> Unit,
+    onReportFlow: (Int, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     viewModel: OutingsViewModel = hiltViewModel(),
@@ -144,6 +145,18 @@ fun OutingsScreen(
                     subtitle = stringResource(R.string.outings_tab_subtitle),
                     action = { OutingsMenu(onManagePlaces = onManagePlaces, onOpenOutingSettings = onOpenOutingSettings) },
                 )
+            }
+            if (state.awaitingReport.isNotEmpty()) {
+                item(key = "awaiting-report") {
+                    AwaitingReportCard(
+                        outings = state.awaitingReport,
+                        onReport = { outing ->
+                            outing.outingId?.let(viewModel::markDone)
+                            onReportFlow(outing.canyonId, outing.date)
+                        },
+                        onNotDone = viewModel::markNotDone,
+                    )
+                }
             }
             if (!state.isLoading && state.isEmpty) {
                 // Nothing planned: what can be done, with canyons to start from, rather than a definition.
@@ -332,6 +345,34 @@ private fun OutingsMenu(onManagePlaces: () -> Unit, onOpenOutingSettings: () -> 
 }
 
 /** The logbook in short: how many outings and canyons, the last ones, the way to all of it and its figures. */
+/** The outings of the last days whose flow is not reported yet: the site and the estimates live on it. */
+@Composable
+private fun AwaitingReportCard(outings: List<AwaitingReport>, onReport: (AwaitingReport) -> Unit, onNotDone: (Long) -> Unit) {
+    val colors = LocalDcColors.current
+    val formatter = rememberLogbookDateFormatter()
+    DcCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+        Text(stringResource(R.string.awaiting_report_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        outings.forEach { outing ->
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(outing.canyonName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (outing.outingId == null) {
+                            outing.date.format(formatter)
+                        } else {
+                            stringResource(R.string.awaiting_report_planned, outing.date.format(formatter))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+                outing.outingId?.let { id -> TextButton(onClick = { onNotDone(id) }) { Text(stringResource(R.string.awaiting_report_not_done)) } }
+                Button(onClick = { onReport(outing) }) { Text(stringResource(R.string.outing_report_action)) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LogbookSummary(state: OutingsUiState, onOpenLogbook: () -> Unit, onOpenFigures: () -> Unit) {
     val colors = LocalDcColors.current

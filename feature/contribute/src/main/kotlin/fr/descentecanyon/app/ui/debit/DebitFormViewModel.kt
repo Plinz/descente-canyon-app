@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** What the report still lacks: the form goes to it. */
+enum class DebitFormField { TYPE, LEVEL, IDENTITY }
+
 data class DebitFormUiState(
     val canyonId: Int = 0,
     /** The canyon reported on, shown so a report from a notification cannot go to the wrong one. */
@@ -60,6 +63,9 @@ data class DebitFormUiState(
     /** The report is complete: the person reads it one last time before it is published. */
     val isConfirming: Boolean = false,
     val error: UiText? = null,
+    /** Where [error] is to be put right, and how many times the send was asked with something missing. */
+    val missingField: DebitFormField? = null,
+    val refusedCount: Int = 0,
     val transientMessage: UiText? = null,
     val lastSubmissionStatus: DebitSubmissionStatus? = null,
     val loginRequiredMessage: UiText? = null,
@@ -202,7 +208,7 @@ class DebitFormViewModel @Inject constructor(
         val state = _uiState.value
         if (state.isSubmitting) return
         validate(state)?.let { error ->
-            _uiState.update { it.copy(error = error) }
+            _uiState.update { it.copy(error = error, missingField = missingField(state), refusedCount = it.refusedCount + 1) }
             return
         }
         _uiState.update { it.copy(isConfirming = true, error = null) }
@@ -277,20 +283,27 @@ class DebitFormViewModel @Inject constructor(
         }
     }
 
+    /** Where [validate] found something missing: what was seen first, in the order of the form. */
+    private fun missingField(state: DebitFormUiState): DebitFormField = when {
+        state.observationType == null -> DebitFormField.TYPE
+        state.debitLevel == null -> DebitFormField.LEVEL
+        else -> DebitFormField.IDENTITY
+    }
+
     /** What keeps the report from being sent, or null when it is complete. */
     private fun validate(state: DebitFormUiState): UiText? {
         val observerEmail = state.observerEmail.trim().takeIf { it.isNotBlank() }
         return when {
+            state.observationType == null -> UiText.res(R.string.debit_observation_type_required)
+
+            state.debitLevel == null -> UiText.res(R.string.debit_level_required)
+
             state.observerName.isBlank() -> UiText.res(R.string.debit_observer_name_required)
 
             !state.isConnected && observerEmail == null -> UiText.res(R.string.debit_observer_email_required_offline)
 
             // Caught now: a report stored offline would only be refused by the site later.
             !state.isConnected && observerEmail?.matches(PLAUSIBLE_EMAIL) != true -> UiText.res(R.string.debit_observer_email_invalid)
-
-            state.observationType == null -> UiText.res(R.string.debit_observation_type_required)
-
-            state.debitLevel == null -> UiText.res(R.string.debit_level_required)
 
             else -> null
         }
