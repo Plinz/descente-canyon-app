@@ -5,8 +5,10 @@ import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.NiveauDebit
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.usecase.GetCanyonDebitPredictionsUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonEdfPracticabilityUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonWeatherUseCase
@@ -40,6 +42,8 @@ data class CanyonConditionsState(
     val predictions: CanyonDebitPredictions? = null,
     val isLoadingPredictions: Boolean = false,
     val predictionError: UiText? = null,
+    /** Null outside France, and until a first bulletin is read. */
+    val vigilance: CanyonVigilance? = null,
 )
 
 /**
@@ -50,6 +54,7 @@ class CanyonConditionsController @Inject constructor(
     private val getCanyonWeatherUseCase: GetCanyonWeatherUseCase,
     private val getCanyonEdfPracticabilityUseCase: GetCanyonEdfPracticabilityUseCase,
     private val getCanyonDebitPredictionsUseCase: GetCanyonDebitPredictionsUseCase,
+    private val vigilanceRepository: VigilanceRepository,
     private val connectivityObserver: ConnectivityObserver,
     private val shownPredictions: ShownPredictions,
     private val clock: Clock,
@@ -84,6 +89,9 @@ class CanyonConditionsController @Inject constructor(
         _state.update { it.copy(edfStatusSourceUrl = getCanyonEdfPracticabilityUseCase.getReference(canyonId)?.sourceUrl) }
         scope.launch {
             state.map { it.predictions }.filterNotNull().distinctUntilChanged().collect { shownPredictions.put(canyonId, it) }
+        }
+        scope.launch {
+            vigilanceRepository.observe(listOf(canyonId)).collect { vigilance -> _state.update { it.copy(vigilance = vigilance) } }
         }
         // Newer estimates can come after the page stopped waiting for them (a slow network), or a newer river flow.
         scope.launch {
@@ -123,6 +131,8 @@ class CanyonConditionsController @Inject constructor(
     /** Loads the sections that are missing, failed or older than [REFRESH_AFTER] for [detail]. */
     fun loadFor(detail: CanyonDetail) {
         maybeLoadEdfStatus()
+        // The bulletin kept shows meanwhile, with its time; a newer one comes through [VigilanceRepository.observe].
+        if (connectivityObserver.isCurrentlyOnline()) scope.launch { vigilanceRepository.refreshIfOlderThan(VIGILANCE_CHECK_AFTER) }
         // Without a position there is nowhere to ask the weather for (the screen says so instead).
         if (!detail.isLocated) return
         maybeLoadWeather(detail)
@@ -347,6 +357,9 @@ class CanyonConditionsController @Inject constructor(
     private companion object {
         /** Back on the page after that long, its conditions are read again. */
         val REFRESH_AFTER: Duration = Duration.ofMinutes(30)
+
+        /** A few KB, and only when a new bulletin is out. */
+        val VIGILANCE_CHECK_AFTER: Duration = Duration.ofMinutes(10)
 
         fun weatherLoadKey(canyonId: Int): String = "screen.canyon.$canyonId.weather"
 

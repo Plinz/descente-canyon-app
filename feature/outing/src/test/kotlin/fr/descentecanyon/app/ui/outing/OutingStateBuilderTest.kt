@@ -1,6 +1,7 @@
 package fr.descentecanyon.app.ui.outing
 
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DailyWeather
@@ -9,18 +10,27 @@ import fr.descentecanyon.app.domain.model.NextCanyon
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.VigilanceBulletin
+import fr.descentecanyon.app.domain.model.VigilanceDepartment
+import fr.descentecanyon.app.domain.model.VigilanceLevel
+import fr.descentecanyon.app.domain.model.VigilancePhenomenon
+import fr.descentecanyon.app.domain.model.VigilanceStatus
+import fr.descentecanyon.app.domain.model.VigilanceWarning
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
-import java.time.Clock
-import java.time.Duration
-import java.time.LocalTime
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
 class OutingStateBuilderTest {
 
@@ -108,4 +118,40 @@ class OutingStateBuilderTest {
     }
 
     private fun build(choices: OutingChoices?, sources: OutingSources) = buildOutingState(42, choices, sources, clock)
+
+    @Test
+    fun `the vigilance is judged on the hours of the outing, and only once the bulletin covers it`() {
+        val paris = ZoneId.of("Europe/Paris")
+        val day = LocalDate.of(2026, 8, 14)
+        fun at(time: LocalDateTime) = time.atZone(paris).toInstant()
+        val storm = VigilanceWarning(
+            VigilancePhenomenon.STORM,
+            VigilanceLevel.YELLOW,
+            "Haute-Savoie",
+            at(day.atTime(13, 0)),
+            at(day.atTime(20, 0)),
+        )
+        val issuedAt = at(day.atTime(6, 0))
+        val vigilance = CanyonVigilance(
+            listOf(VigilanceDepartment("Haute-Savoie", "https://vigilance.meteofrance.fr/fr/haute-savoie")),
+            VigilanceBulletin(issuedAt, issuedAt, at(day.plusDays(2).atStartOfDay()), listOf(storm)),
+        )
+        val now = at(day.atTime(8, 0))
+        fun status(date: LocalDate, from: Int, to: Int, at: Instant = now) =
+            outingVigilance(vigilance, date, date.atTime(from, 0), date.atTime(to, 0), paris, at)?.status
+
+        assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = true), status(day, 9, 15))
+        assertEquals(VigilanceStatus.Green, status(day, 9, 12))
+        assertEquals(VigilanceStatus.Green, status(day.plusDays(1), 9, 15))
+        // Later days wait for their bulletin; a day over says nothing.
+        assertEquals(null, status(day.plusDays(2), 9, 15))
+        assertEquals(null, status(day, 5, 7))
+        // Without network since the morning: the warning stays, with its time; green is no longer said.
+        val evening = at(day.atTime(18, 0))
+        assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = false), status(day, 17, 19, evening))
+        assertEquals(VigilanceStatus.Outdated, status(day.plusDays(1), 9, 15, evening))
+        // Times unknown: the whole day. Abroad: nothing.
+        assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = true), outingVigilance(vigilance, day, null, null, paris, now)?.status)
+        assertEquals(null, outingVigilance(null, day, null, null, paris, now))
+    }
 }

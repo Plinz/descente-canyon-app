@@ -26,6 +26,8 @@ import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.SeasonCheck
 import fr.descentecanyon.app.domain.model.Shuttle
+import fr.descentecanyon.app.domain.model.VigilanceStatus
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -66,6 +68,9 @@ enum class OutingStage {
     UNDERWAY,
 }
 
+/** What the last bulletin, issued at [issuedAt], says of the hours of the outing. */
+data class OutingVigilance(val status: VigilanceStatus, val departments: String, val issuedAt: Instant, val readAt: Instant)
+
 data class OutingPlanUiState(
     val canyon: CanyonDetail? = null,
     val isLoading: Boolean = true,
@@ -99,6 +104,8 @@ data class OutingPlanUiState(
     /** Forecast of the chosen day, when the forecast covers it. */
     val dayWeather: DailyWeather? = null,
     val estimate: DailyDebitPrediction? = null,
+    /** Météo-France's vigilance during the outing; null outside France and before the bulletin covers the day. */
+    val vigilance: OutingVigilance? = null,
     val lastReport: Debit? = null,
     val emergencyNumbers: List<EmergencyNumber> = listOf(EmergencyNumbers.EUROPEAN),
     val downstreamParking: GeoPoint? = null,

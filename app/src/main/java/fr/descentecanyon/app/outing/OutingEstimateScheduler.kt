@@ -120,11 +120,16 @@ class OutingEstimateScheduler @Inject constructor(
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
                 .build(),
         )
-        workManager.enqueueUniqueWork(
+        runNow()
+    }
+
+    /** One run as soon as there is network. */
+    fun runNow() {
+        WorkManager.getInstance(context).enqueueUniqueWork(
             IMMEDIATE_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<OutingEstimateWorker>()
-                .setConstraints(constraints)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
                 .build(),
         )

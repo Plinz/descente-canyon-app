@@ -6,21 +6,27 @@ import fr.descentecanyon.app.data.util.StoredJson
 import fr.descentecanyon.app.domain.connectivity.ConnectivityObserver
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonTimeZone
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
 import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.VigilanceLevel
+import fr.descentecanyon.app.domain.model.VigilanceStatus
+import fr.descentecanyon.app.domain.model.VigilanceWarning
 import fr.descentecanyon.app.domain.model.WeatherRisk
 import fr.descentecanyon.app.domain.repository.AppServerRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -28,6 +34,8 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 /** The day of [outing] became a high-flow risk at [canyonName] (one of its canyons). */
@@ -62,6 +70,19 @@ data class OutingWeatherAlert(
     val risk: WeatherRisk,
 )
 
+/** Météo-France's vigilance is above green during [outing], on a department its canyons reach. */
+data class OutingVigilanceAlert(
+    val outing: PlannedOuting,
+    /** The highest colour of the hours of the outing. */
+    val warning: VigilanceWarning,
+    val issuedAt: Instant,
+    /** Days from today to the outing: 0 or 1. */
+    val horizonDays: Int,
+) {
+    /** Yellow comes one summer day in four: said without a sound. */
+    val isSilent: Boolean get() = warning.level == VigilanceLevel.YELLOW
+}
+
 /**
  * Keeps the flow estimates of the planned outings fresh, in the background: the evening before and
  * the morning of an outing, the server's file is read again and kept (the plan shows it offline, in
@@ -69,7 +90,8 @@ data class OutingWeatherAlert(
  * told once; the risk falling back re-arms the alert. A forbidden canyon has no estimate, so no such
  * alert. On the day of an outing, the EDF status of the
  * canyons below a dam (Ma Rivière et moi) is read too: the red zone is told the same way. So are a
- * storm or heavy rain appearing in the forecast of the day of an outing.
+ * storm or heavy rain appearing in the forecast of the day of an outing. Météo-France's vigilance
+ * during the hours of an outing is told once too, then again only if its colour gets worse.
  */
 @Singleton
 class OutingEstimateMonitor @Inject constructor(
@@ -78,6 +100,7 @@ class OutingEstimateMonitor @Inject constructor(
     private val predictionRepository: DebitPredictionRepository,
     private val edfRepository: EdfPracticabilityRepository,
     private val weatherRepository: WeatherRepository,
+    private val vigilanceRepository: VigilanceRepository,
     private val appServer: AppServerRepository,
     private val keyValueDao: KeyValueDao,
     private val connectivityObserver: ConnectivityObserver,
@@ -162,6 +185,45 @@ class OutingEstimateMonitor @Inject constructor(
     suspend fun markWeatherAlerted(alert: OutingWeatherAlert) =
         markAlerted(WEATHER_STATE_KEY, alert.outing.id, alert.risk.day, alert.canyonId)
 
+    /** The alarm before leaving and the background job may check at the same time: each colour is told once. */
+    private val vigilanceMutex = Mutex()
+
+    /**
+     * Reads the vigilance again (online; else the bulletin kept still counts) and gives [publish] what is
+     * new for the outings [canTell] accepts now. Yellow is left out when the storm or the rain was told
+     * from the forecast already. What [publish] could not show is tried again at the next check.
+     */
+    suspend fun checkVigilance(canTell: (PlannedOuting) -> Boolean, publish: (OutingVigilanceAlert) -> Boolean) = vigilanceMutex.withLock {
+        if (connectivityObserver.isCurrentlyOnline()) vigilanceRepository.refreshIfOlderThan(VIGILANCE_MAX_AGE)
+        val now = clock.instant()
+        val told = readVigilanceState()
+        val weatherTold = readState(WEATHER_STATE_KEY)
+        val kept = HashMap<String, StoredVigilance>()
+        for (outing in outingRepository.observeAll().first().filter { it.latestBack.isAfter(now) }) {
+            val day = outing.dayIn(CanyonVigilance.ZONE)
+            val before = told[outing.id.toString()]?.takeIf { it.day == day.toString() }
+            if (before != null) kept[outing.id.toString()] = before
+            val vigilance = vigilanceRepository.get(outing.canyonIds.distinct()) ?: continue
+            val issuedAt = vigilance.bulletin?.issuedAt ?: continue
+            val status = vigilance.statusDuring(maxOf(outing.start, now), outing.latestBack, now)
+            val warning = (status as? VigilanceStatus.Warned)?.worst ?: continue
+            if (before != null && warning.level <= before.level) continue
+            val fromForecast = weatherTold[outing.id]?.let { it.day == day.toString() && it.canyonIds.isNotEmpty() } == true
+            if (warning.level == VigilanceLevel.YELLOW && fromForecast) continue
+            val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(CanyonVigilance.ZONE)), day).toInt().coerceAtLeast(0)
+            if (canTell(outing) && publish(OutingVigilanceAlert(outing, warning, issuedAt, horizon))) {
+                kept[outing.id.toString()] = StoredVigilance(day.toString(), warning.level)
+            }
+        }
+        val payload = json.encodeToString(StoredVigilanceState.serializer(), StoredVigilanceState(kept))
+        keyValueDao.put(KeyValueEntity(VIGILANCE_STATE_KEY, payload, updatedAt = clock.millis()))
+    }
+
+    private suspend fun readVigilanceState(): Map<String, StoredVigilance> = keyValueDao.get(VIGILANCE_STATE_KEY)
+        ?.let { payload -> runCatching { json.decodeFromString(StoredVigilanceState.serializer(), payload) }.getOrNull() }
+        ?.outings
+        .orEmpty()
+
     private suspend fun recentWeather(detail: CanyonDetail): CanyonWeather? {
         val oldest = clock.instant().minus(WEATHER_MAX_AGE)
         return weatherRepository.getCachedCanyonWeather(detail.canyon.id)?.takeIf { !it.fetchedAt.isBefore(oldest) }
@@ -244,10 +306,18 @@ class OutingEstimateMonitor @Inject constructor(
     @Serializable
     private data class StoredAlerts(val day: String, val canyonIds: List<Int> = emptyList())
 
+    @Serializable
+    private data class StoredVigilanceState(val outings: Map<String, StoredVigilance> = emptyMap())
+
+    /** The highest colour told for the outing [day]. */
+    @Serializable
+    private data class StoredVigilance(val day: String, val level: VigilanceLevel)
+
     private companion object {
         const val STATE_KEY = "outing.flowAlerts"
         const val DAM_STATE_KEY = "outing.damAlerts"
         const val WEATHER_STATE_KEY = "outing.weatherAlerts"
+        const val VIGILANCE_STATE_KEY = "outing.vigilanceAlerts"
 
         /** Estimates and forecasts go further, but change too much to alert from them earlier. */
         const val LAST_ALERTED_DAY = 2
@@ -255,6 +325,9 @@ class OutingEstimateMonitor @Inject constructor(
         /** A file read less than half an hour ago is not read again. */
         val ESTIMATES_MAX_AGE: Duration = Duration.ofMinutes(30)
         val WEATHER_MAX_AGE: Duration = Duration.ofMinutes(45)
+
+        /** Just enough for the alarm and the job started together to ask once. */
+        val VIGILANCE_MAX_AGE: Duration = Duration.ofMinutes(1)
 
         val json = StoredJson.tolerant
     }

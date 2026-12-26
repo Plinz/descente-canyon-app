@@ -613,7 +613,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Original topos, flow reports and forum</string>
     <string name="settings_data_sources">Data sources</string>
-    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0), MeteoSwiss (open data); Spain: SAIH Ebro, Confederación Hidrográfica del Ebro (Spanish law 18/2015), © AEMET, Servei Meteorològic de Catalunya (Generalitat de Catalunya), IFAPA, Junta de Andalucía (CC BY 4.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Cabildo de Tenerife (CC BY); Italy: ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), ARPAL Liguria, Centro Funzionale Valle d\'Aosta (CC BY 4.0), Meteotrentino (CC BY 4.0), Province of Bolzano (CC0), ARPA Veneto (CC BY 3.0), ARPA FVG - OSMER e GRN, meteo.fvg.it (CC BY-SA 3.0 IT), ARPAS Sardegna, MeteoHub - Agenzia ItaliaMeteo, Protezione Civile, SIR Toscana, MeteoNetwork (CC BY 4.0); Austria: GeoSphere Austria (CC BY 4.0); Slovenia: ARSO; Crete: Διεύθυνση Υδάτων Αποκεντρωμένης Διοίκησης Κρήτης (CC BY 4.0); Madeira: LREC; Greece: OpenHi.net (CC BY-SA 4.0); Portugal: © IPMA (ipma.pt); Germany: Deutscher Wetterdienst (CC BY 4.0).\n• Measured river flows: Hub\'Eau, French hydrometric network (Etalab Open Licence 2.0), FOEN, Swiss hydrometric network (open data; basin areas: CAMELS-CH, CC BY 4.0), and SAIH Ebro, Confederación Hidrográfica del Ebro (Ebro basin, reused under Spanish law 18/2015; gauge basin areas: CEDEX, Anuario de Aforos); also Agència Catalana de l\'Aigua, ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Autonomous Province of Bolzano (CC0); Austria: ehyd.gv.at (CC BY 4.0); Slovenia: Vir: Agencija RS za okolje, gauges linked to canyons along the rivers © OpenStreetMap contributors (ODbL).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), through Protomaps on the app\'s server or OpenTopoMap (CC BY-SA); relief and contour lines: Mapterhorn (Copernicus DEM and national models, see mapterhorn.com/attribution), SRTM; Noto Sans fonts (SIL OFL).\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
+    <string name="settings_data_sources_body">• Topos, flow reports, photos and forum: descente-canyon.com and its contributors.\n• Weather: Open-Meteo.com (CC BY 4.0).\n• Weather warnings: Météo-France (Etalab Open Licence 2.0).\n• Rain gauges: Météo-France (Etalab Open Licence 2.0), MeteoSwiss (open data); Spain: SAIH Ebro, Confederación Hidrográfica del Ebro (Spanish law 18/2015), © AEMET, Servei Meteorològic de Catalunya (Generalitat de Catalunya), IFAPA, Junta de Andalucía (CC BY 4.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Cabildo de Tenerife (CC BY); Italy: ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), ARPAL Liguria, Centro Funzionale Valle d\'Aosta (CC BY 4.0), Meteotrentino (CC BY 4.0), Province of Bolzano (CC0), ARPA Veneto (CC BY 3.0), ARPA FVG - OSMER e GRN, meteo.fvg.it (CC BY-SA 3.0 IT), ARPAS Sardegna, MeteoHub - Agenzia ItaliaMeteo, Protezione Civile, SIR Toscana, MeteoNetwork (CC BY 4.0); Austria: GeoSphere Austria (CC BY 4.0); Slovenia: ARSO; Crete: Διεύθυνση Υδάτων Αποκεντρωμένης Διοίκησης Κρήτης (CC BY 4.0); Madeira: LREC; Greece: OpenHi.net (CC BY-SA 4.0); Portugal: © IPMA (ipma.pt); Germany: Deutscher Wetterdienst (CC BY 4.0).\n• Measured river flows: Hub\'Eau, French hydrometric network (Etalab Open Licence 2.0), FOEN, Swiss hydrometric network (open data; basin areas: CAMELS-CH, CC BY 4.0), and SAIH Ebro, Confederación Hidrográfica del Ebro (Ebro basin, reused under Spanish law 18/2015; gauge basin areas: CEDEX, Anuario de Aforos); also Agència Catalana de l\'Aigua, ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Autonomous Province of Bolzano (CC0); Austria: ehyd.gv.at (CC BY 4.0); Slovenia: Vir: Agencija RS za okolje, gauges linked to canyons along the rivers © OpenStreetMap contributors (ODbL).\n• Dam water releases: EDF, “Ma rivière et moi”.\n• Maps: © OpenStreetMap contributors (ODbL), through Protomaps on the app\'s server or OpenTopoMap (CC BY-SA); relief and contour lines: Mapterhorn (Copernicus DEM and national models, see mapterhorn.com/attribution), SRTM; Noto Sans fonts (SIL OFL).\n• Watersheds: terrain models © IGN (RGE ALTI, BD ALTI, Etalab Open Licence 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• GPS points of a few canyons without any on the site: OpenCanyon.org (CC BY-NC-SA 4.0), or position estimated from the waterways © OpenStreetMap contributors (ODbL) and the terrain.\n• Flow estimate: model trained on the flow reports published on descente-canyon.com, for guidance only. Past weather: ERA5 (Copernicus Climate Change Service); basin descriptors: ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Routes: OSRM on the FOSSGIS servers, data © OpenStreetMap contributors (ODbL).</string>
     <string name="settings_licenses">Open source libraries</string>
     <string name="settings_licenses_intro">The app notably uses:</string>
     <string name="settings_privacy">Privacy</string>
@@ -1630,7 +1630,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="outing_alert_sent_yes">Yes, it has gone</string>
     <string name="outing_alert_sent_not_yet">Not yet</string>
     <string name="outing_exact_alarm_title">Reminders on time</string>
-    <string name="outing_exact_alarm_body">With the phone asleep (in the car, in a dry bag), Android may delay the return reminder and the one before your relative\'s alert time. Allow “Alarms &amp; reminders” so they come on the minute.</string>
+    <string name="outing_exact_alarm_body">With the phone asleep (in the car, in a dry bag), Android may delay the return reminder and the one before your relative\'s alert time. Allow “Alarms &amp; reminders” so they come on the minute, and so the Météo-France warnings are read again before you leave.</string>
     <string name="outing_exact_alarm_allow">Allow</string>
     <string name="outing_exact_alarm_later">Later</string>
     <string name="search_around_me">Canyons around me</string>
@@ -2099,4 +2099,36 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_offline_maps_total">%1$s on the phone</string>
     <string name="settings_offline_map_outing">Planned outing</string>
     <string name="settings_offline_map_delete">Remove the map of %1$s</string>
+
+    <!-- Météo-France's vigilance -->
+    <string name="vigilance_label">%1$s warning: %2$s</string>
+    <string name="vigilance_level_yellow">Yellow</string>
+    <string name="vigilance_level_orange">Orange</string>
+    <string name="vigilance_level_red">Red</string>
+    <string name="vigilance_storm">thunderstorms</string>
+    <string name="vigilance_rain">rain and flooding</string>
+    <string name="vigilance_flood">river floods</string>
+    <string name="vigilance_hours_range">%1$s to %2$s</string>
+    <string name="vigilance_hours_until">until %1$s</string>
+    <string name="vigilance_midnight">midnight</string>
+    <string name="vigilance_next_day">%1$s the next day</string>
+    <string name="vigilance_tomorrow">tomorrow %1$s</string>
+    <string name="vigilance_yesterday">yesterday %1$s</string>
+    <string name="vigilance_source">%1$s · Météo-France, bulletin of %2$s</string>
+    <string name="vigilance_older">Old bulletin: a newer one has probably been issued.</string>
+    <string name="vigilance_green">No warning: green</string>
+    <string name="vigilance_green_note">Bulletin of %1$s. A local storm is still possible.</string>
+    <string name="vigilance_outdated">No recent warning bulletin</string>
+    <string name="vigilance_outdated_note">Last one read: %1$s. Check the Météo-France website.</string>
+    <string name="vigilance_overseas">Weather warnings, %1$s: read them on the Météo-France website</string>
+    <string name="vigilance_sheet_title">Météo-France warnings</string>
+    <string name="vigilance_sheet_body">Colour given by department, for thunderstorms, rain and flooding and river floods, over the whole catchment of the canyon.\n\nOn a yellow day most canyons get nothing, but the storm that falls on the catchment is enough for a flash flood. On a green day a local storm is still possible. Without network, the app does not get new bulletins.</string>
+    <string name="vigilance_sheet_green">Green for storms, rain and floods</string>
+    <string name="vigilance_sheet_link">See the warnings: %1$s</string>
+    <string name="outing_vigilance_during">%1$s, %2$s, during your outing</string>
+    <string name="outing_vigilance_green">Green during your outing</string>
+    <string name="outing_vigilance_green_note">%1$s: bulletin of %2$s. A local storm is still possible.</string>
+    <string name="notification_vigilance_title_today">%1$s today</string>
+    <string name="notification_vigilance_title_tomorrow">%1$s tomorrow</string>
+    <string name="notification_vigilance_body">%1$s (%2$s): %3$s. Flash flood possible, even without rain where you are. Météo-France, bulletin of %4$s.</string>
 </resources>

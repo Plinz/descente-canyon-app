@@ -18,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.data.repository.OutingDamAlert
 import fr.descentecanyon.app.data.repository.OutingFlowAlert
+import fr.descentecanyon.app.data.repository.OutingVigilanceAlert
 import fr.descentecanyon.app.data.repository.OutingWeatherAlert
 import fr.descentecanyon.app.domain.error.AppError
 import fr.descentecanyon.app.domain.model.CanyonProposal
@@ -34,6 +35,9 @@ import fr.descentecanyon.app.ui.EmergencyActivity
 import fr.descentecanyon.app.ui.MainActivity
 import fr.descentecanyon.app.ui.common.labelRes
 import fr.descentecanyon.app.ui.components.debitRangeWordRes
+import fr.descentecanyon.app.ui.components.vigilanceHours
+import fr.descentecanyon.app.ui.components.vigilanceIssuedAt
+import fr.descentecanyon.app.ui.components.vigilanceLabel
 import fr.descentecanyon.app.ui.navigation.AppLaunchTarget
 import fr.descentecanyon.app.ui.navigation.LaunchSection
 import fr.descentecanyon.app.ui.navigation.putLaunchTarget
@@ -279,6 +283,48 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         return true
     }
 
+    /**
+     * Météo-France's vigilance during a planned outing, with the hours and the time of the bulletin.
+     * Yellow comes without a sound. The notification opens the plan.
+     */
+    fun publishOutingVigilanceAlert(alert: OutingVigilanceAlert): Boolean {
+        if (!canPostNotifications(OUTINGS_CHANNEL_ID)) return false
+        val name = alert.outing.title.ifBlank { context.getString(R.string.canyon_fallback_title, alert.outing.canyonId) }
+        val resources = context.resources
+        val now = Instant.now()
+        val title = context.getString(
+            if (alert.horizonDays == 0) R.string.notification_vigilance_title_today else R.string.notification_vigilance_title_tomorrow,
+            vigilanceLabel(resources, alert.warning),
+        )
+        val body = context.getString(
+            R.string.notification_vigilance_body,
+            name,
+            alert.warning.department,
+            vigilanceHours(resources, alert.warning, now),
+            vigilanceIssuedAt(resources, alert.issuedAt, now),
+        )
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putLaunchTarget(AppLaunchTarget.OutingPlan(alert.outing.id, alert.outing.canyonId))
+        val planIntent = PendingIntent.getActivity(
+            context,
+            OUTING_VIGILANCE_REQUEST_CODE_BASE + alert.outing.id.toInt() % OUTING_ID_RANGE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, OUTINGS_CHANNEL_ID)
+            .setSmallIcon(fr.descentecanyon.app.R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setSilent(alert.isSilent)
+            .setAutoCancel(true)
+            .setContentIntent(planIntent)
+            .build()
+        notifySafely(outingNotificationId(OUTING_VIGILANCE_NOTIFICATION_BASE, alert.outing.id), notification)
+        return true
+    }
+
     private fun stormText(storm: ThunderstormForecast, horizonDays: Int): String {
         val time = storm.time
         return when {
@@ -314,6 +360,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
             cancel(outingNotificationId(OUTING_FLOW_NOTIFICATION_BASE, outingId))
             cancel(outingNotificationId(OUTING_DAM_NOTIFICATION_BASE, outingId))
             cancel(outingNotificationId(OUTING_WEATHER_NOTIFICATION_BASE, outingId))
+            cancel(outingNotificationId(OUTING_VIGILANCE_NOTIFICATION_BASE, outingId))
         }
     }
 
@@ -328,6 +375,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
                 OUTING_FLOW_NOTIFICATION_BASE,
                 OUTING_DAM_NOTIFICATION_BASE,
                 OUTING_WEATHER_NOTIFICATION_BASE,
+                OUTING_VIGILANCE_NOTIFICATION_BASE,
             ).map {
                 outingNotificationId(it, id)
             }
@@ -722,16 +770,18 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         const val OUTING_FLOW_NOTIFICATION_BASE = 3_300_000
         const val OUTING_DAM_NOTIFICATION_BASE = 3_400_000
         const val OUTING_WEATHER_NOTIFICATION_BASE = 3_500_000
+        const val OUTING_VIGILANCE_NOTIFICATION_BASE = 3_600_000
         const val OUTING_ID_RANGE = 100_000
         const val OUTING_PLAN_REQUEST_CODE_BASE = 50_000_000
         const val OUTING_FLOW_REQUEST_CODE_BASE = 60_000_000
         const val OUTING_DAM_REQUEST_CODE_BASE = 70_000_000
         const val OUTING_WEATHER_REQUEST_CODE_BASE = 80_000_000
+        const val OUTING_VIGILANCE_REQUEST_CODE_BASE = 90_000_000
 
         fun outingNotificationId(base: Int, outingId: Long): Int = base + (outingId % OUTING_ID_RANGE).toInt()
 
         fun isOutingNotificationId(id: Int): Boolean =
-            id in OUTING_ONGOING_NOTIFICATION_BASE until OUTING_WEATHER_NOTIFICATION_BASE + OUTING_ID_RANGE
+            id in OUTING_ONGOING_NOTIFICATION_BASE until OUTING_VIGILANCE_NOTIFICATION_BASE + OUTING_ID_RANGE
         const val DEBIT_FORM_REQUEST_CODE_BASE = 20_000_000
         const val EMERGENCY_REQUEST_CODE_BASE = 30_000_000
         const val OUTING_BACK_REQUEST_CODE_BASE = 40_000_000

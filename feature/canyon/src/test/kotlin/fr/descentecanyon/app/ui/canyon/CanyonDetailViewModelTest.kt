@@ -15,6 +15,7 @@ import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWatershed
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
@@ -34,6 +35,8 @@ import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.Regulation
+import fr.descentecanyon.app.domain.model.VigilanceBulletin
+import fr.descentecanyon.app.domain.model.VigilanceDepartment
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.AppServerRepository
@@ -48,6 +51,7 @@ import fr.descentecanyon.app.domain.repository.NotificationCenterRepository
 import fr.descentecanyon.app.domain.repository.PhotoRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.SeasonalityRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.domain.usecase.DownloadPhotoForOfflineUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonDebitPredictionsUseCase
@@ -64,6 +68,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
 import java.net.SocketTimeoutException
 import java.time.Clock
 import java.time.Duration
@@ -77,12 +87,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Rule
-import org.junit.Test
 
 class CanyonDetailViewModelTest {
 
@@ -129,6 +133,12 @@ class CanyonDetailViewModelTest {
     private val getCanyonDetailUseCase = GetCanyonDetailUseCase(canyonRepository)
     private val getCanyonWeatherUseCase = GetCanyonWeatherUseCase(weatherRepository)
     private val getCanyonEdfPracticabilityUseCase = GetCanyonEdfPracticabilityUseCase(edfPracticabilityRepository)
+    private val vigilance = MutableStateFlow<CanyonVigilance?>(null)
+    private val vigilanceRepository = mockk<VigilanceRepository> {
+        every { observe(listOf(42)) } returns vigilance
+        every { observe(neq(listOf(42))) } returns flowOf(null)
+        coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit)
+    }
     private val getCanyonDebitPredictionsUseCase = GetCanyonDebitPredictionsUseCase(debitPredictionRepository)
     private val toggleFavoriteUseCase = ToggleFavoriteUseCase(favoritesRepository)
     private val downloadPhotoForOfflineUseCase = DownloadPhotoForOfflineUseCase(photoRepository)
@@ -585,6 +595,24 @@ class CanyonDetailViewModelTest {
         coVerify(exactly = 1) { appServerRepository.refreshIfOlderThan(any()) }
     }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `the vigilance kept shows on opening, then the newer one`() = runTest {
+        stubBaseState()
+        coEvery { canyonRepository.getCanyonPreview(42) } returns Result.success(detail())
+        coEvery { canyonRepository.getCanyonDetail(42) } returns Result.success(detail())
+        val department = VigilanceDepartment("Haute-Savoie", "https://vigilance.meteofrance.fr/fr/haute-savoie")
+        vigilance.value = CanyonVigilance(listOf(department), bulletin = null)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertEquals(vigilance.value, viewModel.uiState.value.vigilance)
+
+        val newer = VigilanceBulletin(Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, emptyList())
+        vigilance.value = CanyonVigilance(listOf(department), newer)
+        advanceUntilIdle()
+        assertEquals(newer, viewModel.uiState.value.vigilance?.bulletin)
+    }
+
     private fun createViewModel(canyonId: Int = 42): CanyonDetailViewModel = CanyonDetailViewModel(
         savedStateHandle = SavedStateHandle(mapOf("canyonId" to canyonId)),
         getCanyonPreviewUseCase = getCanyonPreviewUseCase,
@@ -598,6 +626,7 @@ class CanyonDetailViewModelTest {
             getCanyonWeatherUseCase = getCanyonWeatherUseCase,
             getCanyonEdfPracticabilityUseCase = getCanyonEdfPracticabilityUseCase,
             getCanyonDebitPredictionsUseCase = getCanyonDebitPredictionsUseCase,
+            vigilanceRepository = vigilanceRepository,
             connectivityObserver = connectivityObserver,
             shownPredictions = ShownPredictions(),
             clock = clock,

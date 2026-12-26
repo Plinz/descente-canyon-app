@@ -19,6 +19,8 @@ data class ManifestPayloadDto(
     val predictions: ManifestFileDto? = null,
     /** The latest flows of the river gauges ([LiveRiversDto]), published every hour. */
     val rivers: ManifestFileDto? = null,
+    /** Météo-France's vigilance bulletin ([VigilanceFileDto]), published when a new one is issued. */
+    val vigilance: ManifestFileDto? = null,
 )
 
 /** A published file of the manifest (catalog index, predictions): its path under v1/ and its SHA-256. */
@@ -311,4 +313,25 @@ data class ShareDto(
     val updatedAt: String? = null,
     val expiresAt: String? = null,
     val payload: kotlinx.serialization.json.JsonElement? = null,
+)
+
+/** The vigilance file of the manifest (server/dcserver/vigilance/job.py). Times in epoch seconds. */
+@Serializable
+data class VigilanceFileDto(
+    val schema: Int,
+    val issuedAt: Long,
+    val from: Long,
+    val until: Long,
+    /** By department code. */
+    val departments: Map<String, VigilanceDepartmentDto> = emptyMap(),
+    /** Canyon id -> codes of the departments its catchment reaches. */
+    val canyons: Map<String, List<String>> = emptyMap(),
+)
+
+/** [warnings]: `[phenomenon, level, from, until]`, empty when green, null when the bulletin does not cover the department. */
+@Serializable
+data class VigilanceDepartmentDto(
+    val name: String,
+    val url: String,
+    val warnings: List<List<kotlinx.serialization.json.JsonPrimitive>>? = null,
 )

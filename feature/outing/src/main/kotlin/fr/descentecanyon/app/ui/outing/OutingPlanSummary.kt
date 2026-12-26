@@ -1,7 +1,9 @@
 package fr.descentecanyon.app.ui.outing
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Edit
@@ -23,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +47,17 @@ import fr.descentecanyon.app.domain.model.OutingAnchor
 import fr.descentecanyon.app.domain.model.OutingChoices
 import fr.descentecanyon.app.domain.model.SeasonCheck
 import fr.descentecanyon.app.domain.model.TimeWindow
+import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.domain.model.WeatherCondition
+import fr.descentecanyon.app.ui.components.VigilanceGreen
+import fr.descentecanyon.app.ui.components.color
 import fr.descentecanyon.app.ui.components.debitLevelLabel
 import fr.descentecanyon.app.ui.components.debitRangeLabel
 import fr.descentecanyon.app.ui.components.relativeDayPhrase
 import fr.descentecanyon.app.ui.components.seasonPeriodsText
+import fr.descentecanyon.app.ui.components.vigilanceHours
+import fr.descentecanyon.app.ui.components.vigilanceIssuedAt
+import fr.descentecanyon.app.ui.components.vigilanceLabel
 import fr.descentecanyon.app.ui.design.DcCard
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.onboarding.DcHint
@@ -204,6 +214,7 @@ private fun Signals(state: OutingPlanUiState, timeFormatter: DateTimeFormatter) 
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        state.vigilance?.let { VigilanceSignal(it) }
         val day = state.dayWeather
         when {
             day?.condition == WeatherCondition.THUNDERSTORM -> {
@@ -264,6 +275,56 @@ private fun Signals(state: OutingPlanUiState, timeFormatter: DateTimeFormatter) 
             }
         }
         if (flow.isNotEmpty()) SignalRow(Icons.Default.WaterDrop, flow.joinToString("\n"), colors.textSecondary)
+    }
+}
+
+/** Météo-France's vigilance during the outing, with the time of the bulletin. */
+@Composable
+private fun VigilanceSignal(vigilance: OutingVigilance) {
+    val resources = LocalResources.current
+    val colors = LocalDcColors.current
+    val issued = vigilanceIssuedAt(resources, vigilance.issuedAt, vigilance.readAt)
+    val status = vigilance.status
+    val dot: Color
+    val title: String
+    val note: String
+    when (status) {
+        is VigilanceStatus.Warned -> {
+            dot = status.worst.level.color
+            title = stringResource(
+                R.string.outing_vigilance_during,
+                vigilanceLabel(resources, status.worst),
+                vigilanceHours(resources, status.worst, vigilance.readAt),
+            )
+            val source = stringResource(R.string.vigilance_source, status.worst.department, issued)
+            note = if (status.isCurrent) source else "$source\n${stringResource(R.string.vigilance_older)}"
+        }
+
+        VigilanceStatus.Green -> {
+            dot = VigilanceGreen
+            title = stringResource(R.string.outing_vigilance_green)
+            note = stringResource(R.string.outing_vigilance_green_note, vigilance.departments, issued)
+        }
+
+        VigilanceStatus.Outdated, VigilanceStatus.NotYet -> {
+            dot = colors.stale
+            title = stringResource(R.string.vigilance_outdated)
+            note = stringResource(R.string.vigilance_outdated_note, issued)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag(TestTags.OUTING_VIGILANCE)) {
+        Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+            Surface(Modifier.size(14.dp), shape = CircleShape, color = dot, border = BorderStroke(1.dp, colors.textMuted)) {}
+        }
+        Column {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (status is VigilanceStatus.Warned) FontWeight.SemiBold else FontWeight.Normal,
+                color = colors.textPrimary,
+            )
+            Text(note, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        }
     }
 }
 
