@@ -112,6 +112,13 @@ def cmd_job(settings: Settings, args: argparse.Namespace) -> int:
         report = catalog.run_app_canyons(settings)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1 if report.get("aborted") not in (None, "ALREADY_RUNNING") else 0
+    if args.name == "vigilance":
+        from .vigilance import job as vigilance
+
+        # Every ten minutes: no monitoring ping (the admin tool shows a job that fails or stops).
+        report = vigilance.run(settings)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1 if report.get("aborted") not in (None, "ALREADY_RUNNING") else 0
     if args.name == "tiles":
         from .tiles import build as tiles
 
@@ -232,7 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
     canyons_sub.add_parser("list", help="list the canyons added and count the pending proposals")
 
     job = sub.add_parser("job", help="run a scheduled job")
-    job.add_argument("name", choices=["catalog", "predictions", "reports", "app-canyons", "tiles"])
+    job.add_argument("name", choices=["catalog", "predictions", "reports", "app-canyons", "vigilance", "tiles"])
     job.add_argument("--ids", help="comma-separated canyon ids (catalog: instead of tonight's slice; predictions: only these)")
     job.add_argument("--limit", type=int)
     job.add_argument("--dry-run", action="store_true", help="build and check, publish nothing")

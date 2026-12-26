@@ -1,0 +1,15 @@
+[Unit]
+Description=Descente-Canyon server: Météo-France's vigilance bulletin
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dc
+Group=dc
+WorkingDirectory=/srv/dc/repo/server/deploy
+# Asks whether a bulletin came since the last run; reads and publishes it when one did.
+ExecStart=/usr/bin/docker compose run --rm --no-deps jobs job vigilance
+TimeoutStartSec=5min
+Nice=5

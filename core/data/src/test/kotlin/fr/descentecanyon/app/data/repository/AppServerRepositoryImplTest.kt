@@ -78,13 +78,16 @@ class AppServerRepositoryImplTest {
         ),
         scheduler = scheduler,
         predictionStore = predictionStore,
+        vigilanceStore = vigilanceStore,
     )
 
     private val predictionStore = ServerPredictionStore(java.io.File(context.cacheDir, "server-predictions-test"), backend.json, clock)
+    private val vigilanceStore = VigilanceStore(java.io.File(context.cacheDir, "vigilance-test"), backend.json)
 
     @After
     fun tearDown() {
         predictionStore.clear()
+        vigilanceStore.clear()
         backend.shutdown()
         database.close()
         catalogDatabase.close()
@@ -266,7 +269,7 @@ class AppServerRepositoryImplTest {
         backend.server.enqueue(MockResponse().setBody(okio.Buffer().write(rivers)))
         val before = predictionStore.revision.value
 
-        repository.refreshRiversIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
+        repository.refreshLiveIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
 
         backend.server.takeRequest()
         assertEquals("/v1/files/$sha.json.gz", backend.server.takeRequest().path)
@@ -274,9 +277,60 @@ class AppServerRepositoryImplTest {
         assertEquals(null, predictionStore.installedSha256())
         assertEquals(before + 1, predictionStore.revision.value)
         // Not asked again before the delay, and the check of everything is still due.
-        repository.refreshRiversIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
+        repository.refreshLiveIfOlderThan(java.time.Duration.ofMinutes(30)).getOrThrow()
         assertEquals(2, backend.server.requestCount)
         assertEquals(null, repository.observeState().first().lastCheckedAt)
+    }
+
+    private fun vigilanceFile(issuedAt: String, warnings: String) = gzip(
+        """{"schema":1,"issuedAt":${java.time.Instant.parse(issuedAt).epochSecond},"from":1795600800,"until":1795730400,
+           "departments":{"74":{"name":"Haute-Savoie","url":"https://vigilance.meteofrance.fr/fr/haute-savoie","warnings":$warnings}},
+           "canyons":{"2146":["74"]}}""",
+    )
+
+    private fun enqueueVigilance(file: ByteArray, sequence: Int, features: String = "{}"): String {
+        val sha = sha256Hex(file)
+        backend.server.enqueue(
+            MockResponse().setBody(
+                signed(
+                    """{"schema":1,"sequence":$sequence,"features":$features,
+                       "vigilance":{"path":"files/$sha.json.gz","sha256":"$sha","size":${file.size},"schemaVersion":1}}""",
+                ),
+            ),
+        )
+        backend.server.enqueue(MockResponse().setBody(okio.Buffer().write(file)))
+        return sha
+    }
+
+    @Test
+    fun `the vigilance is read with the live data, kept when the network is gone, and removed once no longer published`() = runTest {
+        val repository = repository()
+        val now = java.time.Duration.ZERO
+        // The switch of the estimates does not stop it.
+        val sha = enqueueVigilance(
+            vigilanceFile("2026-11-25T05:00:00Z", """[["STORM",2,1795604400,1795629600]]"""),
+            sequence = 9,
+            features = """{"serverPredictions":false}""",
+        )
+        repository.refreshLiveIfOlderThan(now).getOrThrow()
+
+        val warning = vigilanceStore.vigilance(listOf(2146))?.bulletin?.warnings?.single()
+        assertEquals(sha, vigilanceStore.installedSha256())
+        assertEquals("Haute-Savoie", warning?.department)
+        assertEquals(fr.descentecanyon.app.domain.model.VigilanceLevel.YELLOW, warning?.level)
+        // Overseas and abroad: nothing.
+        assertEquals(null, vigilanceStore.vigilance(listOf(1)))
+
+        // The network fails, then a file this app cannot read whole: the last bulletin stays.
+        backend.server.enqueue(MockResponse().setResponseCode(503))
+        repository.refreshLiveIfOlderThan(now)
+        enqueueVigilance(vigilanceFile("2026-11-25T15:00:00Z", """[["TORNADO",3,1795604400,1795629600]]"""), sequence = 10)
+        assertTrue(repository.refreshLiveIfOlderThan(now).isFailure)
+        assertEquals(sha, vigilanceStore.installedSha256())
+
+        backend.server.enqueue(MockResponse().setBody(signed("""{"schema":1,"sequence":11}""")))
+        repository.refreshLiveIfOlderThan(now).getOrThrow()
+        assertEquals(null, vigilanceStore.vigilance(listOf(2146)))
     }
 
     private fun gzip(text: String): ByteArray = java.io.ByteArrayOutputStream().also { out ->

@@ -14,6 +14,7 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** An alarm of an outing rang: its notification is posted, unless the outing ended or changed since. */
 class OutingAlarmReceiver : BroadcastReceiver() {
@@ -27,7 +28,19 @@ class OutingAlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                OutingReminderDelivery.deliver(entryPoint.outingRepository(), entryPoint.notificationPublisher(), kind, outingId, reference)
+                if (kind in OutingReminderDelivery.VIGILANCE_KINDS) {
+                    // Android gives an alarm a few seconds of network. The job goes on when they are not enough.
+                    entryPoint.outingEstimateScheduler().runNow()
+                    withTimeoutOrNull(VIGILANCE_TIMEOUT_MS) { entryPoint.outingVigilanceCheck().run() }
+                } else {
+                    OutingReminderDelivery.deliver(
+                        entryPoint.outingRepository(),
+                        entryPoint.notificationPublisher(),
+                        kind,
+                        outingId,
+                        reference,
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -36,6 +49,7 @@ class OutingAlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION = "fr.descentecanyon.app.action.OUTING_REMINDER"
+        private const val VIGILANCE_TIMEOUT_MS = 8_000L
     }
 }
 
@@ -49,6 +63,10 @@ internal object OutingReminderDelivery {
     const val KIND_ONGOING = "ongoing"
     const val KIND_END = "end"
     const val KIND_ALERT_SOON = "alert_soon"
+    const val KIND_VIGILANCE_BEFORE = "vigilance_before"
+    const val KIND_VIGILANCE_LEAVING = "vigilance_leaving"
+    const val KIND_VIGILANCE_START = "vigilance_start"
+    val VIGILANCE_KINDS = setOf(KIND_VIGILANCE_BEFORE, KIND_VIGILANCE_LEAVING, KIND_VIGILANCE_START)
 
     /**
      * The alert time the relative holds: the one of the last message confirmed gone. A later time
@@ -86,4 +104,8 @@ interface OutingAlarmEntryPoint {
     fun outingRepository(): OutingRepository
 
     fun notificationPublisher(): AppNotificationPublisher
+
+    fun outingVigilanceCheck(): OutingVigilanceCheck
+
+    fun outingEstimateScheduler(): OutingEstimateScheduler
 }

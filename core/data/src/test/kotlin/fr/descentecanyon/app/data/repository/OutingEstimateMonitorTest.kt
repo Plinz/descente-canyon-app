@@ -5,6 +5,7 @@ import fr.descentecanyon.app.domain.model.Canyon
 import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DailyWeather
@@ -15,6 +16,11 @@ import fr.descentecanyon.app.domain.model.GeoPointType
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
+import fr.descentecanyon.app.domain.model.VigilanceBulletin
+import fr.descentecanyon.app.domain.model.VigilanceDepartment
+import fr.descentecanyon.app.domain.model.VigilanceLevel
+import fr.descentecanyon.app.domain.model.VigilancePhenomenon
+import fr.descentecanyon.app.domain.model.VigilanceWarning
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
 import fr.descentecanyon.app.domain.repository.AppServerRepository
@@ -22,6 +28,7 @@ import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.EdfPracticabilityRepository
 import fr.descentecanyon.app.domain.repository.OutingRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.testutil.InMemoryKeyValueDao
 import io.mockk.coEvery
@@ -36,6 +43,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,6 +81,35 @@ class OutingEstimateMonitorTest {
         coEvery { getCachedCanyonWeather(42) } returns null
         coEvery { getCanyonWeather(any()) } answers { if (isWeatherReadable) Result.success(weather()) else Result.failure(IOException()) }
     }
+    private val storm = VigilanceWarning(
+        VigilancePhenomenon.STORM,
+        VigilanceLevel.YELLOW,
+        "Alpes-Maritimes",
+        from = tomorrow.atTime(13, 0).atZone(zone).toInstant(),
+        until = tomorrow.atTime(20, 0).atZone(zone).toInstant(),
+    )
+    private var warnings = listOf(storm)
+    private val vigilanceRepository = mockk<VigilanceRepository> {
+        coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit)
+        coEvery { get(listOf(42)) } answers {
+            CanyonVigilance(
+                listOf(VigilanceDepartment("Alpes-Maritimes", "https://vigilance.meteofrance.fr/fr")),
+                VigilanceBulletin(
+                    issuedAt = Instant.parse("2026-07-14T14:00:00Z"),
+                    from = Instant.parse("2026-07-14T14:00:00Z"),
+                    until = Instant.parse("2026-07-15T22:00:00Z"),
+                    warnings = warnings,
+                ),
+            )
+        }
+    }
+    private val told = mutableListOf<OutingVigilanceAlert>()
+
+    private suspend fun toldNow(canTell: Boolean = true, isShown: Boolean = true): List<OutingVigilanceAlert> {
+        told.clear()
+        monitor.checkVigilance(canTell = { canTell }, publish = { told.add(it) && isShown })
+        return told.toList()
+    }
     private val appServer = mockk<AppServerRepository> { coEvery { refreshIfOlderThan(any()) } returns Result.success(Unit) }
     private val online = mockk<ConnectivityObserver> { every { isCurrentlyOnline() } returns true }
     private val monitor =
@@ -82,6 +119,7 @@ class OutingEstimateMonitorTest {
             predictionRepository,
             edfRepository,
             weatherRepository,
+            vigilanceRepository,
             appServer,
             InMemoryKeyValueDao(),
             online,
@@ -190,6 +228,71 @@ class OutingEstimateMonitorTest {
         outings.value =
             listOf(outing.copy(start = outing.start.plusSeconds(3 * 86_400), expectedBack = outing.expectedBack.plusSeconds(3 * 86_400)))
         assertTrue(monitor.refreshWeatherAlerts().isEmpty())
+    }
+
+    @Test
+    fun `yellow during an outing is told once without a sound, then only when it gets worse`() = runTest {
+        val alert = toldNow().single()
+        assertTrue(alert.isSilent)
+        assertEquals(1, alert.horizonDays)
+        assertEquals(storm, alert.warning)
+        assertTrue(toldNow().isEmpty())
+
+        // Gone, then back at the same colour: nothing new to say.
+        warnings = emptyList()
+        assertTrue(toldNow().isEmpty())
+        warnings = listOf(storm)
+        assertTrue(toldNow().isEmpty())
+
+        warnings = listOf(storm, storm.copy(level = VigilanceLevel.ORANGE))
+        assertFalse(toldNow().single().isSilent)
+        assertTrue(toldNow().isEmpty())
+    }
+
+    @Test
+    fun `a warning outside the hours of the outing is not told`() = runTest {
+        // The outing ends at 15:00.
+        warnings = listOf(storm.copy(from = outing.latestBack, until = outing.latestBack.plusSeconds(3600)))
+        assertTrue(toldNow().isEmpty())
+        warnings = listOf(storm.copy(from = outing.start.minusSeconds(7200), until = outing.start))
+        assertTrue(toldNow().isEmpty())
+    }
+
+    @Test
+    fun `at night or when the notification could not be shown, the vigilance is told at the next check`() = runTest {
+        assertTrue(toldNow(canTell = false).isEmpty())
+        assertEquals(1, toldNow(isShown = false).size)
+        assertEquals(1, toldNow().size)
+        assertTrue(toldNow().isEmpty())
+    }
+
+    @Test
+    fun `yellow is left out when the forecast already told of the storm, orange is not`() = runTest {
+        monitor.markWeatherAlerted(monitor.refreshWeatherAlerts().single())
+        assertTrue(toldNow().isEmpty())
+
+        warnings = listOf(storm.copy(level = VigilanceLevel.ORANGE))
+        assertEquals(1, toldNow().size)
+    }
+
+    @Test
+    fun `without network the bulletin kept still warns, and nothing is asked`() = runTest {
+        every { online.isCurrentlyOnline() } returns false
+        assertEquals(1, toldNow().size)
+        coVerify(exactly = 0) { vigilanceRepository.refreshIfOlderThan(any()) }
+    }
+
+    @Test
+    fun `an outing moved to another day is told again, and one abroad has no vigilance`() = runTest {
+        assertEquals(1, toldNow().size)
+        outings.value =
+            listOf(outing.copy(start = outing.start.minusSeconds(80_000), expectedBack = outing.expectedBack.minusSeconds(80_000)))
+        warnings = listOf(storm.copy(from = Instant.parse("2026-07-14T16:00:00Z")))
+        assertEquals(0, toldNow().single().horizonDays)
+
+        coEvery { vigilanceRepository.get(any()) } returns null
+        outings.value = listOf(outing.copy(id = 8))
+        assertTrue(toldNow().isEmpty())
     }
 
     private fun weather() = CanyonWeather(

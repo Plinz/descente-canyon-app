@@ -79,6 +79,8 @@ internal fun SummaryCard(
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
     heroPhoto: CanyonPhoto? = detail.photos.firstOrNull(),
+    /** Right under the photo: seen on opening the page, whatever the tab. */
+    vigilanceBanner: (@Composable () -> Unit)? = null,
     heroDebit: HeroDebit? = null,
     onOpenDebit: () -> Unit = {},
     onShowRegulations: () -> Unit = {},
@@ -226,6 +228,7 @@ internal fun SummaryCard(
                     }
                 }
             }
+            vigilanceBanner?.invoke()
             heroDebit?.let { HeroDebitBlock(debit = it, onClick = onOpenDebit) }
             val regulationsInForce = detail.regulations.filter { it.isInForce }
             if (regulationsInForce.isNotEmpty()) {

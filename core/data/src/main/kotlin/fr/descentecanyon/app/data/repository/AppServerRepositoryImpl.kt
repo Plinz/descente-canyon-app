@@ -61,6 +61,7 @@ class AppServerRepositoryImpl @Inject constructor(
     private val catalogSync: CatalogSync,
     private val scheduler: CatalogUpdateScheduler,
     private val predictionStore: ServerPredictionStore,
+    private val vigilanceStore: VigilanceStore,
 ) : AppServerRepository {
 
     private val verifier by lazy { ManifestVerifier(config.publicKeys, json) }
@@ -114,7 +115,7 @@ class AppServerRepositoryImpl @Inject constructor(
     private fun isRecent(checkedAtMs: Long?, maxAge: Duration): Boolean =
         checkedAtMs != null && clock.millis() - checkedAtMs < maxAge.toMillis()
 
-    override suspend fun refreshRiversIfOlderThan(maxAge: Duration): Result<Unit> {
+    override suspend fun refreshLiveIfOlderThan(maxAge: Duration): Result<Unit> {
         if (!config.isConfigured) return Result.success(Unit)
         return refreshMutex.withLock {
             val settings = load(KEY_SETTINGS, StoredSettings.serializer()) ?: StoredSettings()
@@ -125,8 +126,11 @@ class AppServerRepositoryImpl @Inject constructor(
                 // Noted first: without network, the next page does not wait for it again.
                 save(KEY_MANIFEST, StoredManifest.serializer(), (previous ?: StoredManifest()).copy(riversAskedAtMs = clock.millis()))
                 val received = verifier.verify(client.fetchManifest())
-                if (received.sequence >= (previous?.payload?.sequence ?: 0) && received.features[FEATURE_PREDICTIONS] != false) {
-                    updateRivers(received)
+                if (received.sequence >= (previous?.payload?.sequence ?: 0)) {
+                    // One failing does not keep the other from being read.
+                    val vigilance = suspendRunCatching { updateVigilance(received) }
+                    if (received.features[FEATURE_PREDICTIONS] != false) updateRivers(received)
+                    vigilance.getOrThrow()
                 }
             }
         }
@@ -144,17 +148,19 @@ class AppServerRepositoryImpl @Inject constructor(
             // A replayed older manifest is ignored: it could revive a message or a switch.
             val accepted = previous?.payload?.takeIf { it.sequence > received.sequence } ?: received
             save(KEY_MANIFEST, StoredManifest.serializer(), StoredManifest(accepted, clock.millis(), failed = false))
+            // Before the catalog and the estimates, longer to download: it is the one that cannot wait.
+            val vigilance = suspendRunCatching { updateVigilance(accepted) }
             if (accepted.features[FEATURE_CATALOG] != false) updateCatalog(accepted, settings)
+            var isComplete = vigilance.isSuccess
             if (accepted.features[FEATURE_PREDICTIONS] != false) {
                 // The estimates are a bonus: a failed download keeps the previous ones, and is tried again soon.
                 val estimates = suspendRunCatching { updatePredictions(accepted) }
                 val rivers = suspendRunCatching { updateRivers(accepted) }
-                if (estimates.isFailure || rivers.isFailure) {
-                    save(KEY_MANIFEST, StoredManifest.serializer(), StoredManifest(accepted, clock.millis(), incomplete = true))
-                }
+                isComplete = isComplete && estimates.isSuccess && rivers.isSuccess
             } else {
                 predictionStore.clear()
             }
+            if (!isComplete) save(KEY_MANIFEST, StoredManifest.serializer(), StoredManifest(accepted, clock.millis(), incomplete = true))
             Unit
         }.onFailure {
             save(
@@ -193,6 +199,17 @@ class AppServerRepositoryImpl @Inject constructor(
         predictionStore.installRivers(fetchChecked(entry), entry.sha256)
     }
 
+    /** Downloads the vigilance bulletin the manifest announces when it differs from the one kept (about 7 KB). */
+    private suspend fun updateVigilance(payload: ManifestPayloadDto) {
+        val entry = payload.vigilance?.takeIf { it.schemaVersion == VigilanceStore.SCHEMA }
+        when {
+            // No longer published: the one kept would only grow old.
+            entry == null -> vigilanceStore.clear()
+
+            entry.sha256 != vigilanceStore.installedSha256() -> vigilanceStore.install(fetchChecked(entry), entry.sha256)
+        }
+    }
+
     private suspend fun fetchChecked(entry: ManifestFileDto): ByteArray {
         require(entry.size in 1..MAX_PREDICTIONS_BYTES) { "Unexpected size ${entry.size} of ${entry.path}" }
         val bytes = client.fetchFile(entry.path, MAX_PREDICTIONS_BYTES)
@@ -223,6 +240,7 @@ class AppServerRepositoryImpl @Inject constructor(
             catalogUpdates.clearStaged()
             catalogUpdates.deleteLeftovers()
             predictionStore.clear()
+            vigilanceStore.clear()
         }
     }
 
@@ -283,7 +301,7 @@ class AppServerRepositoryImpl @Inject constructor(
         val failed: Boolean = false,
         /** The manifest was read, but not the estimates it announces. */
         val incomplete: Boolean = false,
-        /** When the river flows were last asked apart from the rest. */
+        /** When the river flows and the vigilance were last asked apart from the rest. */
         val riversAskedAtMs: Long? = null,
     )
 

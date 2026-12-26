@@ -5,6 +5,7 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonDuration
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Debit
@@ -27,6 +28,7 @@ import fr.descentecanyon.app.domain.model.SeasonCheck
 import fr.descentecanyon.app.domain.model.Stay
 import fr.descentecanyon.app.domain.model.gearChecklist
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -40,6 +42,8 @@ internal data class OutingSources(
     val isLoading: Boolean = true,
     val weather: CanyonWeather? = null,
     val predictions: CanyonDebitPredictions? = null,
+    /** Of every canyon of the outing. */
+    val vigilance: CanyonVigilance? = null,
     val lastReport: Debit? = null,
     /** The flow reports of the canyon kept on the phone. */
     val reports: List<Debit> = emptyList(),
@@ -165,6 +169,7 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
         dayWeather = dayWeather,
         // None for a forbidden canyon, on the plan nor in the message shared.
         estimate = sources.predictions?.predictions?.takeUnless { canyon?.isForbidden == true }?.firstOrNull { it.date == current.date },
+        vigilance = outingVigilance(sources.vigilance, current.date, schedule?.walkStart, latestBack, zone, clock.instant()),
         lastReport = sources.lastReport,
         emergencyNumbers = canyon?.pays?.let(EmergencyNumbers::forCountries) ?: listOf(EmergencyNumbers.EUROPEAN),
         downstreamParking = lastDetail?.geoPoints?.firstOrNull { it.type == GeoPointType.PARKING_AVAL },
@@ -205,4 +210,24 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
             state.copy(ownLinkOutdated = state.toSharedOuting()?.fingerprint() != published)
         }
     }
+}
+
+/**
+ * What the [vigilance] says of the outing of [date], from [walkStart] to [latestBack] (the whole day when
+ * its times are unknown). Null when over, and when no recent bulletin covers it.
+ */
+internal fun outingVigilance(
+    vigilance: CanyonVigilance?,
+    date: LocalDate,
+    walkStart: LocalDateTime?,
+    latestBack: LocalDateTime?,
+    zone: ZoneId,
+    now: Instant,
+): OutingVigilance? {
+    if (vigilance == null) return null
+    val start = (walkStart ?: date.atStartOfDay()).atZone(zone).toInstant()
+    val end = (latestBack ?: date.plusDays(1).atStartOfDay()).atZone(zone).toInstant()
+    if (!end.isAfter(now)) return null
+    val status = vigilance.statusDuring(maxOf(start, now), end, now) ?: return null
+    return OutingVigilance(status, vigilance.departments.joinToString { it.name }, vigilance.bulletin.issuedAt, now)
 }

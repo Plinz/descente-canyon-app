@@ -104,7 +104,7 @@ def host_file(settings, **changes) -> dict:
         started = NOW - timedelta(hours=started_ago_h)
         return {"name": name, "state": state, "result": result, "exitCode": code, "startedAt": iso(started), "finishedAt": iso(started + timedelta(minutes=5))}
 
-    names = ("catalog", "predictions", "reports", "app-canyons", "backup", "tiles")
+    names = ("catalog", "predictions", "reports", "app-canyons", "vigilance", "backup", "tiles")
     data = {"schema": 1, "at": iso(NOW - timedelta(minutes=1)), "services": [service(f"dc-{n}") for n in names],
             "timers": [{"name": f"dc-{n}", "enabled": True, "active": True, "lastTriggerAt": None, "nextAt": None} for n in names],
             "containers": [{"name": "api", "state": "running", "status": "Up 2 days"}]}

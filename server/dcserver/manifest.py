@@ -21,7 +21,9 @@ Payload (schema 1):
       "predictions": {"schemaVersion": 1, "dataVersion": "...", "path": "files/<sha256>.json.gz",
                       "sha256": "...", "size": 0},
       "rivers": {"schemaVersion": 1, "dataVersion": "...", "path": "files/<sha256>.json.gz",
-                 "sha256": "...", "size": 0}   # latest flows, every hour (predictions/live_rivers.py)
+                 "sha256": "...", "size": 0},  # latest flows, every hour (predictions/live_rivers.py)
+      "vigilance": {"schemaVersion": 1, "dataVersion": "...", "path": "files/<sha256>.json.gz",
+                    "sha256": "...", "size": 0}   # Météo-France's vigilance bulletin (vigilance/job.py)
     }
 The catalog index (gzipped JSON) lists the hash and reading time of every canyon's bundle
 (catalog/bundles/<hash>.json.gz): the app downloads only the bundles it lacks and applies them at
@@ -31,13 +33,14 @@ from __future__ import annotations
 
 import base64
 import json
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
 from . import signing
 from .config import Settings
-from .publish import atomic_write_bytes
+from .publish import atomic_write_bytes, prune_files, publication_lock, publish_file
 from .util import iso_utc
 
 SCHEMA = 1
@@ -163,7 +166,24 @@ def read_published_payload(v1_dir: Path, public_b64: str) -> dict[str, Any]:
 
 def referenced_files(state: dict[str, Any]) -> set[str]:
     paths = {entry["path"] for entry in state.get("catalogs", [])}
-    for key in ("catalogIndex", "predictions", "rivers"):
+    for key in ("catalogIndex", "predictions", "rivers", "vigilance"):
         if state.get(key):
             paths.add(state[key]["path"])
     return paths
+
+
+def publish_entry(settings: Settings, name: str, schema: int, data: bytes, data_version: str) -> tuple[dict[str, Any], bool]:
+    """Publishes [data] (a gzipped JSON) as the manifest's entry [name]: its description, and
+    whether it changed (the manifest stays as it is when the entry holds these bytes already)."""
+    with tempfile.TemporaryDirectory(prefix=f"dc-{name}-", dir=settings.data_dir) as tmp:
+        source = Path(tmp) / f"{name}.json.gz"
+        source.write_bytes(data)
+        with publication_lock(settings.lock_path):
+            state = load_state(settings)
+            published = publish_file(settings.v1_dir, source, ".json.gz")
+            if (state.get(name) or {}).get("sha256") == published["sha256"]:
+                return published, False
+            state[name] = {"schemaVersion": schema, "dataVersion": data_version, **published}
+            publish(settings, state)
+            prune_files(settings.v1_dir, referenced_files(state))
+    return published, True

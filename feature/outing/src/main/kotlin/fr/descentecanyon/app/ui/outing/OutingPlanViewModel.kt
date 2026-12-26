@@ -42,6 +42,7 @@ import fr.descentecanyon.app.domain.repository.PlaceRepository
 import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonDebitPredictionsUseCase
 import fr.descentecanyon.app.domain.usecase.GetCanyonPreviewUseCase
@@ -49,6 +50,7 @@ import fr.descentecanyon.app.domain.usecase.GetCanyonWeatherUseCase
 import fr.descentecanyon.app.domain.usecase.GetDriveTimeUseCase
 import fr.descentecanyon.app.domain.usecase.GetPersonalPaceUseCase
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -89,6 +91,7 @@ class OutingPlanViewModel @Inject constructor(
     private val canyonRepository: CanyonRepository,
     private val getCanyonWeatherUseCase: GetCanyonWeatherUseCase,
     private val getCanyonDebitPredictionsUseCase: GetCanyonDebitPredictionsUseCase,
+    private val vigilanceRepository: VigilanceRepository,
     private val debitRepository: DebitRepository,
     private val outingRepository: OutingRepository,
     private val canyonNotesRepository: CanyonNotesRepository,
@@ -186,6 +189,7 @@ class OutingPlanViewModel @Inject constructor(
         viewModelScope.launch { initChoices() }
         viewModelScope.launch { followDrive() }
         viewModelScope.launch { loadNextCanyons() }
+        viewModelScope.launch { followVigilance() }
         viewModelScope.launch { followComputedTimes() }
         viewModelScope.launch { checkLinkUpdate() }
     }
@@ -609,6 +613,17 @@ class OutingPlanViewModel @Inject constructor(
         }
     }
 
+    /** The vigilance over the catchments of every canyon of the outing: the one kept at once, then a newer one. */
+    private suspend fun followVigilance() {
+        if (connectivityObserver.isCurrentlyOnline()) {
+            viewModelScope.launch { vigilanceRepository.refreshIfOlderThan(VIGILANCE_CHECK_AFTER) }
+        }
+        choices.map { listOf(canyonId) + it?.nextCanyons.orEmpty().map(NextCanyon::canyonId) }
+            .distinctUntilChanged()
+            .flatMapLatest(vigilanceRepository::observe)
+            .collect { vigilance -> sources.update { it.copy(vigilance = vigilance) } }
+    }
+
     /** The clock in the canyon's hours: "today" and "now" of the plan. */
     private fun localClock(): Clock = clock.withZone(zoneOf())
 
@@ -621,5 +636,6 @@ class OutingPlanViewModel @Inject constructor(
         const val MAX_NOTE_LENGTH = 500
 
         private const val STOP_TIMEOUT_MS = 5_000L
+        private val VIGILANCE_CHECK_AFTER: Duration = Duration.ofMinutes(10)
     }
 }
