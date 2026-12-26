@@ -883,6 +883,71 @@ mesures indépendantes des seuils ; sur l'exactitude, il reste dans le bruit des
 3. **Radar et barrages** : testés (voir ci-dessus), gains inférieurs à 1 % et non reproductibles.
    Un serveur de traitement radar ne se justifie pas aujourd'hui.
 
+### Gros débits manqués : causes et seuil d'alerte (26/12/2026)
+
+Aucun nouveau levier de modèle n'est testé ici : le modèle servi (v14) ne change pas.
+
+**En service**, sur 90 jours (les estimations gardées commencent fin novembre), l'app affiche 3 gros débits
+repérés sur 10 à J0. Les dix, rejoués avec le code du serveur (probabilité de GROS ou plus à 00:20, puis à
+midi une fois les pluviomètres publiés ; reconstitution, pas les valeurs du journal) :
+
+| Canyon | Jour | Signalé | 00:20 → midi | Ce que lisait l'estimation |
+| --- | --- | --- | --- | --- |
+| Pont du Diable (Savoie) | 05/12 | GROS | 0,39 → 0,64 | repéré |
+| Riou (Castellet) | 20/12 | CRUE | 0,53 → 0,73 | repéré |
+| Vezeronce | 19/12 | CRUE | 0,31 → 0,16 | au ras du seuil ; peu de pluie avant, 16 mm le jour même |
+| Gréolières | 20/12 | GROS | 0,15 → 0,33 | 71 mm, mais SEC 8 jours avant ; vu à midi |
+| Colombière | 23/12 | GROS | 0,21 → 0,43 | 54 mm, SEC 36 jours avant ; vu à midi |
+| Rio Sec amont | 20/12 | GROS | 0,09 → 0,15 | 78 mm, CORRECT 36 jours avant, voisins bas |
+| Rio Sec aval | 20/12 | GROS | 0,05 → 0,10 | 78 mm, SEC 15 jours avant |
+| Turzon | 11/12 | GROS | 0,12 → 0,09 | aucune pluie, « magnifique descente avec ce débit » |
+| Pissarde aval | 25/12 | GROS | 0,09 → 0,13 | 7 à 17 mm ; « gros débit mais normal pour la saison » |
+| Morcles | 03/12 | CRUE | 0,02 | **pas un gros débit** : message de rééquipement |
+
+* **Morcles** : le filtre des messages l'écartait de la page du canyon, la grille du site le ramenait. Il
+  comptait comme manqué et servait de dernier report. Corrigé : un jour qui ne porte que des messages est
+  gardé avec la page (`messageDays`) et ignoré dans la grille.
+* La justesse affichée note la **première** estimation du jour (00:20 UTC), faite sans pluviomètre. Deux des
+  manqués sont vus à midi. Le bilan mensuel de l'admin (page « Estimations ») donne les deux.
+
+**En évaluation historique** (J0, 36 265 reports de 2023 à octobre 2026) : 4 358 gros débits, 2 892 repérés
+(66 %), 1 466 manqués. Une cause par report, la première qui s'applique :
+
+| Cause | Manqués | Part |
+| --- | --- | --- |
+| Juste sous le seuil (20 à 30 %) | 321 | 22 % |
+| Rien dans les entrées : ni pluie, ni fonte, ni rivière haute | 219 | 15 % |
+| « Gros » au bord de « correct » selon le commentaire (DC+, GD-) | 214 | 15 % |
+| Un autre report du même jour, sous GROS | 171 | 12 % |
+| Pluie vue, mais aucun report depuis plus de 30 jours | 156 | 11 % |
+| Pluie vue, mais un report rassurant de moins de 7 jours | 134 | 9 % |
+| Autre signal faible | 131 | 9 % |
+| Orage cité | 72 | 5 % |
+| Lâcher, barrage ou prise d'eau cité | 48 | 3 % |
+
+Les causes tirées des commentaires sont des minimums (beaucoup de reports n'en ont pas). 1 287 manqués sur
+1 466 sont des GROS, 93 des TRÈS GROS, 86 des CRUE. Après un report rassurant de moins de 7 jours, seul un
+gros débit sur trois est repéré (34 %), contre 86 % quand le dernier report était déjà haut.
+
+**Seuil d'alerte** (`highThreshold` : ligne de risque en orange, notification de sortie, filtre de recherche).
+32 709 jours-canyon, le report le plus bas du jour. Le niveau affiché ne change pas : 76,0 % d'exactitude dans
+tous les cas. Abaisser aussi le seuil du niveau donne les mêmes détections et coûte 1 à 6 points d'exactitude.
+
+| Alerte dès | J0 repérés | J0 alertes justes | Jours en alerte | Gagnés | Fausses en plus | J+1 repérés / justes | J+3 repérés / justes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| servi (0,30 ; J+1 0,33 ; J+3 0,27) | 67,8 % | 58,4 % | 13,6 % | | | 66,2 / 55,6 % | 66,2 / 51,8 % |
+| 0,25 | 72,4 % | 53,6 % | 15,9 % | 178 | 547 | 70,0 / 51,6 % | 68,1 / 49,8 % |
+| 0,20 | 77,6 % | 49,3 % | 18,5 % | 378 | 1 212 | 75,5 / 46,8 % | 73,6 / 44,8 % |
+| 0,15 | 82,5 % | 43,9 % | 22,1 % | 566 | 2 195 | 81,0 / 41,7 % | 79,3 / 39,7 % |
+
+Intervalles à 95 % (tirage par canyon) : environ ±2 points sur chaque part à J0 ; résultat stable sur les
+trois périodes. 97 à 98 % des fausses alertes sont des CORRECT. Le choix entre ces réglages reste à faire ;
+il ne demande qu'une ligne de `thresholds.json` par modèle, sans mise à jour de l'app.
+
+**ARPA Piemonte** (relu le 26/12/2026) : aucune courbe de tarage ni aucun débit validé de 2026
+(`scale_deflusso` s'arrête au 31/12/2025, comme les débits des 12 stations regardées sur 135). Pas de
+réentraînement ; à refaire au premier trimestre 2027.
+
 ## Limites connues et pistes
 
 * Les orages très locaux d'été restent la principale source de gros débits manqués. Les
