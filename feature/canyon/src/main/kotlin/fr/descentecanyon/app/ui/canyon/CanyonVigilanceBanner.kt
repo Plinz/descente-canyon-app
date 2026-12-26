@@ -40,7 +40,6 @@ import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.VigilancePhenomenon
 import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.ui.common.openUrl
-import fr.descentecanyon.app.ui.components.VigilanceGreen
 import fr.descentecanyon.app.ui.components.color
 import fr.descentecanyon.app.ui.components.onColor
 import fr.descentecanyon.app.ui.components.vigilanceHours
@@ -51,8 +50,8 @@ import fr.descentecanyon.app.ui.test.TestTags
 import java.time.Instant
 
 /**
- * Météo-France's vigilance, always there on a French canyon: filled with its colour above green, a quiet
- * line in green or when the bulletin is too old to tell. Always with the time of the bulletin.
+ * Météo-France's vigilance: filled with its colour above green, nothing in green, a quiet line when the
+ * bulletin is too old to tell or can only be read on the official page. Always with the time of the bulletin.
  */
 @Composable
 internal fun VigilanceBanner(
@@ -120,14 +119,8 @@ internal fun VigilanceBanner(
             }
         }
 
-        VigilanceStatus.Green -> VigilanceLine(
-            title = stringResource(R.string.vigilance_green),
-            note = stringResource(R.string.vigilance_green_note, issued),
-            modifier = modifier,
-            shape = shape,
-            onClick = onClick,
-            dot = VigilanceGreen,
-        )
+        // Nothing on a green day (the user's choice, 2026-12-26).
+        VigilanceStatus.Green -> Unit
 
         else -> VigilanceLine(
             title = stringResource(R.string.vigilance_outdated),
@@ -218,18 +211,8 @@ internal fun CanyonVigilanceDetails(vigilance: CanyonVigilance) {
                 }
             }
         }
-        val isCurrent = bulletin.isCurrent(now)
-        if (!isCurrent) {
+        if (!bulletin.isCurrent(now)) {
             Text(stringResource(R.string.vigilance_older), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        } else if (toCome.isEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(14.dp), shape = CircleShape, color = VigilanceGreen) {}
-                Text(
-                    stringResource(R.string.vigilance_sheet_green),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
         }
         Text(stringResource(R.string.vigilance_sheet_body), style = MaterialTheme.typography.bodyMedium)
         vigilance.departments.distinctBy { it.officialUrl }.forEach { department ->

@@ -2166,14 +2166,11 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="vigilance_yesterday">ieri %1$s</string>
     <string name="vigilance_source">%1$s · Météo-France, bollettino delle %2$s</string>
     <string name="vigilance_older">Bollettino vecchio: probabilmente ne esiste uno più recente.</string>
-    <string name="vigilance_green">Allerta verde</string>
-    <string name="vigilance_green_note">Bollettino delle %1$s. Un temporale locale resta possibile.</string>
     <string name="vigilance_outdated">Nessun bollettino di allerta recente</string>
     <string name="vigilance_outdated_note">Ultimo letto: %1$s. Da verificare sul sito di Météo-France.</string>
     <string name="vigilance_overseas">Allerta %1$s: da leggere sul sito di Météo-France</string>
     <string name="vigilance_sheet_title">Allerta Météo-France</string>
     <string name="vigilance_sheet_body">Colore dato per dipartimento, per temporali, pioggia e allagamenti e piene, su tutto il bacino del canyon.\n\nIn un giorno giallo la maggior parte dei canyon non riceve nulla, ma il temporale che cade sul bacino basta per una piena improvvisa. Con il verde un temporale locale resta possibile. Senza rete, l\'app non riceve i nuovi bollettini.</string>
-    <string name="vigilance_sheet_green">Verde per temporali, pioggia e piene</string>
     <string name="vigilance_sheet_link">Vedi l\'allerta: %1$s</string>
     <string name="outing_vigilance_during">%1$s, %2$s, durante la vostra uscita</string>
     <string name="outing_vigilance_green">Allerta verde durante la vostra uscita</string>

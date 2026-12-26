@@ -178,7 +178,7 @@ Règles d'affichage pour tous les lots :
 ## 6. Lot 1 : choix et réalisation (26/12/2026)
 
 Choix : sortie avec une ligne (version A), notification N3 (jaune sans son, une fois par sortie ; orange et rouge
-avec son), fiche avec une ligne fixe plus voyante (variante à choisir). Les avertissements n'existent que si
+avec son), fiche avec une ligne fixe plus voyante (variante retenue : bandeau plein sous la photo, rien en vert). Les avertissements n'existent que si
 « Alarmes et rappels » est autorisé : sans elle, la relecture arriverait n'importe quand, elle est donc coupée.
 L'affichage, lui, reste.
 

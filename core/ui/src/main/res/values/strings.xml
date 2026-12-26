@@ -2166,14 +2166,11 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="vigilance_yesterday">hier %1$s</string>
     <string name="vigilance_source">%1$s · Météo-France, bulletin de %2$s</string>
     <string name="vigilance_older">Bulletin ancien : un plus récent existe sans doute.</string>
-    <string name="vigilance_green">Vigilance verte</string>
-    <string name="vigilance_green_note">Bulletin de %1$s. Un orage local reste possible.</string>
     <string name="vigilance_outdated">Pas de bulletin de vigilance récent</string>
     <string name="vigilance_outdated_note">Dernier lu : %1$s. À vérifier sur le site de Météo-France.</string>
     <string name="vigilance_overseas">Vigilance %1$s : à lire sur le site de Météo-France</string>
     <string name="vigilance_sheet_title">Vigilance Météo-France</string>
     <string name="vigilance_sheet_body">Couleur donnée par département, pour les orages, la pluie-inondation et les crues, d\'après tout le bassin versant du canyon.\n\nUn jour jaune, la plupart des canyons ne reçoivent rien, mais l\'orage qui tombe sur le bassin suffit à une crue subite. En vert, un orage local reste possible. Sans réseau, l\'app ne reçoit pas les nouveaux bulletins.</string>
-    <string name="vigilance_sheet_green">Vert pour orages, pluie et crues</string>
     <string name="vigilance_sheet_link">Voir la vigilance : %1$s</string>
     <string name="outing_vigilance_during">%1$s %2$s, pendant votre sortie</string>
     <string name="outing_vigilance_green">Vigilance verte pendant vos horaires</string>
