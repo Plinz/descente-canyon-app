@@ -621,7 +621,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_website">descente-canyon.com</string>
     <string name="settings_website_hint">Fiches, débits et forum d\'origine</string>
     <string name="settings_data_sources">Sources des données</string>
-    <string name="settings_data_sources_body">• Fiches, débits, photos et forum : descente-canyon.com et ses contributeurs.\n• Météo : Open-Meteo.com (CC BY 4.0).\n• Pluviomètres : Météo-France (Licence Ouverte Etalab 2.0), MétéoSuisse (données publiques) ; Espagne : SAIH Ebro, Confederación Hidrográfica del Ebro (loi 18/2015), © AEMET, Servei Meteorològic de Catalunya (Generalitat de Catalunya), IFAPA, Junta de Andalucía (CC BY 4.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Cabildo de Tenerife (CC BY) ; Italie : ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), ARPAL Liguria, Centro Funzionale Valle d\'Aosta (CC BY 4.0), Meteotrentino (CC BY 4.0), Province de Bolzano (CC0), ARPA Veneto (CC BY 3.0), ARPA FVG - OSMER e GRN, meteo.fvg.it (CC BY-SA 3.0 IT), ARPAS Sardegna, MeteoHub - Agenzia ItaliaMeteo, Protezione Civile, SIR Toscana, MeteoNetwork (CC BY 4.0) ; Autriche : GeoSphere Austria (CC BY 4.0) ; Slovénie : ARSO ; Crète : Διεύθυνση Υδάτων Αποκεντρωμένης Διοίκησης Κρήτης (CC BY 4.0) ; Madère : LREC ; Grèce : OpenHi.net (CC BY-SA 4.0) ; Portugal : © IPMA (ipma.pt) ; Allemagne : Deutscher Wetterdienst (CC BY 4.0).\n• Débits mesurés des rivières : Hub\'Eau, réseau hydrométrique français (Licence Ouverte Etalab 2.0), OFEV, réseau hydrométrique suisse (données ouvertes ; surfaces des bassins : CAMELS-CH, CC BY 4.0), et SAIH Ebro, Confederación Hidrográfica del Ebro (bassin de l\'Èbre, réutilisation selon la loi espagnole 18/2015 ; surfaces des bassins des stations : CEDEX, Anuario de Aforos) ; aussi Agència Catalana de l\'Aigua, ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Province autonome de Bolzano (CC0) ; Autriche : ehyd.gv.at (CC BY 4.0) ; Slovénie : Vir: Agencija RS za okolje, stations liées aux canyons d\'après les cours d\'eau © contributeurs OpenStreetMap (ODbL).\n• Lâchers d\'eau des barrages : EDF, « Ma rivière et moi ».\n• Cartes : © contributeurs OpenStreetMap (ODbL), via Protomaps sur le serveur de l\'app ou OpenTopoMap (CC BY-SA) ; relief et courbes de niveau : Mapterhorn (Copernicus DEM et modèles nationaux, voir mapterhorn.com/attribution), SRTM ; polices Noto Sans (SIL OFL).\n• Bassins versants : modèles de terrain © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Points GPS de quelques canyons sans point sur le site : OpenCanyon.org (CC BY-NC-SA 4.0), ou position estimée d\'après les cours d\'eau © contributeurs OpenStreetMap (ODbL) et le relief.\n• Estimation du débit : modèle entraîné sur les débits publiés sur descente-canyon.com, à titre indicatif. Météo passée : ERA5 (Copernicus Climate Change Service) ; descripteurs des bassins : ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinéraires : OSRM sur les serveurs de FOSSGIS, données © contributeurs OpenStreetMap (ODbL).</string>
+    <string name="settings_data_sources_body">• Fiches, débits, photos et forum : descente-canyon.com et ses contributeurs.\n• Météo : Open-Meteo.com (CC BY 4.0).\n• Vigilance : Météo-France (Licence Ouverte Etalab 2.0).\n• Pluviomètres : Météo-France (Licence Ouverte Etalab 2.0), MétéoSuisse (données publiques) ; Espagne : SAIH Ebro, Confederación Hidrográfica del Ebro (loi 18/2015), © AEMET, Servei Meteorològic de Catalunya (Generalitat de Catalunya), IFAPA, Junta de Andalucía (CC BY 4.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Cabildo de Tenerife (CC BY) ; Italie : ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), ARPAL Liguria, Centro Funzionale Valle d\'Aosta (CC BY 4.0), Meteotrentino (CC BY 4.0), Province de Bolzano (CC0), ARPA Veneto (CC BY 3.0), ARPA FVG - OSMER e GRN, meteo.fvg.it (CC BY-SA 3.0 IT), ARPAS Sardegna, MeteoHub - Agenzia ItaliaMeteo, Protezione Civile, SIR Toscana, MeteoNetwork (CC BY 4.0) ; Autriche : GeoSphere Austria (CC BY 4.0) ; Slovénie : ARSO ; Crète : Διεύθυνση Υδάτων Αποκεντρωμένης Διοίκησης Κρήτης (CC BY 4.0) ; Madère : LREC ; Grèce : OpenHi.net (CC BY-SA 4.0) ; Portugal : © IPMA (ipma.pt) ; Allemagne : Deutscher Wetterdienst (CC BY 4.0).\n• Débits mesurés des rivières : Hub\'Eau, réseau hydrométrique français (Licence Ouverte Etalab 2.0), OFEV, réseau hydrométrique suisse (données ouvertes ; surfaces des bassins : CAMELS-CH, CC BY 4.0), et SAIH Ebro, Confederación Hidrográfica del Ebro (bassin de l\'Èbre, réutilisation selon la loi espagnole 18/2015 ; surfaces des bassins des stations : CEDEX, Anuario de Aforos) ; aussi Agència Catalana de l\'Aigua, ARPA Piemonte (CC BY 4.0), ARPA Lombardia (IODL 2.0), SAIH Guadalquivir, C.H. Guadalquivir, Red Hidrosur, Junta de Andalucía, Province autonome de Bolzano (CC0) ; Autriche : ehyd.gv.at (CC BY 4.0) ; Slovénie : Vir: Agencija RS za okolje, stations liées aux canyons d\'après les cours d\'eau © contributeurs OpenStreetMap (ODbL).\n• Lâchers d\'eau des barrages : EDF, « Ma rivière et moi ».\n• Cartes : © contributeurs OpenStreetMap (ODbL), via Protomaps sur le serveur de l\'app ou OpenTopoMap (CC BY-SA) ; relief et courbes de niveau : Mapterhorn (Copernicus DEM et modèles nationaux, voir mapterhorn.com/attribution), SRTM ; polices Noto Sans (SIL OFL).\n• Bassins versants : modèles de terrain © IGN (RGE ALTI, BD ALTI, Licence Ouverte Etalab 2.0), © swisstopo, © Instituto Geográfico Nacional (MDT25), © BEV, INGV (TINITALY), Regione Liguria, GURS, Governo Regional da Madeira, Copernicus DEM (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA).\n• Points GPS de quelques canyons sans point sur le site : OpenCanyon.org (CC BY-NC-SA 4.0), ou position estimée d\'après les cours d\'eau © contributeurs OpenStreetMap (ODbL) et le relief.\n• Estimation du débit : modèle entraîné sur les débits publiés sur descente-canyon.com, à titre indicatif. Météo passée : ERA5 (Copernicus Climate Change Service) ; descripteurs des bassins : ESA WorldCover, GLiM, HydroLAKES, Global Dam Watch, RGI, SoilGrids (ISRIC), OpenLandMap, WorldClim.\n• Itinéraires : OSRM sur les serveurs de FOSSGIS, données © contributeurs OpenStreetMap (ODbL).</string>
     <string name="settings_licenses">Bibliothèques open source</string>
     <string name="settings_licenses_intro">L\'application utilise notamment :</string>
     <string name="settings_privacy">Confidentialité</string>
@@ -1669,7 +1669,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="outing_alert_sent_yes">Oui, il est parti</string>
     <string name="outing_alert_sent_not_yet">Pas encore</string>
     <string name="outing_exact_alarm_title">Rappels à l\'heure exacte</string>
-    <string name="outing_exact_alarm_body">Téléphone en veille (dans la voiture, dans un bidon), Android peut retarder le rappel de retour et celui qui précède l\'heure d\'alerte de votre proche. Autorisez « Alarmes et rappels » pour qu\'ils arrivent à la minute.</string>
+    <string name="outing_exact_alarm_body">Téléphone en veille (dans la voiture, dans un bidon), Android peut retarder le rappel de retour et celui qui précède l\'heure d\'alerte de votre proche. Autorisez « Alarmes et rappels » pour qu\'ils arrivent à la minute, et pour que la vigilance de Météo-France soit relue avant votre départ.</string>
     <string name="outing_exact_alarm_allow">Autoriser</string>
     <string name="outing_exact_alarm_later">Plus tard</string>
     <string name="search_around_me">Canyons autour de moi</string>
@@ -2029,7 +2029,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_whats_new">Nouveautés</string>
     <string name="settings_whats_new_hint">Ce qui a changé dans l\'app</string>
     <string name="outing_permissions_title">Pour vous suivre pendant la sortie</string>
-    <string name="outing_permissions_body">Une notification « Sortie en cours » garde les secours à portée, même écran verrouillé, et un rappel vient à l\'heure du retour, même téléphone en veille. Android va demander de les autoriser.</string>
+    <string name="outing_permissions_body">Une notification « Sortie en cours » garde les secours à portée, même écran verrouillé, et un rappel vient à l\'heure du retour, même téléphone en veille. La vigilance de Météo-France est relue avant votre départ. Android va demander de les autoriser.</string>
     <string name="outing_permissions_continue">Continuer</string>
     <string name="outing_permissions_later">Plus tard</string>
     <string name="settings_section_help">Aide</string>
@@ -2149,4 +2149,30 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_offline_maps_total">%1$s sur le téléphone</string>
     <string name="settings_offline_map_outing">Sortie prévue</string>
     <string name="settings_offline_map_delete">Supprimer la carte de %1$s</string>
+
+    <!-- Météo-France's vigilance -->
+    <string name="vigilance_label">Vigilance %1$s %2$s</string>
+    <string name="vigilance_level_yellow">jaune</string>
+    <string name="vigilance_level_orange">orange</string>
+    <string name="vigilance_level_red">rouge</string>
+    <string name="vigilance_storm">orages</string>
+    <string name="vigilance_rain">pluie-inondation</string>
+    <string name="vigilance_flood">crues</string>
+    <string name="vigilance_hours_range">de %1$s à %2$s</string>
+    <string name="vigilance_hours_until">jusqu\'à %1$s</string>
+    <string name="vigilance_midnight">minuit</string>
+    <string name="vigilance_next_day">%1$s le lendemain</string>
+    <string name="vigilance_tomorrow">demain %1$s</string>
+    <string name="vigilance_yesterday">hier %1$s</string>
+    <string name="vigilance_source">%1$s · Météo-France, bulletin de %2$s</string>
+    <string name="vigilance_older">Bulletin ancien : un plus récent existe sans doute.</string>
+    <string name="vigilance_sheet_title">Vigilance Météo-France</string>
+    <string name="vigilance_sheet_body">Couleur donnée par département, pour les orages, la pluie-inondation et les crues, d\'après tout le bassin versant du canyon.\n\nUn jour jaune, la plupart des canyons ne reçoivent rien, mais l\'orage qui tombe sur le bassin suffit à une crue subite. En vert, un orage local reste possible. Sans réseau, l\'app ne reçoit pas les nouveaux bulletins.</string>
+    <string name="vigilance_sheet_link">Voir la vigilance : %1$s</string>
+    <string name="outing_vigilance_during">%1$s %2$s, pendant votre sortie</string>
+    <string name="outing_vigilance_green">Vigilance verte pendant vos horaires</string>
+    <string name="outing_vigilance_green_note">%1$s : bulletin de %2$s. Un orage local reste possible.</string>
+    <string name="notification_vigilance_title_today">%1$s aujourd\'hui</string>
+    <string name="notification_vigilance_title_tomorrow">%1$s demain</string>
+    <string name="notification_vigilance_body">%1$s (%2$s) : %3$s. Crue subite possible, même sans pluie sur place. Météo-France, bulletin de %4$s.</string>
 </resources>

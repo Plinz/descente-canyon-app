@@ -1,0 +1,11 @@
+[Unit]
+Description=Météo-France's vigilance bulletin (every ten minutes)
+
+[Timer]
+# The bulletins of 06:00 and 16:00 are there within a minute: read at 06:02 and 16:02.
+OnCalendar=*:2/10
+AccuracySec=15s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

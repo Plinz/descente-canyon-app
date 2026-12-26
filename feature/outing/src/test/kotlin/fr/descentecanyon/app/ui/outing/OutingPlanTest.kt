@@ -897,6 +897,7 @@ class OutingPlanTest {
             canyonRepository = canyonRepository,
             getCanyonWeatherUseCase = GetCanyonWeatherUseCase(weather),
             getCanyonDebitPredictionsUseCase = GetCanyonDebitPredictionsUseCase(predictions),
+            vigilanceRepository = mockk { every { observe(any()) } returns flowOf(null) },
             debitRepository = debits,
             outingRepository = outingRepository,
             canyonNotesRepository = canyonNotesRepository,

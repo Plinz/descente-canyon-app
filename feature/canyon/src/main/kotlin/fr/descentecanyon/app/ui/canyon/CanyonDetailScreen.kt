@@ -375,6 +375,7 @@ fun CanyonDetailScreen(
                             predictions = uiState.predictions,
                             isLoadingPredictions = uiState.isLoadingPredictions,
                             predictionError = uiState.predictionError?.asString(),
+                            vigilance = uiState.vigilance,
                             onOpenPredictionInfo = onOpenPredictionInfo,
                             onOpenRiverInfo = onOpenRiverInfo,
                             downloadingPhotoIds = uiState.downloadingPhotoIds,

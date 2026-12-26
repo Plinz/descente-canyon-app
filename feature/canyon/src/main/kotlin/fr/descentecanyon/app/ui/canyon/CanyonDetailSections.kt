@@ -66,6 +66,7 @@ import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonSection
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.LogbookEntry
@@ -108,6 +109,8 @@ internal fun CanyonDetailContent(
     onPersistedPhotoMissing: (Long) -> Unit,
     initialSection: CanyonSection?,
     modifier: Modifier = Modifier,
+    /** Météo-France's vigilance, on a French canyon. */
+    vigilance: CanyonVigilance? = null,
     personalNote: String? = null,
     /** The photo at the top of the page; the first of the gallery when none was picked. */
     heroPhoto: CanyonPhoto? = detail.photos.firstOrNull(),
@@ -172,6 +175,7 @@ internal fun CanyonDetailContent(
         isLoadingPredictions = isLoadingPredictions,
         predictionError = predictionError,
         seasonality = seasonality,
+        vigilance = vigilance,
     )
     var regulationsExpanded by rememberSaveable { mutableStateOf(false) }
     val hero = heroDebit(detail, predictions, isLoadingPredictions, isLoadingDebits)
@@ -250,6 +254,9 @@ internal fun CanyonDetailContent(
                 heroPhoto = heroPhoto,
                 onPersistedPhotoMissing = onPersistedPhotoMissing,
                 onShowMap = onShowMap,
+                vigilanceBanner = vigilance?.let { shown ->
+                    { VigilanceBanner(vigilance = shown, onClick = { openSheet = ConditionsSheet.VIGILANCE }) }
+                },
                 heroDebit = hero,
                 onOpenDebit = { openFromSummary(if (hero?.hasEstimate == true) TAB_CONDITIONS else TAB_DEBITS) },
                 onShowRegulations = ::showRegulations,

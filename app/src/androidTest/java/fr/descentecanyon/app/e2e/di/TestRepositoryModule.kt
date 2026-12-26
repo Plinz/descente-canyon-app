@@ -46,6 +46,7 @@ import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.SiteAccountRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import fr.descentecanyon.app.e2e.fakes.FakeAuthRepository
 import fr.descentecanyon.app.e2e.fakes.FakeCanyonRepository
@@ -60,6 +61,7 @@ import fr.descentecanyon.app.e2e.fakes.FakeInterestRatingRepository
 import fr.descentecanyon.app.e2e.fakes.FakePhotoRepository
 import fr.descentecanyon.app.e2e.fakes.FakePlaceSearchRepository
 import fr.descentecanyon.app.e2e.fakes.FakeSiteAccountRepository
+import fr.descentecanyon.app.e2e.fakes.FakeVigilanceRepository
 import fr.descentecanyon.app.e2e.fakes.FakeWeatherRepository
 import javax.inject.Singleton
 
@@ -102,6 +104,9 @@ object TestRepositoryModule {
 
     @Provides @Singleton
     fun provideWeatherRepository(fake: FakeWeatherRepository): WeatherRepository = fake
+
+    @Provides @Singleton
+    fun provideVigilanceRepository(fake: FakeVigilanceRepository): VigilanceRepository = fake
 
     @Provides @Singleton
     fun provideForumUserRepository(impl: ForumUserRepositoryImpl): ForumUserRepository = impl

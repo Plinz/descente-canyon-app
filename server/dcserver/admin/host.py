@@ -39,6 +39,8 @@ JOBS: dict[str, dict[str, Any]] = {
                 "help": "Relit la grille des derniers débits du site et réestime les canyons concernés."},
     "app-canyons": {"label": "Canyons ajoutés", "schedule": "toutes les 10 min", "lateH": 2, "runnable": True,
                     "help": "Publie les canyons approuvés dans le catalogue de l'app."},
+    "vigilance": {"label": "Vigilance Météo-France", "schedule": "toutes les 10 min", "lateH": 1, "runnable": True,
+                  "help": "Relit le dernier bulletin de vigilance (orages, pluie, crues) et le publie s'il a changé."},
     "backup": {"label": "Sauvegarde", "schedule": "chaque nuit à 04:40 UTC", "lateH": 36, "runnable": True,
                "help": "Sauvegarde chiffrée (restic) de la base, des états et des clés."},
     "tiles": {"label": "Fond de carte", "schedule": "le 3 de chaque mois, 03:30 UTC", "lateH": None, "runnable": True,

@@ -77,7 +77,7 @@ class DebitPredictionRepositoryImpl @Inject constructor(
         val behind = kept == null || kept.isFromCache || isBehind(detail, kept)
         refreshServerEstimates(if (behind) BEHIND_CHECK_AFTER else SERVER_CHECK_AFTER)
         if (withContext(ioDispatcher) { serverPredictions.hasGauge(canyonId) }) {
-            inBackground { appServer.refreshRiversIfOlderThan(RIVERS_CHECK_AFTER) }
+            inBackground { appServer.refreshLiveIfOlderThan(RIVERS_CHECK_AFTER) }
         }
         return server(canyonId)?.let { Result.success(it) } ?: Result.failure(AppException(AppError.DataUnavailable))
     }

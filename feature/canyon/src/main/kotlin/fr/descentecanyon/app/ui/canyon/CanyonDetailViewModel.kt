@@ -15,6 +15,7 @@ import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonPhoto
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.HeroPhotoChoice
@@ -80,6 +81,7 @@ data class CanyonDetailUiState(
     val predictions: CanyonDebitPredictions? = null,
     val isLoadingPredictions: Boolean = false,
     val predictionError: UiText? = null,
+    val vigilance: CanyonVigilance? = null,
     val isFavorite: Boolean = false,
     val isDebitNotificationsEnabled: Boolean = false,
     val downloadingPhotoIds: Set<Long> = emptySet(),
@@ -450,6 +452,7 @@ private fun toUiState(detail: CanyonDetailState, media: CanyonMediaState, condit
         predictions = conditions.predictions,
         isLoadingPredictions = conditions.isLoadingPredictions,
         predictionError = conditions.predictionError,
+        vigilance = conditions.vigilance,
         isFavorite = detail.isFavorite,
         isDebitNotificationsEnabled = detail.isDebitNotificationsEnabled,
         downloadingPhotoIds = media.downloadingPhotoIds,

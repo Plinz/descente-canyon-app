@@ -31,6 +31,7 @@ import fr.descentecanyon.app.data.repository.RecentCanyonsRepositoryImpl
 import fr.descentecanyon.app.data.repository.SeasonalityRepositoryImpl
 import fr.descentecanyon.app.data.repository.SiteAccountRepositoryImpl
 import fr.descentecanyon.app.data.repository.StayRepositoryImpl
+import fr.descentecanyon.app.data.repository.VigilanceRepositoryImpl
 import fr.descentecanyon.app.data.repository.WeatherRepositoryImpl
 import fr.descentecanyon.app.domain.repository.AccidentReportRepository
 import fr.descentecanyon.app.domain.repository.AuthRepository
@@ -59,6 +60,7 @@ import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.SeasonalityRepository
 import fr.descentecanyon.app.domain.repository.SiteAccountRepository
 import fr.descentecanyon.app.domain.repository.StayRepository
+import fr.descentecanyon.app.domain.repository.VigilanceRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
 import javax.inject.Singleton
 
@@ -121,6 +123,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindEdfPracticabilityRepository(impl: EdfPracticabilityRepositoryImpl): EdfPracticabilityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVigilanceRepository(impl: VigilanceRepositoryImpl): VigilanceRepository
 
     @Binds
     @Singleton

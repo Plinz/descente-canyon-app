@@ -44,6 +44,7 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.CanyonEdfPracticability
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
+import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.EdfPracticabilityCondition
@@ -75,6 +76,7 @@ internal class ConditionsData(
     val isLoadingPredictions: Boolean,
     val predictionError: String?,
     val seasonality: CanyonSeasonality?,
+    val vigilance: CanyonVigilance? = null,
 ) {
     /** A canyon without a position, or added in the app, has no estimate nor river. */
     val hasEstimate: Boolean get() = detail.isLocated && !detail.canyon.isAddedInApp
@@ -86,7 +88,7 @@ internal class ConditionsData(
 }
 
 /** The details a row of the tab opens. */
-internal enum class ConditionsSheet { ESTIMATE, RIVER, WEATHER, EDF, SEASON }
+internal enum class ConditionsSheet { VIGILANCE, ESTIMATE, RIVER, WEATHER, EDF, SEASON }
 
 /**
  * The Conditions tab: can it be done now. The warnings together, the flow estimated, then a line per
@@ -407,6 +409,8 @@ internal fun ConditionsDetailSheet(
                 .testTag(TestTags.DETAIL_CONDITIONS_SHEET),
         ) {
             when (sheet) {
+                ConditionsSheet.VIGILANCE -> data.vigilance?.let { CanyonVigilanceDetails(it) }
+
                 ConditionsSheet.ESTIMATE -> CanyonDebitPredictionDetails(
                     predictions = data.predictions,
                     isLoading = data.isLoadingPredictions,

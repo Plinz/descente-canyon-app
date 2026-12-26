@@ -352,6 +352,7 @@ android {
     }
 
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.jvmArgs("--enable-native-access=ALL-UNNAMED")
             // MockK's Byte Buddy needs it to instrument JDK 25 class files (mocks of final classes).

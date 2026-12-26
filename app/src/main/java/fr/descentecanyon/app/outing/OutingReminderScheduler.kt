@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import fr.descentecanyon.app.notifications.AppNotificationPublisher
+import fr.descentecanyon.app.ui.common.needsExactAlarmPermission
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -67,10 +68,21 @@ class OutingReminderScheduler @Inject constructor(
                 setAlarm(OutingReminderDelivery.KIND_ONGOING, outing, at = outing.departure ?: outing.start.minus(ONGOING_LEAD), now = now)
                 setAlarm(OutingReminderDelivery.KIND_END, outing, at = outing.latestBack, now = now)
             }
+            scheduleVigilanceChecks(outing, now)
             val heldAlert = OutingReminderDelivery.relativeAlertAt(outing) ?: return@forEach
             val alertSoon = heldAlert.minus(ALERT_LEAD)
             if (now.isBefore(alertSoon)) setAlarm(OutingReminderDelivery.KIND_ALERT_SOON, outing, at = alertSoon, now = now)
         }
+    }
+
+    /**
+     * The vigilance read again before leaving, on leaving and at the start of the walk: a yellow
+     * bulletin often comes in the morning, or in the day. Without the permission, none at all: these
+     * checks are worth something only on time ([OutingVigilanceCheck]).
+     */
+    private fun scheduleVigilanceChecks(outing: PlannedOuting, now: Instant) {
+        if (context.needsExactAlarmPermission()) return
+        vigilanceCheckTimes(outing).forEach { (kind, at) -> if (at.isAfter(now)) setAlarm(kind, outing, at = at, now = now) }
     }
 
     private fun setAlarm(kind: String, outing: PlannedOuting, at: Instant, now: Instant) {
@@ -110,6 +122,17 @@ class OutingReminderScheduler @Inject constructor(
         val ALERT_LEAD: Duration = Duration.ofMinutes(30)
     }
 }
+
+/** When the vigilance of [outing] is read again, by kind of alarm. Leaving is the start when the drive is unknown. */
+internal fun vigilanceCheckTimes(outing: PlannedOuting): Map<String, Instant> = buildMap {
+    val leaving = outing.departure ?: outing.start
+    put(OutingReminderDelivery.KIND_VIGILANCE_BEFORE, leaving.minus(VIGILANCE_LEAD))
+    if (leaving != outing.start) put(OutingReminderDelivery.KIND_VIGILANCE_LEAVING, leaving)
+    put(OutingReminderDelivery.KIND_VIGILANCE_START, outing.start)
+}
+
+/** Time to change the plan before leaving. */
+private val VIGILANCE_LEAD: Duration = Duration.ofHours(2)
 
 /** The longest delay Android gives an inexact alarm (Android 12 and later). */
 private const val INEXACT_MAX_WINDOW_MS = 60 * 60 * 1000L
