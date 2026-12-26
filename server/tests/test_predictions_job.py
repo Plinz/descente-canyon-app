@@ -14,6 +14,7 @@ import pytest
 from dcserver import manifest
 from dcserver.predictions import job as J
 from dcserver.predictions import journal as JL
+from dcserver.predictions import review as RV
 from dcserver.predictions import weather as W
 from dcserver.predictions.gauges import parse_meteo_france_hourly
 
@@ -190,6 +191,8 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert len(values) == 15 and all(len(v) == len(names) for v in values)
     journal.close()
     assert report["journal"]["pending"] == 15 and report["journal"]["kept"] == 0
+    review = RV.load(job_settings.data_dir / "predictions")
+    assert review["computedAt"] == "2026-11-25T06:45:00Z" and review["views"] == []  # no report of the day yet
     assert "shadow" not in report
 
     # The canyons of one cell get the cell's rain and their own temperature.
@@ -210,6 +213,17 @@ def test_estimates_every_canyon_and_publishes_them(job_settings, public_key):
     assert again["weather"]["forecast"] == 0 and again["weather"]["archiveRefresh"] == 0
     # Same slot: the first estimate stays.
     assert again["journal"]["pending"] == 15
+
+
+@pytest.mark.slow
+def test_a_failing_review_never_stops_the_estimates(job_settings, monkeypatch):
+    def broken(*args, **kwargs):
+        raise ValueError("unreadable")
+
+    monkeypatch.setattr(RV, "build", broken)
+    report = J.run(job_settings, sources=sources(FakeOpenMeteo(), []))
+    assert report["published"] is True and "unreadable" in report["reviewError"]
+    assert "journalError" not in report and report["liveCheck"] is not None
 
 
 @pytest.mark.slow

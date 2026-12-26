@@ -148,6 +148,8 @@ td.after { background: var(--add); white-space: pre-wrap; }
 .message { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 10px 0; font-size: 15px; overflow-wrap: anywhere; }
 .reply { display: flex; flex-direction: column; gap: 8px; }
 .reply textarea { min-height: 120px; }
+.review { display: flex; flex-direction: column; gap: 16px; }
+.range { display: block; white-space: nowrap; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .card h3:first-child { margin-top: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }

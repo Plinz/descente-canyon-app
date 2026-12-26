@@ -93,6 +93,7 @@ const ICONS = {
   download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
   external: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3",
   plus: "M12 5v14M5 12h14",
+  drop: "M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z",
   link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
   users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   chart: "M3 3v18h18M7 15l4-4 3 3 5-6",
@@ -290,6 +291,7 @@ const SECTIONS = [
   { id: "authors", label: "Auteurs", icon: "users" },
   { id: "usage", label: "Utilisation", icon: "chart" },
   { id: "sources", label: "Sources", icon: "pulse", badge: s => s.sourceAlerts, hot: true, title: "Alertes sur les sources de données" },
+  { id: "estimates", label: "Estimations", icon: "drop" },
   { id: "server", label: "Serveur", icon: "server", badge: s => s.hostAlerts, hot: true, title: "Alertes sur l'hôte et les tâches" },
   { id: "search", label: "Recherche", icon: "search", hidden: true },
 ];
@@ -380,7 +382,7 @@ async function route() {
     // On a phone the menu scrolls sideways: keep the current section in sight.
     if (s.id === section) s.link.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-  const pages = { dashboard: dashboardPage, sources: sourcesPage, server: serverPage, usage: usagePage, search: searchPage };
+  const pages = { dashboard: dashboardPage, sources: sourcesPage, estimates: estimatesPage, server: serverPage, usage: usagePage, search: searchPage };
   if (pages[section]) {
     state.split = null;
     destroyMaps();
@@ -1491,6 +1493,115 @@ async function sourcesPage(selected) {
   const first = selected && rows.has(selected) ? selected : (o.alerts.find(a => a.source) || {}).source;
   if (first && rows.has(first)) await open(first, false);
   return content;
+}
+
+// Estimates: monthly review of the high flows (predictions/review.py)
+
+const FLOW_LEVELS = ["Sec", "Filet", "Correct", "Gros", "Très gros", "Crue"];
+const horizonLabel = n => (n ? `J+${n}` : "Jour même");
+const percent = value => `${Math.round(100 * value)} %`;
+const rangeText = range => (range ? `${Math.round(100 * range[0])} à ${percent(range[1])}` : "");
+
+function reviewTable(labels, rows) {
+  return h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, labels.map((label, i) => h("th", { class: i ? "num" : "" }, label))), rows));
+}
+
+/** A count over a total, with its share and the 95 % interval below. */
+function shareCell(part, whole, range) {
+  return h("td", { class: "num" }, whole ? [`${part} sur ${whole}`, h("small", { class: "meta range" }, `${percent(part / whole)} · ${rangeText(range)}`)] : "–");
+}
+
+/** The high flows announced by the probabilities, and whether the reports fall outside what chance explains. */
+function calibrationCell(c) {
+  if (!c) return h("td", { class: "num" }, "–");
+  const off = c.observed < c.range[0] ? "surestimés" : c.observed > c.range[1] ? "sous-estimés" : null;
+  return h("td", { class: "num" }, `${c.observed} pour ${c.expected.toLocaleString("fr-FR")} annoncés`,
+    h("small", { class: "meta range" }, `attendu : ${c.range[0]} à ${c.range[1]}`, off ? [" ", tag(off, "amber")] : null));
+}
+
+function reviewRow(label, s, strong) {
+  return h("tr", {}, h("td", {}, strong ? h("strong", {}, label) : label), h("td", { class: "num" }, String(s.reports)),
+    shareCell(s.missed, s.highReports, s.caughtRange && [1 - s.caughtRange[1], 1 - s.caughtRange[0]]),
+    shareCell(s.falseAlerts, s.flagged, s.falseRange), calibrationCell(s.calibration), shareCell(s.exact, s.reports, s.exactRange));
+}
+
+function caseRead(read) {
+  if (!read) return "variables non gardées";
+  const mm = value => `${Math.round(value)} mm`;
+  const parts = [];
+  if (read.lastDays >= 0 && read.lastRank >= 0) parts.push(`dernier débit : ${FLOW_LEVELS[read.lastRank].toLowerCase()} il y a ${Math.round(read.lastDays)} j`);
+  else parts.push("aucun débit avant");
+  if (read.rain3d !== undefined) parts.push(`pluie 3 j ${mm(read.rain3d)}`);
+  if (read.rainDay !== undefined) parts.push(`jour ${mm(read.rainDay)}`);
+  parts.push(read.gaugeRain3d === undefined && read.gaugeRainYesterday === undefined ? "sans pluviomètre"
+    : `pluviomètres ${[read.gaugeRain3d === undefined ? null : `3 j ${mm(read.gaugeRain3d)}`, read.gaugeRainYesterday === undefined ? null : `veille ${mm(read.gaugeRainYesterday)}`].filter(Boolean).join(", ")}`);
+  if (read.melt7d >= 5) parts.push(`fonte 7 j ${mm(read.melt7d)}`);
+  if (read.riverZ !== undefined) parts.push(`station de rivière ${read.riverZ > 0 ? "+" : ""}${read.riverZ.toLocaleString("fr-FR")} écart-type`);
+  return parts.join(" · ");
+}
+
+function casesCard(title, cases, empty, days) {
+  const rows = cases.map(c => h("tr", {},
+    h("td", {}, shortDay(c.day)),
+    h("td", {}, h("a", { href: `https://www.descente-canyon.com/canyoning/canyon-debit/${c.canyonId}/observations.html`, target: "_blank", rel: "noopener" }, c.name),
+      h("small", { class: "meta", style: "display:block" }, caseRead(c.read))),
+    h("td", {}, FLOW_LEVELS[c.reported]),
+    h("td", {}, c.runs.map(r => h("div", {}, `${SLOTS[r.slot]} : ${r.high === null ? "–" : percent(r.high)}, ${FLOW_LEVELS[r.rank].toLowerCase()}`, r.flagged ? [" ", tag("alerte", "red")] : null)))));
+  return h("div", { class: "card" }, h("h3", {}, `${title} (${days} derniers jours)`),
+    rows.length ? h("div", { class: "table-scroll" }, h("table", {}, h("tr", {}, h("th", {}, "Jour"), h("th", {}, "Canyon et ce que l'estimation lisait"), h("th", {}, "Signalé"), h("th", {}, "Risque de gros débit annoncé")), rows))
+      : h("p", { class: "meta" }, empty));
+}
+
+function reviewBody(view, sameDay) {
+  const t = view.total;
+  return [
+    h("div", { class: "card" }, h("h3", {}, "Mois par mois"),
+      h("p", { class: "meta", style: "margin:-2px 0 10px" }, "Manqué : gros débit ou plus signalé, sans alerte. Fausse alerte : alerte, mais débit signalé sous gros. Calibration : gros débits signalés, contre la somme des risques annoncés."),
+      reviewTable(["Mois", "Débits signalés", "Gros débits manqués", "Fausses alertes", "Calibration", "Niveau exact"],
+        [...view.months.map(m => reviewRow(month(m.month), m)), view.months.length > 1 ? reviewRow("Total", t, true) : null])),
+    view.calibration.length ? h("div", { class: "card" }, h("h3", {}, "Le risque annoncé est-il juste ?"),
+      reviewTable(["Risque annoncé", "Débits signalés", "Gros débits", "Calibration"], view.calibration.map(b => h("tr", {},
+        h("td", {}, `${Math.round(100 * b.from)} à ${percent(b.to)}`), h("td", { class: "num" }, String(b.reports)),
+        shareCell(b.observed, b.reports, b.observedRange), calibrationCell(b))))) : null,
+    view.thresholds.length ? h("div", { class: "card" }, h("h3", {}, "Avec un autre seuil d'alerte"),
+      h("p", { class: "meta", style: "margin:-2px 0 10px" }, "Les mêmes estimations, avec une alerte dès ce risque de gros débit. Le niveau affiché ne change pas."),
+      reviewTable(["Alerte à partir de", "Gros débits manqués", "Fausses alertes"], view.thresholds.map(r => h("tr", {}, h("td", {}, percent(r.threshold)),
+        shareCell(r.missed, r.highReports, r.caughtRange && [1 - r.caughtRange[1], 1 - r.caughtRange[0]]), shareCell(r.falseAlerts, r.flagged, r.falseRange))))) : null,
+    sameDay.length > 1 ? h("div", { class: "card" }, h("h3", {}, "Selon l'heure du calcul"),
+      h("p", { class: "meta", style: "margin:-2px 0 10px" }, "À 00:20 UTC, la pluie de la veille n'est pas encore publiée."),
+      reviewTable(["Calcul (UTC)", "Débits signalés", "Gros débits manqués", "Fausses alertes", "Calibration", "Niveau exact"], sameDay.map(v => reviewRow(SLOTS[v.slot], v.total)))) : null,
+  ];
+}
+
+async function estimatesPage() {
+  const o = await api("GET", "estimates");
+  const head = h("div", { class: "page-head" }, h("h1", {}, "Estimations"),
+    o.computedAt ? h("span", { class: "meta", title: date(o.computedAt) }, `Bilan ${ago(o.computedAt)}`) : null,
+    button("Actualiser", () => route(), "btn small", "refresh"));
+  if (!o.computedAt) return [head, h("div", { class: "card" }, h("p", { class: "meta" }, "Pas encore de bilan : il est écrit à la fin de la prochaine tâche des estimations."))];
+  if (!o.views.length) return [head, h("div", { class: "card" }, h("p", { class: "meta" }, "Aucun débit signalé pour les estimations gardées pour l'instant."))];
+  const chosen = state.prefs.estimates || (state.prefs.estimates = { horizon: o.views[0].horizon, slot: o.views[0].slot });
+  const holder = h("div", { class: "review" });
+  const render = () => {
+    const horizons = [...new Set(o.views.map(v => v.horizon))];
+    if (!horizons.includes(chosen.horizon)) chosen.horizon = horizons[0];
+    const sameDay = o.views.filter(v => v.horizon === chosen.horizon);
+    const view = sameDay.find(v => v.slot === chosen.slot) || sameDay[0];
+    chosen.slot = view.slot;
+    holder.replaceChildren();
+    add(holder,
+      h("div", { class: "filters" },
+        segmented(horizons.map(n => [n, horizonLabel(n)]), chosen.horizon, n => { chosen.horizon = n; render(); }),
+        segmented(sameDay.map(v => [v.slot, `Calcul de ${SLOTS[v.slot]}`]), chosen.slot, n => { chosen.slot = n; render(); })),
+      reviewBody(view, sameDay));
+  };
+  render();
+  return [head,
+    h("p", { class: "meta", style: "margin:0" }, "Chaque estimation comparée au débit signalé ensuite sur le site (le plus bas du jour quand il y en a plusieurs), un an au plus. Sous chaque part, l'intervalle à 95 %. Les débits d'un même épisode de pluie se ressemblent : l'incertitude réelle est plus large, surtout sous 30 gros débits."),
+    holder,
+    casesCard("Gros débits manqués", o.cases.missed, "Aucun gros débit manqué.", o.caseDays),
+    casesCard("Fausses alertes", o.cases.falseAlerts, "Aucune fausse alerte.", o.caseDays),
+  ];
 }
 
 // Server
