@@ -27,6 +27,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.RainOutlook
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
+import fr.descentecanyon.app.ui.components.rememberNow
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle

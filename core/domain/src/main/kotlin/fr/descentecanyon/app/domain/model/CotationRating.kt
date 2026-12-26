@@ -48,3 +48,10 @@ fun CotationRating.matches(criteria: SearchCriteria): Boolean {
         criteria.aquaticRange.matches(aquatic) &&
         criteria.engagementRange.matches(engagement)
 }
+
+/** Not harder than [other] in any part of the grade, and easier in one at least; false when a grade is unknown. */
+fun CotationRating.isEasierThan(other: CotationRating): Boolean {
+    val pairs = listOf(vertical to other.vertical, aquatic to other.aquatic, engagement to other.engagement)
+    return pairs.all { (mine, theirs) -> mine != null && theirs != null && mine <= theirs } &&
+        pairs.any { (mine, theirs) -> mine != theirs }
+}

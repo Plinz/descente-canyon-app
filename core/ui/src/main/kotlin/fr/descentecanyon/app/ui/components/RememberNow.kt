@@ -1,4 +1,4 @@
-package fr.descentecanyon.app.ui.canyon
+package fr.descentecanyon.app.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import fr.descentecanyon.app.domain.model.HourlyPrecipitation
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -20,7 +19,7 @@ import kotlinx.coroutines.delay
  * hours of a forecast, and "today", must not stay those of the moment it was opened.
  */
 @Composable
-internal fun rememberNow(zone: ZoneId): LocalDateTime {
+fun rememberNow(zone: ZoneId): LocalDateTime {
     val lifecycleOwner = LocalLifecycleOwner.current
     var now by remember(zone) { mutableStateOf(currentMinute(zone)) }
     LaunchedEffect(zone, lifecycleOwner) {
@@ -35,13 +34,5 @@ internal fun rememberNow(zone: ZoneId): LocalDateTime {
 }
 
 private fun currentMinute(zone: ZoneId): LocalDateTime = LocalDateTime.now(zone).truncatedTo(ChronoUnit.MINUTES)
-
-/** The rain of [hours]: "at least" when some have no value, "--" when none has. */
-@Composable
-internal fun rainTotalText(hours: List<HourlyPrecipitation>, totalMm: Double): String = when {
-    hours.none { it.precipitationMm != null } -> "--"
-    hours.any { it.precipitationMm == null } -> "≥ ${formatRainMm(totalMm)}"
-    else -> formatRainMm(totalMm)
-}
 
 private const val MINUTE_MS = 60_000L

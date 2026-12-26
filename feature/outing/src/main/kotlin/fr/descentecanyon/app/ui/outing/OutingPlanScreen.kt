@@ -28,6 +28,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +53,7 @@ import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.MessageAudience
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.components.CompactAppBar
+import fr.descentecanyon.app.ui.components.rememberNow
 import fr.descentecanyon.app.ui.design.DcDropdownMenu
 import fr.descentecanyon.app.ui.design.DcDropdownMenuItem
 import fr.descentecanyon.app.ui.design.rememberDcContentWidth
@@ -61,9 +63,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The plan of an outing, answer first: the day, the departure and the group in three lines, the key
- * times and what may call the outing off, the details folded below; one action at the bottom
- * follows the outing from its confirmation to the return.
+ * The plan of an outing, at a glance: the times, the conditions and the alert in tiles, each opening its
+ * details; on site, the return and the decision to take first. One action at the bottom follows the
+ * outing from its confirmation to the return. A new [decisionRequest] (from the notification of the
+ * outing under way) opens the decision sheet.
  */
 @Composable
 fun OutingPlanScreen(
@@ -75,9 +78,13 @@ fun OutingPlanScreen(
     onOpenOutingSettings: () -> Unit,
     onOutingDeleted: () -> Unit,
     modifier: Modifier = Modifier,
+    decisionRequest: Long = 0,
     viewModel: OutingPlanViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val plan by viewModel.uiState.collectAsStateWithLifecycle()
+    val now = rememberNow(plan.zone)
+    // Prepared the day before and opened again on the day: "tomorrow" has become today.
+    val state = plan.copy(today = now.toLocalDate())
     val canyonPicker by viewModel.canyonPicker.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -87,7 +94,16 @@ fun OutingPlanScreen(
     val contentWidth = rememberDcContentWidth(maxWidth = 720.dp)
     var overlay by rememberSaveable { mutableStateOf<PlanOverlay?>(null) }
     var notifyAudience by rememberSaveable { mutableStateOf(MessageAudience.RELATIVE) }
-    var detailExpanded by rememberSaveable { mutableStateOf(false) }
+    var doubts by rememberSaveable { mutableStateOf(emptySet<DecisionDoubt>()) }
+    val moment = state.momentAt(now)
+    var answeredRequest by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(decisionRequest, state.isLoading) {
+        // Once the outing is read: the sheet opens on the moment it is at.
+        if (decisionRequest != answeredRequest && !state.isLoading) {
+            answeredRequest = decisionRequest
+            overlay = PlanOverlay.DECISION
+        }
+    }
 
     fun openNotify(audience: MessageAudience) {
         notifyAudience = audience
@@ -160,9 +176,9 @@ fun OutingPlanScreen(
             PlanList(
                 state = state,
                 viewModel = viewModel,
+                moment = moment,
+                doubts = doubts.count { it.moment == moment },
                 timeFormatter = timeFormatter,
-                detailExpanded = detailExpanded,
-                onToggleDetail = { detailExpanded = !detailExpanded },
                 onOpenOverlay = { overlay = it },
                 onNotify = ::openNotify,
                 modifier = Modifier.fillMaxHeight().width(contentWidth),
@@ -180,6 +196,14 @@ fun OutingPlanScreen(
         onDismiss = { overlay = null },
         onOpenCanyon = onOpenCanyon,
         onManagePlaces = onManagePlaces,
+        moment = moment,
+        now = now,
+        doubts = doubts,
+        onToggleDoubt = { doubt -> doubts = if (doubt in doubts) doubts - doubt else doubts + doubt },
+        onOpenOverlay = { overlay = it },
+        // Nothing is kept of an outing not confirmed: leaving it is enough.
+        onGiveUp = { if (state.savedOuting != null) overlay = PlanOverlay.DELETE else onBackClick() },
+        onOpenEmergency = { state.canyon?.canyon?.id?.let(onOpenEmergency) },
     )
 }
 
@@ -335,9 +359,9 @@ private fun PlanActionBar(
 private fun PlanList(
     state: OutingPlanUiState,
     viewModel: OutingPlanViewModel,
+    moment: OutingMoment,
+    doubts: Int,
     timeFormatter: DateTimeFormatter,
-    detailExpanded: Boolean,
-    onToggleDetail: () -> Unit,
     onOpenOverlay: (PlanOverlay) -> Unit,
     onNotify: (MessageAudience) -> Unit,
     modifier: Modifier = Modifier,
@@ -349,12 +373,7 @@ private fun PlanList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Keyed: the status of a kept outing comes and goes without moving the state of the cards below.
-        if (state.savedOuting != null) {
-            item(key = "status") {
-                FollowStatusCard(state = state, timeFormatter = timeFormatter, onNotify = { onNotify(MessageAudience.RELATIVE) })
-            }
-        }
+        // Keyed: a notice comes and goes without moving the state of the cards below.
         state.linkUpdate?.let { update ->
             item(key = "link_update") {
                 LinkNoticeCard(
@@ -378,28 +397,16 @@ private fun PlanList(
                 )
             }
         }
-        item(key = "settings") {
-            PlanSettingsCard(
+        item(key = "overview") {
+            PlanOverview(
                 state = state,
-                onCanyonsClick = { onOpenOverlay(PlanOverlay.CANYONS) },
-                onDayClick = { onOpenOverlay(PlanOverlay.DAY) },
-                onDepartureClick = { onOpenOverlay(PlanOverlay.DEPARTURE) },
-                onGroupClick = { onOpenOverlay(PlanOverlay.GROUP) },
+                moment = moment,
+                doubts = doubts,
+                timeFormatter = timeFormatter,
+                onOpen = onOpenOverlay,
+                onNotify = { onNotify(MessageAudience.RELATIVE) },
             )
-        }
-        item(key = "summary") {
-            SummaryCard(state = state, timeFormatter = timeFormatter, onAlertClick = { onOpenOverlay(PlanOverlay.ALERT_MARGIN) })
         }
         state.memo?.let { memo -> item(key = "memo") { MemoCard(memo = memo) } }
-        item(key = "detail") {
-            DayDetailCard(
-                state = state,
-                timeFormatter = timeFormatter,
-                expanded = detailExpanded,
-                onToggle = onToggleDetail,
-                onAdjust = viewModel::adjustPhase,
-            )
-        }
-        item(key = "bag") { BagCard(state = state, onClick = { onOpenOverlay(PlanOverlay.BAG) }) }
     }
 }

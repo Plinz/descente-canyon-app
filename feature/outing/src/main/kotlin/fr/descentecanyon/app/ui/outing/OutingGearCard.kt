@@ -61,37 +61,10 @@ import java.time.Duration
 private fun OutingPlanUiState.gearGroups(): List<GearGroup> =
     GearGroup.entries.filter { withBeginners || (it != GearGroup.GUESTS_BRING && it != GearGroup.GUESTS_PROVIDED) }
 
-/** The bag of the outing in one line: how much is packed, and headlamps when the day ends late. */
-@Composable
-internal fun BagCard(state: OutingPlanUiState, onClick: () -> Unit) {
-    val colors = LocalDcColors.current
-    val items = state.gear.filter { it.group in state.gearGroups() }
-    val checked = items.count { it.id in state.choices.checkedGear }
-    DcCard(modifier = Modifier.fillMaxWidth().testTag(TestTags.OUTING_BAG), onClick = onClick, contentPadding = 4.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.Default.Backpack, contentDescription = null, tint = colors.textSecondary)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.outing_bag_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    stringResource(R.string.gear_progress, checked, items.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                )
-                if (needsHeadlamps(state.daylight)) {
-                    Text(stringResource(R.string.gear_headlamps_advice), style = MaterialTheme.typography.bodySmall, color = colors.warning)
-                }
-            }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textMuted)
-        }
-    }
+/** How many things of the bag are packed, out of how many. */
+internal fun OutingPlanUiState.bagProgress(): Pair<Int, Int> {
+    val items = gear.filter { it.group in gearGroups() }
+    return items.count { it.id in choices.checkedGear } to items.size
 }
 
 /**
@@ -268,7 +241,7 @@ private fun gearGroupLabel(group: GearGroup): String = stringResource(
 )
 
 /** Little daylight left at the return, even late: headlamps are worth checking. */
-private fun needsHeadlamps(daylight: DaylightCheck): Boolean = when (daylight) {
+internal fun needsHeadlamps(daylight: DaylightCheck): Boolean = when (daylight) {
     is DaylightCheck.Late -> true
     is DaylightCheck.Ok -> daylight.margin < HEADLAMP_MARGIN
     DaylightCheck.Unknown -> false

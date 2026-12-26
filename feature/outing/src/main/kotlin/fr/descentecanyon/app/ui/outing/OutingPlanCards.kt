@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
@@ -91,186 +93,6 @@ internal fun OutingSheet(title: String, onDismiss: () -> Unit, modifier: Modifie
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
-        }
-    }
-}
-
-/** The choices of the plan, one line each: the canyons, the day, the departure and the group; a tap opens each. */
-@Composable
-internal fun PlanSettingsCard(
-    state: OutingPlanUiState,
-    onCanyonsClick: () -> Unit,
-    onDayClick: () -> Unit,
-    onDepartureClick: () -> Unit,
-    onGroupClick: () -> Unit,
-) {
-    val colors = LocalDcColors.current
-    DcCard(modifier = Modifier.fillMaxWidth(), contentPadding = 4.dp) {
-        SettingRow(
-            icon = Icons.Default.Landscape,
-            label = stringResource(R.string.outing_canyons_label),
-            value = canyonNames(state).joinToString("\n"),
-            hint = stringResource(R.string.outing_canyons_add_hint).takeIf { state.nextCanyons.isEmpty() },
-            onClick = onCanyonsClick,
-            modifier = Modifier.testTag(TestTags.OUTING_CANYONS_ROW),
-        )
-        HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 12.dp))
-        SettingRow(
-            icon = Icons.Default.CalendarMonth,
-            label = stringResource(R.string.outing_date_label),
-            value = dayLabel(state),
-            onClick = onDayClick,
-            modifier = Modifier.testTag(TestTags.OUTING_DAY_ROW),
-        )
-        HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 12.dp))
-        SettingRow(
-            icon = Icons.Default.DirectionsCar,
-            label = stringResource(R.string.outing_departure_label),
-            value = departureLabel(state),
-            onClick = onDepartureClick,
-            modifier = Modifier.testTag(TestTags.OUTING_DEPARTURE_ROW),
-        )
-        HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 12.dp))
-        SettingRow(
-            icon = Icons.Default.Groups,
-            label = stringResource(R.string.outing_group_title),
-            value = groupLabel(state),
-            onClick = onGroupClick,
-            modifier = Modifier.testTag(TestTags.OUTING_GROUP_ROW),
-        )
-    }
-}
-
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    hint: String? = null,
-) {
-    val colors = LocalDcColors.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = colors.textSecondary)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-            Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-        }
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textMuted)
-    }
-}
-
-/** "Demain · mardi 20 octobre 2026". */
-@Composable
-private fun dayLabel(state: OutingPlanUiState): String {
-    val locale = LocalLocale.current.platformLocale
-    val date = state.choices.date
-    val full = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(date)
-    return when (date) {
-        state.today -> stringResource(R.string.outing_day_relative, stringResource(R.string.outing_day_today), full)
-        state.today.plusDays(1) -> stringResource(R.string.outing_day_relative, stringResource(R.string.outing_day_tomorrow), full)
-        else -> full.replaceFirstChar { it.titlecase(locale) }
-    }
-}
-
-/** "08:30 · départ de Camping du Roya", or "09:00 · arrivée au parking". */
-@Composable
-private fun departureLabel(state: OutingPlanUiState): String {
-    val time = state.choices.anchorTime.format(rememberTimeFormatter())
-    val place = state.place
-    val fromPlace = place != null && (state.schedule?.anchor ?: state.choices.anchor) == OutingAnchor.LEAVE_PLACE
-    return if (fromPlace) {
-        stringResource(R.string.outing_departure_value_place, time, place.name)
-    } else {
-        stringResource(R.string.outing_departure_value_parking, time)
-    }
-}
-
-/** "4 personnes · Autonome · navette 6 km". */
-@Composable
-private fun groupLabel(state: OutingPlanUiState): String {
-    val size = state.choices.groupSize
-    return listOfNotNull(
-        pluralStringResource(R.plurals.outing_group_size, size, size),
-        groupLevelLabel(state.choices.groupLevel),
-        state.sheetShuttle?.takeIf { state.withShuttle }?.let {
-            stringResource(R.string.outing_shuttle_short, it.distanceKm.toInt().coerceAtLeast(1))
-        },
-    ).joinToString(" · ")
-}
-
-/** A planned outing says first where it stands: planned or under way, and what the relative was told. */
-@Composable
-internal fun FollowStatusCard(state: OutingPlanUiState, timeFormatter: DateTimeFormatter, onNotify: () -> Unit) {
-    val saved = state.savedOuting ?: return
-    val colors = LocalDcColors.current
-    val locale = LocalLocale.current.platformLocale
-    val alert = state.alertAt?.let { timeOfOuting(it, state.choices.date, locale) }.orEmpty()
-    DcCard(
-        modifier = Modifier.fillMaxWidth().testTag(TestTags.OUTING_STATUS),
-        variant = if (state.alertChangedSinceInformed) DcCardVariant.Warning else DcCardVariant.Condition,
-        contentPadding = 14.dp,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Icon(
-                when {
-                    state.alertChangedSinceInformed -> Icons.Default.WarningAmber
-                    state.stage == OutingStage.UNDERWAY -> Icons.Default.Hiking
-                    else -> Icons.Default.CheckCircle
-                },
-                contentDescription = null,
-                tint = if (state.alertChangedSinceInformed) colors.warning else MaterialTheme.colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (state.stage == OutingStage.UNDERWAY) {
-                    val back = state.expectedBack?.toLocalTime()?.format(timeFormatter).orEmpty()
-                    Text(
-                        stringResource(R.string.outing_status_underway, back),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(stringResource(R.string.outing_alert_time, alert), style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text(
-                        stringResource(R.string.outing_status_tracked, alert),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                val informedAt = saved.informedAlertAt
-                when {
-                    state.alertChangedSinceInformed && informedAt != null -> {
-                        val told = timeOfOuting(
-                            LocalDateTime.ofInstant(informedAt, state.zone),
-                            state.choices.date,
-                            locale,
-                        )
-                        Text(stringResource(R.string.outing_status_alert_changed, told, alert), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = onNotify) { Text(stringResource(R.string.outing_alert_changed_action)) }
-                    }
-
-                    saved.relativeInformed -> Text(
-                        stringResource(R.string.outing_status_relative_informed),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-
-                    else -> Text(
-                        stringResource(R.string.outing_status_relative_not_informed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                    )
-                }
-            }
         }
     }
 }
@@ -352,17 +174,25 @@ internal fun PlanBottomBar(
                     }
 
                     OutingStage.UNDERWAY -> {
-                        Button(onClick = onEnd, modifier = Modifier.weight(1f).testTag(TestTags.OUTING_END_BUTTON)) {
+                        // Narrow paddings and a second line: whole beside two other buttons, with large text too.
+                        Button(
+                            onClick = onEnd,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).testTag(TestTags.OUTING_END_BUTTON),
+                        ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null)
                             Text(
                                 stringResource(R.string.outing_end_action),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(start = 8.dp),
                             )
                         }
                         Box {
-                            OutlinedButton(onClick = { delayMenu = true }, modifier = Modifier.testTag(TestTags.OUTING_DELAY_BUTTON)) {
+                            OutlinedButton(
+                                onClick = { delayMenu = true },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag(TestTags.OUTING_DELAY_BUTTON),
+                            ) {
                                 Text(stringResource(R.string.outing_delay_short), maxLines = 1)
                             }
                             DcDropdownMenu(expanded = delayMenu, onDismissRequest = { delayMenu = false }) {

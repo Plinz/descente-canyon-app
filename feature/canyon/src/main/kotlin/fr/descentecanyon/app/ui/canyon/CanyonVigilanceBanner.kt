@@ -32,6 +32,7 @@ import fr.descentecanyon.app.domain.model.VigilancePhenomenon
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.components.color
 import fr.descentecanyon.app.ui.components.onColor
+import fr.descentecanyon.app.ui.components.rememberNow
 import fr.descentecanyon.app.ui.components.vigilanceHours
 import fr.descentecanyon.app.ui.components.vigilanceIssuedAt
 import fr.descentecanyon.app.ui.components.vigilanceLabel
