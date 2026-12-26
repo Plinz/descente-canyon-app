@@ -935,14 +935,16 @@ tous les cas. Abaisser aussi le seuil du niveau donne les mêmes détections et 
 
 | Alerte dès | J0 repérés | J0 alertes justes | Jours en alerte | Gagnés | Fausses en plus | J+1 repérés / justes | J+3 repérés / justes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| servi (0,30 ; J+1 0,33 ; J+3 0,27) | 67,8 % | 58,4 % | 13,6 % | | | 66,2 / 55,6 % | 66,2 / 51,8 % |
+| avant (0,30 ; J+1 0,33 ; J+3 0,27) | 67,8 % | 58,4 % | 13,6 % | | | 66,2 / 55,6 % | 66,2 / 51,8 % |
+| **0,27 (choisi)** | 70,4 % | 55,4 % | 15,0 % | 102 | 325 | 67,8 / 53,5 % | inchangé |
 | 0,25 | 72,4 % | 53,6 % | 15,9 % | 178 | 547 | 70,0 / 51,6 % | 68,1 / 49,8 % |
 | 0,20 | 77,6 % | 49,3 % | 18,5 % | 378 | 1 212 | 75,5 / 46,8 % | 73,6 / 44,8 % |
 | 0,15 | 82,5 % | 43,9 % | 22,1 % | 566 | 2 195 | 81,0 / 41,7 % | 79,3 / 39,7 % |
 
 Intervalles à 95 % (tirage par canyon) : environ ±2 points sur chaque part à J0 ; résultat stable sur les
-trois périodes. 97 à 98 % des fausses alertes sont des CORRECT. Le choix entre ces réglages reste à faire ;
-il ne demande qu'une ligne de `thresholds.json` par modèle, sans mise à jour de l'app.
+trois périodes. 97 à 98 % des fausses alertes sont des CORRECT. Choix du
+26/12/2026 : **0,27 pour les trois modèles**, écrit par `export_app_assets.py` (`ALERT_THRESHOLD`) pour
+qu'un réentraînement le garde. Sans mise à jour de l'app.
 
 **ARPA Piemonte** (relu le 26/12/2026) : aucune courbe de tarage ni aucun débit validé de 2026
 (`scale_deflusso` s'arrête au 31/12/2025, comme les débits des 12 stations regardées sur 135). Pas de

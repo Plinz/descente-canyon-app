@@ -31,6 +31,11 @@ from label_quality import is_message_only_high_report
 from runtime_inputs import UNKNOWN, is_rain_station_key, neighbor_inputs, rain_inputs, resolve_lookup  # noqa: F401 (re-exported)
 from weather_store import WeatherStore
 
+# Probability of GROS or more from which the estimate is flagged, for every horizon: the user's choice of
+# 26/12/2026 (docs/debit-prediction-model.md, "Seuil d'alerte") rather than the best F1 of a training
+# (0.30 / 0.33 / 0.27). The level shown keeps its own thresholds.
+ALERT_THRESHOLD = 0.27
+
 OBSOLETE_ASSETS = [
     "high_risk_overlay.onnx",
     "model.onnx",
@@ -394,7 +399,9 @@ def main() -> None:
         "lookupFeatureNames": F.HISTORY_FEATURES,
         "dynamicFeatureNames": F.WEATHER_FEATURES,
     })
-    risk = summary["today"]["riskThresholds"]
+    risk, horizon_risk, later_risk = (
+        {**summary[name]["riskThresholds"], "balanced": ALERT_THRESHOLD} for name in ("today", "horizon", "later")
+    )
     write_json(output_dir / "thresholds.json", {
         "schemaVersion": 5,
         "targetMode": "six_ordinal_cumulative",
@@ -408,14 +415,14 @@ def main() -> None:
         "horizonModel": {
             "modelAsset": "model_horizon.trees",
             "network": {"asset": "model_horizon.mlp", "weight": NN.WEIGHT},
-            "policies": {name: {"highThreshold": value} for name, value in summary["horizon"]["riskThresholds"].items()},
+            "policies": {name: {"highThreshold": value} for name, value in horizon_risk.items()},
             "cumulativeThresholds": [round(v, 4) for v in summary["horizon"]["thresholds"]],
         },
         # J+3 / J+4 model, trained with information three and four days old.
         "laterModel": {
             "modelAsset": "model_later.trees",
             "network": {"asset": "model_later.mlp", "weight": NN.WEIGHT},
-            "policies": {name: {"highThreshold": value} for name, value in summary["later"]["riskThresholds"].items()},
+            "policies": {name: {"highThreshold": value} for name, value in later_risk.items()},
             "cumulativeThresholds": [round(v, 4) for v in summary["later"]["thresholds"]],
         },
     })
@@ -437,8 +444,8 @@ def main() -> None:
         "weatherSources": {"history": "Open-Meteo archive, models=era5", "recentAndForecast": "Open-Meteo forecast, models=ecmwf_ifs025"},
         "decision": {
             "today": {"cumulativeThresholds": summary["today"]["thresholds"], "riskThresholds": risk},
-            "horizon": {"cumulativeThresholds": summary["horizon"]["thresholds"], "riskThresholds": summary["horizon"]["riskThresholds"]},
-            "later": {"cumulativeThresholds": summary["later"]["thresholds"], "riskThresholds": summary["later"]["riskThresholds"]},
+            "horizon": {"cumulativeThresholds": summary["horizon"]["thresholds"], "riskThresholds": horizon_risk},
+            "later": {"cumulativeThresholds": summary["later"]["thresholds"], "riskThresholds": later_risk},
         },
         "realtimeSources": {
             "neighbourReports": "descente-canyon.com 'derniers débits' day grid, canyons within 30 km",

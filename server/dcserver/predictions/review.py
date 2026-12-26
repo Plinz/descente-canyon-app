@@ -31,7 +31,7 @@ CASE_DAYS = 90
 MAX_CASES = 60
 Z95 = 1.96
 CALIBRATION_EDGES = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0)
-THRESHOLDS = (0.30, 0.25, 0.20, 0.15, 0.10)
+THRESHOLDS = (0.30, 0.27, 0.25, 0.20, 0.15, 0.10)
 MISSING = -9999.0
 # What the estimate read, told with each missed high flow and false alert.
 CASE_FEATURES = {
