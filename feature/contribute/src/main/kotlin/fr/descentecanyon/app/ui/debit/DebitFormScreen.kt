@@ -1,26 +1,17 @@
 package fr.descentecanyon.app.ui.debit
 
 import android.widget.Toast
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,7 +40,10 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -214,20 +208,11 @@ private fun DebitFormBody(
     modifier: Modifier = Modifier,
 ) {
     val spacing = LocalDcSpacing.current
-    val type = remember { BringIntoViewRequester() }
-    val level = remember { BringIntoViewRequester() }
-    val identity = remember { BringIntoViewRequester() }
+    val positions = remember { DebitFormField.entries.associateWith { BringIntoViewRequester() } }
+    // Something missing: the form goes to the first of them, which says it is required.
     LaunchedEffect(uiState.refusedCount) {
-        if (uiState.refusedCount == 0) return@LaunchedEffect
-        when (uiState.missingField) {
-            DebitFormField.TYPE -> type
-            DebitFormField.LEVEL -> level
-            DebitFormField.IDENTITY -> identity
-            null -> null
-        }?.bringIntoView()
+        if (uiState.refusedCount > 0) uiState.missingFields.firstOrNull()?.let { positions.getValue(it).bringIntoView() }
     }
-    val hasDetails = uiState.waterTemperature != null || uiState.airTemperature != null
-    var showDetails by rememberSaveable { mutableStateOf(hasDetails) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -245,37 +230,35 @@ private fun DebitFormBody(
 
         ObservationTypeSection(
             selected = uiState.observationType,
+            error = uiState.errorOf(DebitFormField.TYPE)?.asString(),
             onSelected = viewModel::onObservationTypeChanged,
-            modifier = Modifier.bringIntoViewRequester(type),
+            modifier = Modifier.bringIntoViewRequester(positions.getValue(DebitFormField.TYPE)),
         )
 
-        Box(modifier = Modifier.bringIntoViewRequester(level)) {
-            DebitLevelSection(selected = uiState.debitLevel, onSelected = viewModel::onDebitLevelChanged)
-        }
+        DebitLevelSection(
+            selected = uiState.debitLevel,
+            error = uiState.errorOf(DebitFormField.LEVEL)?.asString(),
+            onSelected = viewModel::onDebitLevelChanged,
+            modifier = Modifier.bringIntoViewRequester(positions.getValue(DebitFormField.LEVEL)),
+        )
+
+        TemperatureScales(
+            water = uiState.waterTemperature,
+            air = uiState.airTemperature,
+            onWaterChanged = viewModel::onWaterTemperatureChanged,
+            onAirChanged = viewModel::onAirTemperatureChanged,
+        )
 
         CommentField(uiState.comment, viewModel::onCommentChanged)
 
-        if (showDetails) {
-            WaterTemperatureSection(selected = uiState.waterTemperature, onSelected = viewModel::onWaterTemperatureChanged)
-            AirTemperatureSection(selected = uiState.airTemperature, onSelected = viewModel::onAirTemperatureChanged)
-            if (uiState.isConnected) {
-                OutlinedTextField(
-                    value = uiState.personalComment,
-                    onValueChange = viewModel::onPersonalCommentChanged,
-                    label = { Text(stringResource(R.string.debit_personal_comment)) },
-                    supportingText = { Text(stringResource(R.string.debit_personal_comment_help)) },
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_PERSONAL_COMMENT_FIELD),
-                    minLines = 3,
-                )
-            }
-        } else {
-            TextButton(onClick = { showDetails = true }) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(R.string.debit_add_temperatures),
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
+        if (uiState.isConnected) {
+            OutlinedTextField(
+                value = uiState.personalComment,
+                onValueChange = viewModel::onPersonalCommentChanged,
+                label = { Text(stringResource(R.string.debit_personal_comment)) },
+                supportingText = { Text(stringResource(R.string.debit_personal_comment_help)) },
+                modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_PERSONAL_COMMENT_FIELD),
+            )
         }
 
         // What was seen comes first; who publishes it last, folded once it is known.
@@ -284,7 +267,7 @@ private fun DebitFormBody(
             onLoginClick = onLoginClick,
             onNameChanged = viewModel::onObserverNameChanged,
             onEmailChanged = viewModel::onObserverEmailChanged,
-            modifier = Modifier.bringIntoViewRequester(identity),
+            positions = positions,
         )
     }
 }
@@ -301,12 +284,22 @@ private fun CommentField(value: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun DebitFormHeader(uiState: DebitFormUiState, onOpenPendingDebits: () -> Unit) {
-    uiState.canyonName?.let { name ->
-        Column {
+    Column {
+        uiState.canyonName?.let { name ->
             Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            uiState.canyonPlace?.takeIf { it.isNotBlank() }?.let { place ->
-                Text(text = place, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = uiState.canyonPlace.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.form_required_legend),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 
@@ -355,6 +348,13 @@ private fun DebitConfirmationDialog(state: DebitFormUiState, onConfirm: () -> Un
                             fontWeight = FontWeight.Bold,
                             color = debitLevelColor(level),
                         )
+                    }
+                    // Set by a slide of the finger: read again like the rest.
+                    waterTemperatureLabel(state.waterTemperature)?.let {
+                        Text(stringResource(R.string.debit_confirm_temperature, stringResource(R.string.debit_temperature_water_label), it))
+                    }
+                    airTemperatureLabel(state.airTemperature)?.let {
+                        Text(stringResource(R.string.debit_confirm_temperature, stringResource(R.string.debit_temperature_air_label), it))
                     }
                     state.comment.trim().takeIf { it.isNotEmpty() }?.let {
                         Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)

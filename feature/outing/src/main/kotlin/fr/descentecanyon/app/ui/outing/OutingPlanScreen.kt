@@ -341,7 +341,11 @@ private fun PlanActionBar(
                         message = resources.getString(R.string.outing_back_report_prompt),
                         actionLabel = resources.getString(R.string.outing_report_action),
                     )
-                    if (result == SnackbarResult.ActionPerformed) latestState.canyon?.canyon?.id?.let { onReportFlow(it, latestState.choices.date) }
+                    if (result ==
+                        SnackbarResult.ActionPerformed
+                    ) {
+                        latestState.canyon?.canyon?.id?.let { onReportFlow(it, latestState.choices.date) }
+                    }
                 }
             }
         },

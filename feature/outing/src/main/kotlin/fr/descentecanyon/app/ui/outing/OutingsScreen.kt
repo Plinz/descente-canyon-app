@@ -344,7 +344,6 @@ private fun OutingsMenu(onManagePlaces: () -> Unit, onOpenOutingSettings: () -> 
     }
 }
 
-/** The logbook in short: how many outings and canyons, the last ones, the way to all of it and its figures. */
 /** The outings of the last days whose flow is not reported yet: the site and the estimates live on it. */
 @Composable
 private fun AwaitingReportCard(outings: List<AwaitingReport>, onReport: (AwaitingReport) -> Unit, onNotDone: (Long) -> Unit) {
@@ -366,13 +365,16 @@ private fun AwaitingReportCard(outings: List<AwaitingReport>, onReport: (Awaitin
                         color = colors.textSecondary,
                     )
                 }
-                outing.outingId?.let { id -> TextButton(onClick = { onNotDone(id) }) { Text(stringResource(R.string.awaiting_report_not_done)) } }
+                outing.outingId?.let { id ->
+                    TextButton(onClick = { onNotDone(id) }) { Text(stringResource(R.string.awaiting_report_not_done)) }
+                }
                 Button(onClick = { onReport(outing) }) { Text(stringResource(R.string.outing_report_action)) }
             }
         }
     }
 }
 
+/** The logbook in short: how many outings and canyons, the last ones, the way to all of it and its figures. */
 @Composable
 private fun LogbookSummary(state: OutingsUiState, onOpenLogbook: () -> Unit, onOpenFigures: () -> Unit) {
     val colors = LocalDcColors.current

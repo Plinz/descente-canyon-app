@@ -13,6 +13,8 @@ object TestTags {
     const val DETAIL_REPORT_DEBIT_BUTTON = "detail_report_debit_button"
     const val DETAIL_RATE_INTEREST_BUTTON = "detail_rate_interest_button"
     const val FAVORITES_LIST = "favorites_list"
+    const val DEBIT_WATER_SCALE = "debit_water_scale"
+    const val DEBIT_AIR_SCALE = "debit_air_scale"
     const val DEBIT_OBSERVER_NAME_FIELD = "debit_observer_name_field"
     const val DEBIT_OBSERVER_EMAIL_FIELD = "debit_observer_email_field"
     const val DEBIT_OBSERVATION_DATE_FIELD = "debit_observation_date_field"

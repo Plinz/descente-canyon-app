@@ -35,7 +35,7 @@ class OfflineDebitSyncE2ETest : BaseE2eTest() {
 
         // What was seen first, who publishes it last.
         waitForTag(TestTags.DEBIT_OBSERVER_NAME_FIELD)
-        composeRule.onNodeWithText(string(R.string.debit_type_descended), useUnmergedTree = true)
+        composeRule.onNodeWithText(string(R.string.debit_type_descended_short), useUnmergedTree = true)
             .performScrollTo()
             .performClick()
         composeRule.onNodeWithText(string(R.string.debit_level_correct), useUnmergedTree = true)

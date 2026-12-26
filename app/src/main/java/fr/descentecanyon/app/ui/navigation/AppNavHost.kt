@@ -361,7 +361,12 @@ private fun AppNavGraph(navController: NavHostController, topLevelContentPadding
                 onBackClick = dropUnlessResumed { navController.popBackStack() },
                 onOpenEmergency = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.Emergency(canyonId)) },
                 onReportFlow = { canyonId, date ->
-                    if (!AppCanyons.isAppCanyon(canyonId)) navController.navigateSingleTop(Screen.DebitForm(canyonId, date = date.toString()))
+                    if (!AppCanyons.isAppCanyon(
+                            canyonId,
+                        )
+                    ) {
+                        navController.navigateSingleTop(Screen.DebitForm(canyonId, date = date.toString()))
+                    }
                 },
                 // Over the plan, even when it was opened from that page: back is the plan as it was left.
                 onOpenCanyon = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.CanyonDetail(canyonId)) },

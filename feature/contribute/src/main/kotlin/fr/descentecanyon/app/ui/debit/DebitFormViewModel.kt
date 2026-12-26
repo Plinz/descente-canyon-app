@@ -33,8 +33,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the report still lacks: the form goes to it. */
-enum class DebitFormField { TYPE, LEVEL, IDENTITY }
+/** The fields a report cannot go without, in the order of the form (the day always has a value). */
+enum class DebitFormField { TYPE, LEVEL, NAME, EMAIL }
 
 data class DebitFormUiState(
     val canyonId: Int = 0,
@@ -63,13 +63,31 @@ data class DebitFormUiState(
     /** The report is complete: the person reads it one last time before it is published. */
     val isConfirming: Boolean = false,
     val error: UiText? = null,
-    /** Where [error] is to be put right, and how many times the send was asked with something missing. */
-    val missingField: DebitFormField? = null,
+    /** How many times the send was asked with something missing: from then on each missing field says so. */
     val refusedCount: Int = 0,
     val transientMessage: UiText? = null,
     val lastSubmissionStatus: DebitSubmissionStatus? = null,
     val loginRequiredMessage: UiText? = null,
-)
+) {
+    /** What is still to fill in, the first one first. */
+    val missingFields: List<DebitFormField>
+        get() = buildList {
+            if (observationType == null) add(DebitFormField.TYPE)
+            if (debitLevel == null) add(DebitFormField.LEVEL)
+            if (observerName.isBlank()) add(DebitFormField.NAME)
+            // Checked now: a report stored offline would only be refused by the site later.
+            if (!isConnected && !observerEmail.trim().matches(PLAUSIBLE_EMAIL)) add(DebitFormField.EMAIL)
+        }
+
+    /** The error shown at [field], once the send was asked. */
+    fun errorOf(field: DebitFormField): UiText? = when {
+        refusedCount == 0 || field !in missingFields -> null
+        field == DebitFormField.EMAIL && observerEmail.isNotBlank() -> UiText.res(R.string.debit_observer_email_invalid)
+        else -> UiText.res(R.string.field_required)
+    }
+}
+
+private val PLAUSIBLE_EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
 
 @HiltViewModel
 class DebitFormViewModel @Inject constructor(
@@ -207,8 +225,8 @@ class DebitFormViewModel @Inject constructor(
     fun requestSubmit() {
         val state = _uiState.value
         if (state.isSubmitting) return
-        validate(state)?.let { error ->
-            _uiState.update { it.copy(error = error, missingField = missingField(state), refusedCount = it.refusedCount + 1) }
+        if (state.missingFields.isNotEmpty()) {
+            _uiState.update { it.copy(error = null, refusedCount = it.refusedCount + 1) }
             return
         }
         _uiState.update { it.copy(isConfirming = true, error = null) }
@@ -223,8 +241,8 @@ class DebitFormViewModel @Inject constructor(
         // A second tap while the report is being sent would send it twice.
         if (state.isSubmitting || !state.isConfirming) return
         // The form can change nothing between the reading and the confirmation, but check once more.
-        validate(state)?.let { error ->
-            _uiState.update { it.copy(isConfirming = false, error = error) }
+        if (state.missingFields.isNotEmpty()) {
+            _uiState.update { it.copy(isConfirming = false, refusedCount = it.refusedCount + 1) }
             return
         }
         val observerName = state.observerName.trim()
@@ -280,32 +298,6 @@ class DebitFormViewModel @Inject constructor(
                     }
                 },
             )
-        }
-    }
-
-    /** Where [validate] found something missing: what was seen first, in the order of the form. */
-    private fun missingField(state: DebitFormUiState): DebitFormField = when {
-        state.observationType == null -> DebitFormField.TYPE
-        state.debitLevel == null -> DebitFormField.LEVEL
-        else -> DebitFormField.IDENTITY
-    }
-
-    /** What keeps the report from being sent, or null when it is complete. */
-    private fun validate(state: DebitFormUiState): UiText? {
-        val observerEmail = state.observerEmail.trim().takeIf { it.isNotBlank() }
-        return when {
-            state.observationType == null -> UiText.res(R.string.debit_observation_type_required)
-
-            state.debitLevel == null -> UiText.res(R.string.debit_level_required)
-
-            state.observerName.isBlank() -> UiText.res(R.string.debit_observer_name_required)
-
-            !state.isConnected && observerEmail == null -> UiText.res(R.string.debit_observer_email_required_offline)
-
-            // Caught now: a report stored offline would only be refused by the site later.
-            !state.isConnected && observerEmail?.matches(PLAUSIBLE_EMAIL) != true -> UiText.res(R.string.debit_observer_email_invalid)
-
-            else -> null
         }
     }
 
@@ -367,7 +359,5 @@ class DebitFormViewModel @Inject constructor(
             comment = get<String>(FORM_COMMENT) ?: initial.comment,
             personalComment = get<String>(FORM_PERSONAL_COMMENT) ?: initial.personalComment,
         )
-
-        val PLAUSIBLE_EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
     }
 }

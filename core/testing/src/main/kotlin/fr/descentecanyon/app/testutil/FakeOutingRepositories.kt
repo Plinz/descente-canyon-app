@@ -33,6 +33,11 @@ class FakeOutingRepository : OutingRepository {
 
     override fun observeAll(): Flow<List<PlannedOuting>> = outings
 
+    /** The outings put here, as if their latest return were past. */
+    val unconfirmed = MutableStateFlow<List<PlannedOuting>>(emptyList())
+
+    override fun observeUnconfirmed(): Flow<List<PlannedOuting>> = unconfirmed
+
     override suspend fun get(id: Long): PlannedOuting? = outings.value.firstOrNull { it.id == id }
 
     override suspend fun save(outing: PlannedOuting): Long {
