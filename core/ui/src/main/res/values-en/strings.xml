@@ -830,6 +830,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="outing_alert_time">Alert at %1$s</string>
     <string name="outing_share_action">Send to a relative</string>
     <string name="outing_saved">Outing confirmed: emergency access during the outing, reminder around %1$s.</string>
+    <string name="outing_end_short">I\'m back</string>
     <string name="outing_end_action">I\'m back</string>
     <string name="outing_emergency_action">Emergency</string>
     <string name="outing_back_report_prompt">Welcome back! Report the flow you saw?</string>
@@ -2123,6 +2124,8 @@ Search for a canyon and add it to your favorites.</string>
     <string name="outing_flow_estimate_label">Estimated flow</string>
     <string name="outing_flow_report_label">Last flow</string>
     <string name="outing_flow_no_report">no flow reported</string>
+    <string name="outing_flow_of">%1$s: %2$s</string>
+    <string name="outing_fact_of">%1$s · %2$s</string>
     <string name="outing_flow_unknown">Unknown</string>
     <string name="outing_weather_dry">%1$s, no rain</string>
     <string name="outing_weather_missing">no forecast</string>

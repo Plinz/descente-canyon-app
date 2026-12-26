@@ -845,6 +845,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="outing_alert_time">Alerte à %1$s</string>
     <string name="outing_share_action">Envoyer à un proche</string>
     <string name="outing_saved">Sortie confirmée : accès aux secours pendant la sortie, rappel vers %1$s.</string>
+    <string name="outing_end_short">De retour</string>
     <string name="outing_end_action">Je suis de retour</string>
     <string name="outing_emergency_action">Urgence</string>
     <string name="outing_back_report_prompt">Bon retour ! Signaler le débit observé ?</string>
@@ -2173,6 +2174,8 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="outing_flow_estimate_label">Débit estimé</string>
     <string name="outing_flow_report_label">Dernier débit</string>
     <string name="outing_flow_no_report">aucun débit signalé</string>
+    <string name="outing_flow_of">%1$s : %2$s</string>
+    <string name="outing_fact_of">%1$s · %2$s</string>
     <string name="outing_flow_unknown">Inconnu</string>
     <string name="outing_weather_dry">%1$s, sans pluie</string>
     <string name="outing_weather_missing">pas de prévision</string>

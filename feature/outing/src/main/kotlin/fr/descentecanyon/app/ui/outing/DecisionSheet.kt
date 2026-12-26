@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.domain.model.CanyonDetail
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.domain.usecase.EasierCanyon
@@ -189,31 +190,32 @@ private fun KnownFacts(state: OutingPlanUiState) {
     }
 }
 
-/** The flow estimated, with the time of the estimate, then the last one reported, with its day. */
+/** The flow of each canyon of the day: estimated, with the time of the estimate, then the last one reported on the first canyon. */
 @Composable
 internal fun FlowSignal(state: OutingPlanUiState) {
+    val chained = state.nextCanyons.isNotEmpty()
+    val names = canyonNames(state)
+    val dated = state.estimateAt?.let { stringResource(R.string.outing_estimate_at, dateTimeText(it, state)) }
     val report = state.lastReport?.let {
         stringResource(R.string.outing_conditions_last_report, debitLevelLabel(it.niveau), relativeDayPhrase(it.date, state.today))
     }
-    val estimate = flowEstimateLabel(state)
-    if (estimate != null) {
+    (listOf(state.estimate) + state.nextCanyons.map { it.estimate }).forEachIndexed { index, estimate ->
+        val label = flowEstimateLabel(estimate)
+        val more = report.takeIf { index == 0 }
+        val text = if (label == null && more != null) more else estimateText(label)
         Fact(
             Icons.Default.WaterDrop,
-            stringResource(R.string.outing_conditions_estimate, estimate),
-            state.estimateAt?.let { stringResource(R.string.outing_estimate_at, dateTimeText(it, state)) },
-            more = report,
-        )
-    } else {
-        Fact(
-            Icons.Default.WaterDrop,
-            report ?: stringResource(
-                R.string.outing_conditions_estimate,
-                stringResource(R.string.outing_flow_unknown).replaceFirstChar { it.lowercase() },
-            ),
-            null,
+            if (chained) stringResource(R.string.outing_fact_of, names[index], text) else text,
+            dated.takeIf { label != null },
+            more = more.takeIf { label != null },
         )
     }
 }
+
+/** "Débit estimé : Correct", or unknown. */
+@Composable
+private fun estimateText(label: String?): String =
+    stringResource(R.string.outing_conditions_estimate, label ?: stringResource(R.string.outing_flow_unknown).lowercase())
 
 /** Something the app knows: in a line, with when it was known, and [more] on the same subject. */
 @Composable
@@ -245,9 +247,14 @@ internal fun dateTimeText(instant: Instant, state: OutingPlanUiState): String = 
 @Composable
 private fun doubtFact(doubt: DecisionDoubt, state: OutingPlanUiState): String? {
     val timeFormatter = rememberTimeFormatter()
+    val chained = state.nextCanyons.isNotEmpty()
+    val sheets = canyonSheets(state)
     return when (doubt) {
         DecisionDoubt.LEVEL -> listOfNotNull(
-            state.canyon?.canyon?.cotation?.takeIf { it.isNotBlank() },
+            // Of every canyon of the day: the second may be the hardest.
+            sheets.mapNotNull { (name, sheet) ->
+                sheet?.canyon?.cotation?.takeIf { it.isNotBlank() }?.let { if (chained) "$name $it" else it }
+            }.joinToString(" + ").ifEmpty { null },
             state.schedule?.longestOnFoot?.let { stringResource(R.string.decision_level_fact, formatDuration(it)) },
             pluralStringResource(R.plurals.outing_group_size, state.choices.groupSize, state.choices.groupSize),
         ).joinToString(" · ")
@@ -256,7 +263,8 @@ private fun doubtFact(doubt: DecisionDoubt, state: OutingPlanUiState): String? {
 
         DecisionDoubt.HARD_TO_GIVE_UP -> stringResource(R.string.decision_give_up_hard_fact)
 
-        DecisionDoubt.HIGH_WATER -> flowEstimateLabel(state)?.let { stringResource(R.string.outing_conditions_estimate, it) }
+        // Just above, by canyon, when there are several.
+        DecisionDoubt.HIGH_WATER -> flowEstimateLabel(state.estimate)?.takeUnless { chained }?.let { estimateText(it) }
 
         DecisionDoubt.PEOPLE -> stringResource(R.string.decision_people_fact)
 
@@ -274,11 +282,28 @@ private fun doubtFact(doubt: DecisionDoubt, state: OutingPlanUiState): String? {
     }
 }
 
-/** What the sheet says of the engagement and the escape routes. */
+/** What the sheet of each canyon says of its engagement and escape routes; null when none does. */
 @Composable
-private fun sheetEscapes(state: OutingPlanUiState): String? = state.canyon?.engagement?.replace(WHITESPACE, " ")?.trim()
-    ?.takeIf { it.isNotEmpty() }
-    ?.let { stringResource(R.string.decision_exits_sheet, it) }
+private fun sheetEscapes(state: OutingPlanUiState): String? {
+    val chained = state.nextCanyons.isNotEmpty()
+    val texts = canyonSheets(state).map { (name, sheet) -> name to sheet?.engagement?.replace(WHITESPACE, " ")?.trim().orEmpty() }
+    if (texts.all { (_, text) -> text.isEmpty() }) return null
+    val said = texts.map { (name, text) ->
+        val escapes = if (text.isEmpty()) {
+            stringResource(
+                R.string.decision_exits_unknown,
+            )
+        } else {
+            stringResource(R.string.decision_exits_sheet, text)
+        }
+        if (chained) stringResource(R.string.outing_fact_of, name, escapes) else escapes
+    }
+    return said.joinToString("\n")
+}
+
+/** Each canyon of the day in its order, with its sheet once read. */
+private fun canyonSheets(state: OutingPlanUiState): List<Pair<String, CanyonDetail?>> =
+    canyonNames(state).zip(listOf(state.canyon) + state.nextCanyons.map { it.detail })
 
 /** One doubt, large enough for wet hands: touched it stays marked and says what to do, touched again it goes. */
 @Composable
@@ -372,7 +397,9 @@ private fun EmergencyButton(onClick: () -> Unit) {
 private fun EasierCanyons(state: OutingPlanUiState, onOpenCanyon: (Int) -> Unit, viewModel: EasierCanyonsViewModel = hiltViewModel()) {
     val canyonId = state.canyon?.canyon?.id
     LaunchedEffect(canyonId, state.choices.date) { canyonId?.let { viewModel.load(it, state.choices.date) } }
-    val canyons = viewModel.canyons.collectAsStateWithLifecycle().value ?: return
+    val around = viewModel.canyons.collectAsStateWithLifecycle().value ?: return
+    // Not the other canyon of the day.
+    val canyons = around.filter { easier -> state.nextCanyons.none { it.canyon.canyonId == easier.canyon.summary.id } }
     val colors = LocalDcColors.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag(TestTags.DECISION_EASIER)) {
         Text(
@@ -428,5 +455,5 @@ private fun EasierCanyonCard(easier: EasierCanyon, onClick: () -> Unit) {
 }
 
 private val WHITESPACE = Regex("\\s+")
-private const val FACT_LINES = 2
-private const val FACT_LINES_TOUCHED = 6
+private const val FACT_LINES = 3
+private const val FACT_LINES_TOUCHED = 10

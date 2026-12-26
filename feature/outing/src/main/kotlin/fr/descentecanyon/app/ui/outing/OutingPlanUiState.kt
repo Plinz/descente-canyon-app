@@ -45,6 +45,8 @@ data class NextCanyonState(
     val drive: DriveTime? = null,
     /** What the topos say of going from the canyon before to this one, when reviewed. */
     val chain: CanyonChain? = null,
+    /** The flow estimated for the day of the outing. */
+    val estimate: DailyDebitPrediction? = null,
 )
 
 /**

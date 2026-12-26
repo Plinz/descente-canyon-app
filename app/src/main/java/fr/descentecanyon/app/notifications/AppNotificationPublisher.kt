@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -120,7 +121,8 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
             .setContentIntent(emergency)
             .addAction(emergencyAction(emergency))
             .addAction(outingDecisionAction(outing))
-            .addAction(outingBackAction(outing))
+            // Third of three: the short label, else it is cut with large text.
+            .addAction(outingBackAction(outing, R.string.outing_end_short))
             .build()
         notifySafely(outingNotificationId(OUTING_ONGOING_NOTIFICATION_BASE, outing.id), notification)
         return true
@@ -683,7 +685,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
     }
 
     /** "I'm back": ends the outing and opens the flow report form. */
-    private fun outingBackAction(outing: PlannedOuting): NotificationCompat.Action {
+    private fun outingBackAction(outing: PlannedOuting, @StringRes label: Int = R.string.outing_end_action): NotificationCompat.Action {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putLaunchTarget(AppLaunchTarget.OutingBack(outing.id, outing.canyonId))
@@ -695,7 +697,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         )
         return NotificationCompat.Action.Builder(
             fr.descentecanyon.app.R.drawable.ic_launcher_foreground,
-            context.getString(R.string.outing_end_action),
+            context.getString(label),
             pendingIntent,
         ).build()
     }

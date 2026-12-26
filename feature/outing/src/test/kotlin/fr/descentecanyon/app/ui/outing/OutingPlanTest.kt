@@ -14,6 +14,7 @@ import fr.descentecanyon.app.domain.model.CanyonSearchItem
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonWeather
 import fr.descentecanyon.app.domain.model.CotationRating
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DailyWeather
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Debit
@@ -39,6 +40,7 @@ import fr.descentecanyon.app.domain.model.OutingPhase
 import fr.descentecanyon.app.domain.model.OutingSettings
 import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
+import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.PublishedShare
 import fr.descentecanyon.app.domain.model.ReceivedShare
 import fr.descentecanyon.app.domain.model.SeasonCheck
@@ -465,6 +467,8 @@ class OutingPlanTest {
 
         viewModel.addCanyon(candidate)
         advanceUntilIdle()
+        // The flow of the day is the one of each canyon.
+        assertEquals(NiveauDebit.GROS, viewModel.uiState.value.nextCanyons.single().estimate?.ordinalLevel)
         val state = viewModel.uiState.value
         assertEquals("Riolan + Riolan aval", state.title)
         assertEquals(CanyonLink.ON_FOOT, state.nextCanyons.single().canyon.link)
@@ -860,6 +864,15 @@ class OutingPlanTest {
         assertEquals(18.0, online.uiState.value.dayWeather?.temperatureMaxC)
     }
 
+    private fun estimate(date: LocalDate) = DailyDebitPrediction(
+        date = date,
+        horizonDays = 1,
+        level = PredictedDebitLevel.HIGH,
+        probabilities = emptyMap(),
+        highThreshold = 0.5,
+        ordinalLevel = NiveauDebit.GROS,
+    )
+
     private fun forecast(maxC: Double) = CanyonWeather(
         target = WeatherTarget(43.95, 6.9, WeatherLocationSource.UNKNOWN),
         timezone = "Europe/Paris",
@@ -919,6 +932,9 @@ class OutingPlanTest {
         }
         val predictions = mockk<DebitPredictionRepository> {
             coEvery { getCachedPredictions(42) } returns null
+            every { observeServerEstimates(any(), any()) } answers {
+                flowOf(firstArg<List<Int>>().associateWith { estimate(secondArg()) })
+            }
             coEvery { getPredictions(any()) } returns Result.failure(AppException(AppError.DataUnavailable))
         }
         val debits = mockk<DebitRepository> {

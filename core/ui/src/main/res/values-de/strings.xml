@@ -830,6 +830,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="outing_alert_time">Alarm um %1$s</string>
     <string name="outing_share_action">An Angehörige senden</string>
     <string name="outing_saved">Tour bestätigt: Notfallzugang während der Tour, Erinnerung gegen %1$s.</string>
+    <string name="outing_end_short">Zurück</string>
     <string name="outing_end_action">Ich bin zurück</string>
     <string name="outing_emergency_action">Notfall</string>
     <string name="outing_back_report_prompt">Willkommen zurück! Den beobachteten Abfluss melden?</string>
@@ -2123,6 +2124,8 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="outing_flow_estimate_label">Geschätzter Abfluss</string>
     <string name="outing_flow_report_label">Letzter Wasserstand</string>
     <string name="outing_flow_no_report">kein Wasserstand gemeldet</string>
+    <string name="outing_flow_of">%1$s: %2$s</string>
+    <string name="outing_fact_of">%1$s · %2$s</string>
     <string name="outing_flow_unknown">Unbekannt</string>
     <string name="outing_weather_dry">%1$s, kein Regen</string>
     <string name="outing_weather_missing">keine Vorhersage</string>

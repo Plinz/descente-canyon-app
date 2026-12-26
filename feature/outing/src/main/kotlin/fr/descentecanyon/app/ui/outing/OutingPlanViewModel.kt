@@ -189,6 +189,7 @@ class OutingPlanViewModel @Inject constructor(
         viewModelScope.launch { initChoices() }
         viewModelScope.launch { followDrive() }
         viewModelScope.launch { loadNextCanyons() }
+        viewModelScope.launch { loadNextEstimates() }
         viewModelScope.launch { followVigilance() }
         viewModelScope.launch { followComputedTimes() }
         viewModelScope.launch { checkLinkUpdate() }
@@ -603,6 +604,16 @@ class OutingPlanViewModel @Inject constructor(
                 sources.update { it.copy(weather = weather ?: it.weather, isWeatherLoading = false) }
                 getCanyonDebitPredictionsUseCase(detail).onSuccess { predictions -> sources.update { it.copy(predictions = predictions) } }
             }
+        }
+    }
+
+    /** The flows of the day for the canyons added after the first one: the day is judged on each of them. */
+    private suspend fun loadNextEstimates() {
+        choices.map {
+            it?.nextCanyons.orEmpty().map(NextCanyon::canyonId) to it?.date
+        }.distinctUntilChanged().collectLatest { (ids, date) ->
+            if (ids.isEmpty() || date == null) return@collectLatest
+            getCanyonDebitPredictionsUseCase.ofDay(ids, date).collect { estimates -> sources.update { it.copy(nextEstimates = estimates) } }
         }
     }
 

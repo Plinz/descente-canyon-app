@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.descentecanyon.app.core.ui.R
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Hint
 import fr.descentecanyon.app.domain.model.NiveauDebit
@@ -124,11 +125,12 @@ internal fun PlanOverview(
                 )
             } else {
                 // The choices leave the top of the screen, not the plan.
-                if (state.nextCanyons.isNotEmpty()) {
+                val chained = state.nextCanyons.isNotEmpty()
+                if (chained || moment == OutingMoment.ARRIVAL) {
                     PlanLine(
                         icon = Icons.Default.Landscape,
-                        label = stringResource(R.string.outing_canyons_label),
-                        value = (state.nextCanyons.size + 1).toString(),
+                        label = stringResource(if (chained) R.string.outing_canyons_label else R.string.outing_canyons_add_hint),
+                        value = (state.nextCanyons.size + 1).toString().takeIf { chained },
                         onClick = { onOpen(PlanOverlay.CANYONS) },
                     )
                     LineDivider()
@@ -478,14 +480,23 @@ private fun WarningText(text: String) {
 @Composable
 private fun RowScope.FlowTile(state: OutingPlanUiState, onClick: () -> Unit) {
     val colors = LocalDcColors.current
-    val estimate = flowEstimateLabel(state)
+    val estimate = flowEstimateLabel(state.estimate)
     val report = state.lastReport
+    // Of several canyons, the first one in large, then each of the others.
+    val others = state.nextCanyons.map { next ->
+        stringResource(
+            R.string.outing_flow_of,
+            next.canyon.name,
+            flowEstimateLabel(next.estimate) ?: stringResource(R.string.outing_flow_unknown).lowercase(),
+        )
+    }
+    val chainNote = others.takeIf { it.isNotEmpty() }?.let { listOf(canyonNames(state).first()) + it }?.joinToString("\n")
     when {
         estimate != null -> PlanTile(
             label = stringResource(R.string.outing_flow_estimate_label),
             value = estimate,
             valueColor = state.estimate?.shownColorLevel()?.let { dcFlowTextColor(it) } ?: colors.textPrimary,
-            note = report?.let { "${debitLevelShortLabel(it.niveau)}, ${reportedDayPhrase(it.date, state.today)}" }
+            note = chainNote ?: report?.let { "${debitLevelShortLabel(it.niveau)}, ${reportedDayPhrase(it.date, state.today)}" }
                 ?: stringResource(R.string.outing_flow_no_report),
             onClick = onClick,
         )
@@ -494,14 +505,14 @@ private fun RowScope.FlowTile(state: OutingPlanUiState, onClick: () -> Unit) {
             label = stringResource(R.string.outing_flow_report_label),
             value = debitLevelShortLabel(report.niveau),
             valueColor = if (report.niveau == NiveauDebit.INCONNU) colors.textPrimary else dcFlowTextColor(report.niveau),
-            note = reportedDayPhrase(report.date, state.today),
+            note = chainNote ?: reportedDayPhrase(report.date, state.today),
             onClick = onClick,
         )
 
         else -> PlanTile(
             label = stringResource(R.string.outing_flow_estimate_label),
             value = stringResource(R.string.outing_flow_unknown),
-            note = stringResource(R.string.outing_flow_no_report),
+            note = chainNote ?: stringResource(R.string.outing_flow_no_report),
             onClick = onClick,
         )
     }
@@ -509,7 +520,7 @@ private fun RowScope.FlowTile(state: OutingPlanUiState, onClick: () -> Unit) {
 
 /** "Correct à gros": the flow estimated for the day of the outing. */
 @Composable
-internal fun flowEstimateLabel(state: OutingPlanUiState): String? = state.estimate?.let { estimate ->
+internal fun flowEstimateLabel(estimate: DailyDebitPrediction?): String? = estimate?.let {
     estimate.likelyRange()?.let { debitRangeLabel(it) } ?: estimate.ordinalLevel?.let { debitLevelShortLabel(it) }
 }
 
@@ -640,6 +651,9 @@ private fun TileLabel(text: String) {
             text.uppercase(),
             style = LocalDcTypography.current.metricLabel,
             color = LocalDcColors.current.textMuted,
+            // A long word ("Sonnenuntergang") gets smaller rather than cut.
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = LocalDcTypography.current.metricLabel.fontSize),
             modifier = Modifier.weight(1f),
         )
         Chevron()

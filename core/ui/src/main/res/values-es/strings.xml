@@ -845,6 +845,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="outing_alert_time">Alerta a las %1$s</string>
     <string name="outing_share_action">Enviar a un allegado</string>
     <string name="outing_saved">Salida confirmada: acceso a emergencia durante la salida, aviso hacia las %1$s.</string>
+    <string name="outing_end_short">He vuelto</string>
     <string name="outing_end_action">He vuelto</string>
     <string name="outing_emergency_action">Emergencia</string>
     <string name="outing_back_report_prompt">¡Salida terminada! ¿Señalar el caudal observado?</string>
@@ -2173,6 +2174,8 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="outing_flow_estimate_label">Caudal estimado</string>
     <string name="outing_flow_report_label">Último caudal</string>
     <string name="outing_flow_no_report">ningún caudal comunicado</string>
+    <string name="outing_flow_of">%1$s: %2$s</string>
+    <string name="outing_fact_of">%1$s · %2$s</string>
     <string name="outing_flow_unknown">Desconocido</string>
     <string name="outing_weather_dry">%1$s, sin lluvia</string>
     <string name="outing_weather_missing">sin previsión</string>

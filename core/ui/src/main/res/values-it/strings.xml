@@ -845,6 +845,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="outing_alert_time">Allerta alle %1$s</string>
     <string name="outing_share_action">Invia a una persona cara</string>
     <string name="outing_saved">Uscita confermata: accesso all\'emergenza durante l\'uscita, promemoria verso le %1$s.</string>
+    <string name="outing_end_short">Di ritorno</string>
     <string name="outing_end_action">Sono di ritorno</string>
     <string name="outing_emergency_action">Emergenza</string>
     <string name="outing_back_report_prompt">Uscita conclusa! Segnalare la portata osservata?</string>
@@ -2173,6 +2174,8 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="outing_flow_estimate_label">Portata stimata</string>
     <string name="outing_flow_report_label">Ultima portata</string>
     <string name="outing_flow_no_report">nessuna portata segnalata</string>
+    <string name="outing_flow_of">%1$s: %2$s</string>
+    <string name="outing_fact_of">%1$s · %2$s</string>
     <string name="outing_flow_unknown">Sconosciuta</string>
     <string name="outing_weather_dry">%1$s, senza pioggia</string>
     <string name="outing_weather_missing">nessuna previsione</string>
