@@ -29,10 +29,10 @@ sealed interface AppLaunchTarget {
     data class OutingInLink(val canyonId: Int, val payload: String) : AppLaunchTarget
 
     /** The flow report form of a canyon, over its page (end-of-outing reminder). */
-    data class DebitForm(val canyonId: Int) : AppLaunchTarget
+    data class DebitForm(val canyonId: Int, val date: String? = null) : AppLaunchTarget
 
     /** "I'm back" from an outing notification: the outing ends, then the flow seen is reported. */
-    data class OutingBack(val outingId: Long, val canyonId: Int) : AppLaunchTarget
+    data class OutingBack(val outingId: Long, val canyonId: Int, val date: String? = null) : AppLaunchTarget
 
     /**
      * The plan of a saved outing, to push its alert back or end it (notification before the alert), or
@@ -70,9 +70,11 @@ fun Intent.putLaunchTarget(target: AppLaunchTarget): Intent = when (target) {
 
     is AppLaunchTarget.DebitForm -> putExtra(EXTRA_LAUNCH_TARGET_KIND, TARGET_DEBIT_FORM)
         .putExtra(EXTRA_CANYON_ID, target.canyonId)
+        .putExtra(EXTRA_DATE, target.date)
 
     is AppLaunchTarget.OutingBack -> putExtra(EXTRA_LAUNCH_TARGET_KIND, TARGET_OUTING_BACK)
         .putExtra(EXTRA_CANYON_ID, target.canyonId)
+        .putExtra(EXTRA_DATE, target.date)
         .putExtra(EXTRA_OUTING_ID, target.outingId)
 
     is AppLaunchTarget.OutingPlan -> putExtra(EXTRA_LAUNCH_TARGET_KIND, TARGET_OUTING_PLAN)
@@ -108,10 +110,12 @@ fun consumeLaunchTarget(intent: Intent?, appLinks: AppLinks = AppLinks.NONE): Ap
 
         TARGET_DEBIT_FORM -> intent.getIntExtra(EXTRA_CANYON_ID, 0)
             .takeIf { it > 0 }
-            ?.let { AppLaunchTarget.DebitForm(it) }
+            ?.let { AppLaunchTarget.DebitForm(it, intent.getStringExtra(EXTRA_DATE)) }
             ?: AppLaunchTarget.None
 
-        TARGET_OUTING_BACK -> outingTarget(intent, AppLaunchTarget::OutingBack)
+        TARGET_OUTING_BACK -> outingTarget(intent) { outingId, canyonId ->
+            AppLaunchTarget.OutingBack(outingId, canyonId, intent.getStringExtra(EXTRA_DATE))
+        }
 
         TARGET_OUTING_PLAN -> outingTarget(intent) { outingId, canyonId ->
             AppLaunchTarget.OutingPlan(outingId, canyonId, openDecision = intent.getBooleanExtra(EXTRA_OPEN_DECISION, false))
@@ -127,6 +131,7 @@ fun consumeLaunchTarget(intent: Intent?, appLinks: AppLinks = AppLinks.NONE): Ap
     }
     intent.removeExtra(EXTRA_LAUNCH_TARGET_KIND)
     intent.removeExtra(EXTRA_CANYON_ID)
+    intent.removeExtra(EXTRA_DATE)
     intent.removeExtra(EXTRA_OPEN_DEBITS_TAB)
     intent.removeExtra(EXTRA_CLEAR_BACKSTACK)
     intent.removeExtra(EXTRA_SECTION)
@@ -165,6 +170,7 @@ internal fun AppLink.toLaunchTarget(): AppLaunchTarget = when (this) {
 
 private const val EXTRA_LAUNCH_TARGET_KIND = "launch_target_kind"
 private const val EXTRA_CANYON_ID = "launch_target_canyon_id"
+private const val EXTRA_DATE = "launch_target_date"
 private const val EXTRA_OPEN_DEBITS_TAB = "launch_target_open_debits_tab"
 private const val EXTRA_CLEAR_BACKSTACK = "launch_target_clear_backstack"
 private const val EXTRA_SECTION = "launch_target_section"

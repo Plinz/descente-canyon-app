@@ -53,6 +53,9 @@ class AppLaunchTargetIntentTest {
             AppLaunchTarget.OutingPlan(7, 42),
             AppLaunchTarget.OutingPlan(7, 42, openDecision = true),
             AppLaunchTarget.DebitForm(42),
+            // The day of the outing: the notification may be opened the day after.
+            AppLaunchTarget.DebitForm(42, date = "2026-12-25"),
+            AppLaunchTarget.OutingBack(7, 42, date = "2026-12-25"),
         ).forEach { target ->
             assertEquals(target, consumeLaunchTarget(Intent().putLaunchTarget(target)))
         }

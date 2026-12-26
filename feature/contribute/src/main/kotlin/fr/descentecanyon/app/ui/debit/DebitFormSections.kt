@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,16 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
-import fr.descentecanyon.app.domain.model.AirTemperature
 import fr.descentecanyon.app.domain.model.NiveauDebit
-import fr.descentecanyon.app.domain.model.WaterTemperature
+import fr.descentecanyon.app.domain.model.ObservationType
+import fr.descentecanyon.app.ui.common.asString
 import fr.descentecanyon.app.ui.components.debitLevelColor
 import fr.descentecanyon.app.ui.contribute.LoginSuggestionCard
 import fr.descentecanyon.app.ui.design.DcDatePickerDialog
@@ -48,7 +52,7 @@ internal fun DatePickerField(date: LocalDate, maxDate: LocalDate, onDateSelected
             showDatePicker = false
         }, maxDate = maxDate)
     }
-    val label = stringResource(R.string.debit_observation_date)
+    val label = requiredLabel(stringResource(R.string.debit_observation_date))
     val text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
     Box(modifier = Modifier.fillMaxWidth()) {
         // Drawn only: the transparent button above is the one node a screen reader reaches, with label and value.
@@ -70,8 +74,10 @@ internal fun DatePickerField(date: LocalDate, maxDate: LocalDate, onDateSelected
 }
 
 @Composable
-internal fun DebitLevelSection(selected: NiveauDebit?, onSelected: (NiveauDebit) -> Unit) {
+internal fun DebitLevelSection(selected: NiveauDebit?, error: String?, onSelected: (NiveauDebit) -> Unit, modifier: Modifier = Modifier) {
     DebitLevelChoiceSection(
+        modifier = modifier,
+        error = error,
         title = stringResource(R.string.debit_level_title),
         options = listOf(
             FormOption(
@@ -116,87 +122,6 @@ internal fun DebitLevelSection(selected: NiveauDebit?, onSelected: (NiveauDebit)
     )
 }
 
-@Composable
-internal fun WaterTemperatureSection(selected: WaterTemperature?, onSelected: (WaterTemperature) -> Unit) {
-    CompactChoiceSection(
-        title = stringResource(R.string.debit_water_temperature),
-        options = listOf(
-            FormOption(
-                WaterTemperature.CHAUDE,
-                stringResource(R.string.debit_water_chaude),
-                stringResource(R.string.debit_water_chaude_description),
-            ),
-            FormOption(
-                WaterTemperature.DOUCE,
-                stringResource(R.string.debit_water_douce),
-                stringResource(R.string.debit_water_douce_description),
-            ),
-            FormOption(
-                WaterTemperature.FROIDE,
-                stringResource(R.string.debit_water_froide),
-                stringResource(R.string.debit_water_froide_description),
-            ),
-            FormOption(
-                WaterTemperature.TRES_FROIDE,
-                stringResource(R.string.debit_water_tres_froide),
-                stringResource(R.string.debit_water_tres_froide_description),
-            ),
-            FormOption(
-                WaterTemperature.GLACEE,
-                stringResource(R.string.debit_water_glacee),
-                stringResource(R.string.debit_water_glacee_description),
-            ),
-            FormOption(
-                WaterTemperature.INCONNUE,
-                stringResource(R.string.debit_water_inconnue),
-                stringResource(R.string.debit_water_inconnue_description),
-            ),
-        ),
-        selected = selected,
-        onSelected = onSelected,
-    )
-}
-
-@Composable
-internal fun AirTemperatureSection(selected: AirTemperature?, onSelected: (AirTemperature) -> Unit) {
-    CompactChoiceSection(
-        title = stringResource(R.string.debit_air_temperature),
-        options = listOf(
-            FormOption(
-                AirTemperature.SUPER_CHAUD,
-                stringResource(R.string.debit_air_super_chaud),
-                stringResource(R.string.debit_air_super_chaud_description),
-            ),
-            FormOption(
-                AirTemperature.CHAUD,
-                stringResource(R.string.debit_air_chaud),
-                stringResource(R.string.debit_air_chaud_description),
-            ),
-            FormOption(
-                AirTemperature.BON,
-                stringResource(R.string.debit_air_bon),
-                stringResource(R.string.debit_air_bon_description),
-            ),
-            FormOption(
-                AirTemperature.FRISQUET,
-                stringResource(R.string.debit_air_frisquet),
-                stringResource(R.string.debit_air_frisquet_description),
-            ),
-            FormOption(
-                AirTemperature.FROID,
-                stringResource(R.string.debit_air_froid),
-                stringResource(R.string.debit_air_froid_description),
-            ),
-            FormOption(
-                AirTemperature.INCONNUE,
-                stringResource(R.string.debit_air_inconnue),
-            ),
-        ),
-        selected = selected,
-        onSelected = onSelected,
-    )
-}
-
 /**
  * Who the report is published under: the account, else a name and an e-mail. A name and e-mail
  * already used fold into one line, with a way to change them or to log in.
@@ -207,9 +132,11 @@ internal fun ObserverIdentitySection(
     onLoginClick: () -> Unit,
     onNameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
+    positions: Map<DebitFormField, BringIntoViewRequester>,
+    modifier: Modifier = Modifier,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(R.string.debit_identity_title),
             style = MaterialTheme.typography.titleSmall,
@@ -233,6 +160,8 @@ internal fun ObserverIdentitySection(
             }
 
             else -> {
+                val nameError = state.errorOf(DebitFormField.NAME)?.asString()
+                val emailError = state.errorOf(DebitFormField.EMAIL)?.asString()
                 LoginSuggestionCard(
                     title = stringResource(R.string.debit_login_prompt_title),
                     body = stringResource(R.string.debit_login_prompt_body),
@@ -241,18 +170,71 @@ internal fun ObserverIdentitySection(
                 OutlinedTextField(
                     value = state.observerName,
                     onValueChange = onNameChanged,
-                    label = { Text(stringResource(R.string.debit_observer_name)) },
-                    supportingText = { Text(stringResource(R.string.debit_observer_name_help)) },
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_OBSERVER_NAME_FIELD),
+                    label = { Text(requiredLabel(stringResource(R.string.debit_observer_name))) },
+                    isError = nameError != null,
+                    supportingText = { Text(nameError ?: stringResource(R.string.debit_observer_name_help)) },
+                    modifier = Modifier.bringIntoViewRequester(
+                        positions.getValue(DebitFormField.NAME),
+                    ).fillMaxWidth().testTag(TestTags.DEBIT_OBSERVER_NAME_FIELD),
                 )
                 OutlinedTextField(
                     value = state.observerEmail,
                     onValueChange = onEmailChanged,
-                    label = { Text(stringResource(R.string.debit_observer_email)) },
-                    supportingText = { Text(stringResource(R.string.debit_observer_email_help)) },
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_OBSERVER_EMAIL_FIELD),
+                    label = { Text(requiredLabel(stringResource(R.string.debit_observer_email))) },
+                    isError = emailError != null,
+                    supportingText = { Text(emailError ?: stringResource(R.string.debit_observer_email_help)) },
+                    modifier = Modifier.bringIntoViewRequester(
+                        positions.getValue(DebitFormField.EMAIL),
+                    ).fillMaxWidth().testTag(TestTags.DEBIT_OBSERVER_EMAIL_FIELD),
                 )
             }
         }
     }
 }
+
+/** Descended or only seen: two choices on one line, none made beforehand. */
+@Composable
+internal fun ObservationTypeSection(
+    selected: ObservationType?,
+    error: String?,
+    onSelected: (ObservationType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RequiredTitle(title = stringResource(R.string.debit_type_question), error = error)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactChoiceChip(
+                title = stringResource(R.string.debit_type_descended_short),
+                selected = selected == ObservationType.PARCOURU,
+                onClick = { onSelected(ObservationType.PARCOURU) },
+                modifier = Modifier.weight(1f),
+            )
+            CompactChoiceChip(
+                title = stringResource(R.string.debit_type_seen_short),
+                selected = selected == ObservationType.NON_PARCOURU,
+                onClick = { onSelected(ObservationType.NON_PARCOURU) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** The title of a section that must be answered, with what is wrong under it once the send was asked. */
+@Composable
+internal fun RequiredTitle(title: String, error: String?) {
+    Column {
+        Text(text = requiredLabel(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        error?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun requiredLabel(label: String): String = "$label *"

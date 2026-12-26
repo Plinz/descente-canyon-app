@@ -118,10 +118,19 @@ class OutingRepositoryImplTest {
 
     @Test
     fun `an outing long past its alert is forgotten`() = runTest {
-        val old = repository.save(outing(1, startInHours = -30))
+        val old = repository.save(outing(1, startInHours = -24 * 8))
         assertEquals(emptyList<PlannedOuting>(), repository.observeAll().first())
 
         repository.save(outing(2, startInHours = 1))
         assertNull(repository.get(old))
+    }
+
+    @Test
+    fun `an outing never confirmed waits a week for its report, apart from the outings to come`() = runTest {
+        val yesterday = repository.save(outing(1, startInHours = -30))
+        repository.save(outing(2, startInHours = 1))
+
+        assertEquals(listOf(2), repository.observeAll().first().map { it.canyonId })
+        assertEquals(listOf(yesterday), repository.observeUnconfirmed().first().map { it.id })
     }
 }

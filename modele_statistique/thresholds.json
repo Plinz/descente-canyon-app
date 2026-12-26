@@ -4,7 +4,7 @@
   "defaultPolicy": "balanced",
   "policies": {
     "balanced": {
-      "highThreshold": 0.3
+      "highThreshold": 0.27
     },
     "prudent": {
       "highThreshold": 0.62
@@ -39,7 +39,7 @@
     },
     "policies": {
       "balanced": {
-        "highThreshold": 0.33
+        "highThreshold": 0.27
       },
       "prudent": {
         "highThreshold": 0.63

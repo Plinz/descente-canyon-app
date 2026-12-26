@@ -32,11 +32,15 @@ class OutingRepositoryImpl @Inject constructor(private val dao: PlannedOutingDao
         .map { entities -> entities.map { it.toDomain() }.filterNot { it.isStale(clock.instant()) } }
         .distinctUntilChanged()
 
+    override fun observeUnconfirmed(): Flow<List<PlannedOuting>> = dao.observeAll()
+        .map { entities -> entities.map { it.toDomain() }.filter { it.latestBack.isBefore(clock.instant()) } }
+        .distinctUntilChanged()
+
     override suspend fun get(id: Long): PlannedOuting? = dao.get(id)?.toDomain()
 
     override suspend fun save(outing: PlannedOuting): Long {
         // Outings long past their alert time are forgotten as new ones come.
-        dao.deleteAlertedBefore(clock.instant().minus(PlannedOuting.STALE_AFTER).toEpochMilli())
+        dao.deleteAlertedBefore(clock.instant().minus(PlannedOuting.KEPT_FOR).toEpochMilli())
         return dao.upsert(outing.toEntity())
     }
 

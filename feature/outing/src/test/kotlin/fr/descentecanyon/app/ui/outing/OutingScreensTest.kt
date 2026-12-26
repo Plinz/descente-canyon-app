@@ -34,6 +34,7 @@ import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.repository.RecentCanyonsRepository
 import fr.descentecanyon.app.domain.repository.ShareRepository
 import fr.descentecanyon.app.domain.repository.WeatherRepository
+import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
 import fr.descentecanyon.app.domain.usecase.GetPersonalPaceUseCase
 import fr.descentecanyon.app.domain.usecase.GetPlaceWeatherUseCase
 import fr.descentecanyon.app.domain.usecase.SaveStayUseCase
@@ -382,6 +383,54 @@ class OutingScreensTest {
         assertEquals(false, withoutFavorites.suggestions.value.fromFavorites)
     }
 
+    @Test
+    fun `an outing past and never confirmed is offered for its flow, then logged or forgotten`() = runTest {
+        val outings = FakeOutingRepository()
+        val today = LocalDate.now(clock)
+        val yesterday = clock.instant().minus(Duration.ofDays(1))
+        fun past(canyonId: Int, name: String) = PlannedOuting(
+            canyonId = canyonId,
+            canyonName = name,
+            start = yesterday,
+            expectedBack = yesterday,
+            alertAt = yesterday,
+            latestBack = yesterday,
+        )
+        val done = outings.save(past(60, "Fait"))
+        val cancelled = outings.save(past(61, "Annulé"))
+        outings.unconfirmed.value = outings.outings.value
+        val recorded = mutableListOf<LogbookEntry>()
+        val logbookRepository = mockk<LogbookRepository> {
+            every { observeAll() } returns
+                flowOf(
+                    listOf(
+                        LogbookEntry(canyonId = 62, canyonName = "Noté", date = today.minusDays(2)),
+                        LogbookEntry(canyonId = 63, canyonName = "Ancien", date = today.minusDays(9)),
+                    ),
+                )
+            coEvery { record(capture(recorded)) } returns true
+        }
+        val viewModel = outingsViewModel(outings, FakeStayRepository(), FakePlaceRepository(), logbookRepository = logbookRepository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Triple("Fait", today.minusDays(1), done),
+                Triple("Annulé", today.minusDays(1), cancelled),
+                Triple("Noté", today.minusDays(2), null),
+            ),
+            viewModel.uiState.value.awaitingReport.map { Triple(it.canyonName, it.date, it.outingId) },
+        )
+
+        viewModel.markDone(done)
+        viewModel.markNotDone(cancelled)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Fait" to today.minusDays(1)), recorded.map { it.canyonName to it.date })
+        assertEquals(emptyList<PlannedOuting>(), outings.outings.value)
+    }
+
     private fun stayEditViewModel(
         handle: SavedStateHandle,
         stays: FakeStayRepository,
@@ -404,11 +453,13 @@ class OutingScreensTest {
         logbook: List<LogbookEntry> = emptyList(),
         favorites: List<CanyonSummary> = emptyList(),
         recents: List<CanyonSummary> = emptyList(),
+        logbookRepository: LogbookRepository = mockk { every { observeAll() } returns flowOf(logbook) },
     ) = OutingsViewModel(
         outings,
+        EndOutingUseCase(outings, logbookRepository, clock),
         stays,
         places,
-        mockk<LogbookRepository> { every { observeAll() } returns flowOf(logbook) },
+        logbookRepository,
         mockk<FavoritesRepository> { every { getFavorites() } returns flowOf(favorites) },
         mockk<RecentCanyonsRepository> { every { observeRecentCanyons(any()) } returns flowOf(recents) },
         mockk<CanyonRepository> { every { observeSearchCatalog() } returns flowOf(emptyList()) },

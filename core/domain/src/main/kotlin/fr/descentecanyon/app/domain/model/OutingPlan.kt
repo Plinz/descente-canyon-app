@@ -182,6 +182,9 @@ data class PlannedOuting(
 
     companion object {
         val STALE_AFTER: Duration = Duration.ofHours(12)
+
+        /** An outing nobody said was over is kept that long, to ask whether it took place. */
+        val KEPT_FOR: Duration = Duration.ofDays(7)
         val EARLY_START: Duration = Duration.ofHours(2)
     }
 }

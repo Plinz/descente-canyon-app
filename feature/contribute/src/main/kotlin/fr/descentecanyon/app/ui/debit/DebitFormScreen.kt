@@ -3,15 +3,15 @@ package fr.descentecanyon.app.ui.debit
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,7 +40,10 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,7 +132,7 @@ fun DebitFormScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             DebitSubmitBar(
-                isSubmitting = uiState.isSubmitting,
+                state = uiState,
                 onSubmit = viewModel::requestSubmit,
             )
         },
@@ -205,12 +208,17 @@ private fun DebitFormBody(
     modifier: Modifier = Modifier,
 ) {
     val spacing = LocalDcSpacing.current
+    val positions = remember { DebitFormField.entries.associateWith { BringIntoViewRequester() } }
+    // Something missing: the form goes to the first of them, which says it is required.
+    LaunchedEffect(uiState.refusedCount) {
+        if (uiState.refusedCount > 0) uiState.missingFields.firstOrNull()?.let { positions.getValue(it).bringIntoView() }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DebitFormHeader(uiState = uiState, onOpenPendingDebits = onOpenPendingDebits)
 
@@ -220,37 +228,28 @@ private fun DebitFormBody(
             onDateSelected = viewModel::onObservationDateSelected,
         )
 
-        FormChoiceSection(
-            title = stringResource(R.string.debit_observation_type),
-            options = listOf(
-                FormOption(
-                    ObservationType.NON_PARCOURU,
-                    stringResource(R.string.debit_type_not_descended),
-                ),
-                FormOption(
-                    ObservationType.PARCOURU,
-                    stringResource(R.string.debit_type_descended),
-                ),
-            ),
+        ObservationTypeSection(
             selected = uiState.observationType,
-            helpText = stringResource(R.string.debit_observation_type_help),
+            error = uiState.errorOf(DebitFormField.TYPE)?.asString(),
             onSelected = viewModel::onObservationTypeChanged,
+            modifier = Modifier.bringIntoViewRequester(positions.getValue(DebitFormField.TYPE)),
         )
 
-        DebitLevelSection(selected = uiState.debitLevel, onSelected = viewModel::onDebitLevelChanged)
-
-        WaterTemperatureSection(selected = uiState.waterTemperature, onSelected = viewModel::onWaterTemperatureChanged)
-
-        AirTemperatureSection(selected = uiState.airTemperature, onSelected = viewModel::onAirTemperatureChanged)
-
-        OutlinedTextField(
-            value = uiState.comment,
-            onValueChange = viewModel::onCommentChanged,
-            label = { Text(stringResource(R.string.debit_comment)) },
-            supportingText = { Text(stringResource(R.string.debit_comment_help)) },
-            modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_COMMENT_FIELD),
-            minLines = 4,
+        DebitLevelSection(
+            selected = uiState.debitLevel,
+            error = uiState.errorOf(DebitFormField.LEVEL)?.asString(),
+            onSelected = viewModel::onDebitLevelChanged,
+            modifier = Modifier.bringIntoViewRequester(positions.getValue(DebitFormField.LEVEL)),
         )
+
+        TemperatureScales(
+            water = uiState.waterTemperature,
+            air = uiState.airTemperature,
+            onWaterChanged = viewModel::onWaterTemperatureChanged,
+            onAirChanged = viewModel::onAirTemperatureChanged,
+        )
+
+        CommentField(uiState.comment, viewModel::onCommentChanged)
 
         if (uiState.isConnected) {
             OutlinedTextField(
@@ -259,7 +258,6 @@ private fun DebitFormBody(
                 label = { Text(stringResource(R.string.debit_personal_comment)) },
                 supportingText = { Text(stringResource(R.string.debit_personal_comment_help)) },
                 modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_PERSONAL_COMMENT_FIELD),
-                minLines = 3,
             )
         }
 
@@ -269,28 +267,39 @@ private fun DebitFormBody(
             onLoginClick = onLoginClick,
             onNameChanged = viewModel::onObserverNameChanged,
             onEmailChanged = viewModel::onObserverEmailChanged,
+            positions = positions,
         )
-
-        uiState.error?.let {
-            Text(
-                text = it.asString(),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(72.dp))
     }
 }
 
 @Composable
+private fun CommentField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.debit_comment_optional)) },
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.DEBIT_COMMENT_FIELD),
+    )
+}
+
+@Composable
 private fun DebitFormHeader(uiState: DebitFormUiState, onOpenPendingDebits: () -> Unit) {
-    uiState.canyonName?.let { name ->
-        Column {
+    Column {
+        uiState.canyonName?.let { name ->
             Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            uiState.canyonPlace?.takeIf { it.isNotBlank() }?.let { place ->
-                Text(text = place, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = uiState.canyonPlace.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.form_required_legend),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 
@@ -340,6 +349,13 @@ private fun DebitConfirmationDialog(state: DebitFormUiState, onConfirm: () -> Un
                             color = debitLevelColor(level),
                         )
                     }
+                    // Set by a slide of the finger: read again like the rest.
+                    waterTemperatureLabel(state.waterTemperature)?.let {
+                        Text(stringResource(R.string.debit_confirm_temperature, stringResource(R.string.debit_temperature_water_label), it))
+                    }
+                    airTemperatureLabel(state.airTemperature)?.let {
+                        Text(stringResource(R.string.debit_confirm_temperature, stringResource(R.string.debit_temperature_air_label), it))
+                    }
                     state.comment.trim().takeIf { it.isNotEmpty() }?.let {
                         Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -367,19 +383,33 @@ private fun DebitConfirmationDialog(state: DebitFormUiState, onConfirm: () -> Un
 }
 
 @Composable
-private fun DebitSubmitBar(isSubmitting: Boolean, onSubmit: () -> Unit) {
+private fun DebitSubmitBar(state: DebitFormUiState, onSubmit: () -> Unit) {
+    val isSubmitting = state.isSubmitting
     val colors = LocalDcColors.current
     Surface(
         color = colors.surfaceOverlay,
         tonalElevation = 0.dp,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Always in sight: what is missing, else the name the report will carry.
+            val error = state.error?.asString()
+            val identity = state.observerName.trim().takeIf { it.isNotEmpty() }?.let { stringResource(R.string.debit_published_as, it) }
+            (error ?: identity)?.let {
+                Text(
+                    text = it,
+                    color = if (error != null) MaterialTheme.colorScheme.error else colors.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (error != null) FontWeight.SemiBold else null,
+                    modifier = Modifier.semantics { if (error != null) liveRegion = LiveRegionMode.Polite },
+                )
+            }
             Button(
                 onClick = onSubmit,
                 modifier = Modifier

@@ -140,7 +140,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
-            .setContentIntent(debitFormPendingIntent(outing.canyonId))
+            .setContentIntent(debitFormPendingIntent(outing))
             .addAction(outingBackAction(outing))
             .addAction(emergencyAction(emergencyPendingIntent(outing.canyonId)))
             .build()
@@ -641,10 +641,12 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         )
     }
 
-    private fun debitFormPendingIntent(canyonId: Int): PendingIntent {
+    /** The day of the outing goes with it: tapped the day after, the report is still about the day before. */
+    private fun debitFormPendingIntent(outing: PlannedOuting): PendingIntent {
+        val canyonId = outing.canyonId
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putLaunchTarget(AppLaunchTarget.DebitForm(canyonId))
+            .putLaunchTarget(AppLaunchTarget.DebitForm(canyonId, outing.dayIn(ZoneId.systemDefault()).toString()))
         return PendingIntent.getActivity(
             context,
             DEBIT_FORM_REQUEST_CODE_BASE + canyonId,
@@ -688,7 +690,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
     private fun outingBackAction(outing: PlannedOuting, @StringRes label: Int = R.string.outing_end_action): NotificationCompat.Action {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putLaunchTarget(AppLaunchTarget.OutingBack(outing.id, outing.canyonId))
+            .putLaunchTarget(AppLaunchTarget.OutingBack(outing.id, outing.canyonId, outing.dayIn(ZoneId.systemDefault()).toString()))
         val pendingIntent = PendingIntent.getActivity(
             context,
             OUTING_BACK_REQUEST_CODE_BASE + outing.id.toInt() % OUTING_ID_RANGE,

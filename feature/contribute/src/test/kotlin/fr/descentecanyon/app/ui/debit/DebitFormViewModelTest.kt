@@ -167,8 +167,35 @@ class DebitFormViewModelTest {
 
         viewModel.requestSubmit()
 
-        assertFalse(viewModel.uiState.value.isConfirming)
-        assertEquals(UiText.res(R.string.debit_level_required), viewModel.uiState.value.error)
+        val state = viewModel.uiState.value
+        assertFalse(state.isConfirming)
+        assertEquals(listOf(DebitFormField.LEVEL), state.missingFields)
+        assertEquals(UiText.res(R.string.field_required), state.errorOf(DebitFormField.LEVEL))
+        assertNull(state.errorOf(DebitFormField.TYPE))
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `each missing field says so once the send was asked, in the order of the form`() = runTest {
+        every { authRepository.authState } returns authStateFlow
+        every { debitSubmissionRepository.observePendingCount() } returns flowOf(0)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // Nothing is red before the person tried to send.
+        assertTrue(DebitFormField.entries.all { viewModel.uiState.value.errorOf(it) == null })
+
+        viewModel.requestSubmit()
+        assertEquals(DebitFormField.entries, viewModel.uiState.value.missingFields)
+        assertEquals(1, viewModel.uiState.value.refusedCount)
+        assertTrue(DebitFormField.entries.all { viewModel.uiState.value.errorOf(it) == UiText.res(R.string.field_required) })
+
+        // An answer takes its error away; asked again, the form goes to the next one.
+        viewModel.onObservationTypeChanged(ObservationType.PARCOURU)
+        assertNull(viewModel.uiState.value.errorOf(DebitFormField.TYPE))
+        viewModel.requestSubmit()
+        assertEquals(DebitFormField.LEVEL, viewModel.uiState.value.missingFields.first())
+        assertEquals(2, viewModel.uiState.value.refusedCount)
     }
 
     @Test
@@ -265,7 +292,7 @@ class DebitFormViewModelTest {
         viewModel.submitConfirmed()
         advanceUntilIdle()
 
-        assertEquals(UiText.res(R.string.debit_observer_email_invalid), viewModel.uiState.value.error)
+        assertEquals(UiText.res(R.string.debit_observer_email_invalid), viewModel.uiState.value.errorOf(DebitFormField.EMAIL))
         coVerify(exactly = 0) { debitSubmissionRepository.submit(any()) }
     }
 
@@ -301,13 +328,13 @@ class DebitFormViewModelTest {
         viewModel.submitConfirmed()
         advanceUntilIdle()
 
-        assertEquals(UiText.res(R.string.debit_observation_type_required), viewModel.uiState.value.error)
+        assertEquals(DebitFormField.TYPE, viewModel.uiState.value.missingFields.first())
 
         viewModel.onObservationTypeChanged(ObservationType.PARCOURU)
         viewModel.submitConfirmed()
         advanceUntilIdle()
 
-        assertEquals(UiText.res(R.string.debit_level_required), viewModel.uiState.value.error)
+        assertEquals(DebitFormField.LEVEL, viewModel.uiState.value.missingFields.first())
         coVerify(exactly = 0) { debitSubmissionRepository.submit(any()) }
     }
 

@@ -202,6 +202,12 @@ effacent).
 - **Sources** : chaque alerte dit depuis combien de jours elle dure. Une source qui répond avec des erreurs à
   trois passages de suite (18 h) lève une alerte « Erreurs » même si ses stations sont à jour (`ERROR_RUNS`
   dans `predictions/health.py`) ; une seule lecture ratée se répare seule et n'alerte pas.
+- **Estimations** : bilan mois par mois des estimations contre les débits signalés ensuite, par horizon et
+  heure de calcul : gros débits manqués, fausses alertes, calibration (gros débits signalés contre la somme
+  des risques annoncés), niveau exact, avec les effectifs et un intervalle à 95 % ; ce qu'aurait donné un
+  autre seuil d'alerte ; les manqués et les fausses alertes des 90 derniers jours avec ce que l'estimation
+  lisait. Écrit à chaque passage complet des estimations dans `data/predictions/estimate-review.json`
+  (`predictions/review.py`).
 - **Serveur** : état de l'hôte (disque, mémoire, charge, conteneurs, alertes), tâches planifiées avec leur
   dernier passage et un bouton « Lancer », historique des 30 derniers passages du catalogue et des
   estimations (durée, résultat, chiffres, erreurs), derniers rapports, journal des estimations

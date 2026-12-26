@@ -3,6 +3,7 @@ package fr.descentecanyon.app.domain.usecase
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.repository.OutingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 
 /** Outings kept in memory, ids given in order. */
@@ -11,6 +12,8 @@ internal class FakeOutingRepository : OutingRepository {
     private var nextId = 1L
 
     override fun observeAll() = outings
+
+    override fun observeUnconfirmed() = flowOf(emptyList<PlannedOuting>())
 
     override suspend fun get(id: Long): PlannedOuting? = outings.value.firstOrNull { it.id == id }
 

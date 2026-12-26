@@ -78,6 +78,7 @@ from ..canyons.service import REJECTION_REASONS, CanyonService, ProposalError
 from ..config import Settings
 from ..errors import ServiceError, service_error_handler
 from ..feedback.service import FeedbackService
+from ..predictions import review
 from ..tracks.canyons import CanyonReference
 from ..tracks.gpx import write_gpx
 from ..tracks.service import ROLES, TrackError, TrackService
@@ -414,6 +415,10 @@ def create_admin_app(
     async def source_detail(source_id: str) -> Response:
         found = await run_in_threadpool(data_sources.detail, settings, source_id)
         return ok(found) if found else ok({"error": "NOT_FOUND"}, 404)
+
+    @app.get(API + "/estimates")
+    async def estimate_review() -> Response:
+        return ok(await run_in_threadpool(review.load, settings.data_dir / "predictions") or {"computedAt": None})
 
     @app.get(API + "/overview")
     async def dashboard() -> Response:

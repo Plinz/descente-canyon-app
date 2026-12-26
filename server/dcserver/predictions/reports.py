@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -22,6 +24,7 @@ GRID_URL = "https://www.descente-canyon.com/canyoning/derniers-debits"
 DEBIT_PAGE_URL = "https://www.descente-canyon.com/canyoning/canyon-debit/{id}/observations.html"
 GRID_KEEP_DAYS = 120
 RECENT_DAYS = 16
+HIGH_RANK = 3
 FRENCH_MONTHS = {
     "janvier": 1, "janv": 1, "février": 2, "fevrier": 2, "févr": 2, "fevr": 2, "mars": 3, "avril": 4, "avr": 4,
     "mai": 5, "juin": 6, "juillet": 7, "juil": 7, "août": 8, "aout": 8, "septembre": 9, "sept": 9,
@@ -98,23 +101,46 @@ class ReportStore:
             self._accumulated = cells
         return self._accumulated
 
-    def save_page(self, canyon_id: int, reports: list[tuple[int, int]], read_at: str) -> None:
-        payload = {"readAt": read_at, "reports": sorted(set(reports))}
+    def save_page(self, canyon_id: int, reports: list[tuple[int, int]], read_at: str, message_days: Iterable[int] = ()) -> None:
+        """[message_days]: the days whose only reports are messages posted with a level (works, a
+        closure...): the grid shows that level too, without the comment that tells it."""
+        payload = {"readAt": read_at, "reports": sorted(set(reports)), "messageDays": sorted(set(message_days))}
         path = self.debits_dir / f"{canyon_id}.json"
         atomic_write_bytes(path, json.dumps(payload).encode("utf-8"))
 
-    def page(self, canyon_id: int) -> list[tuple[int, int]] | None:
+    def _page(self, canyon_id: int) -> dict[str, Any] | None:
         path = self.debits_dir / f"{canyon_id}.json"
-        if not path.exists():
-            return None
-        return [tuple(r) for r in json.loads(path.read_text())["reports"]]
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def page(self, canyon_id: int) -> list[tuple[int, int]] | None:
+        page = self._page(canyon_id)
+        return None if page is None else [tuple(r) for r in page["reports"]]
+
+    def without_messages(self, cells: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+        """[cells] of the grid without the days whose level only came with a message."""
+        messages = {canyon_id: set((self._page(canyon_id) or {}).get("messageDays", ())) for canyon_id in {c[0] for c in cells}}
+        return [c for c in cells if c[1] not in messages[c[0]]]
+
+    def pages_to_check(self) -> list[int]:
+        """The canyons whose page, read before the message days were kept, lacks a high level the grid
+        shows: a message or a report posted since, only the page tells."""
+        found = []
+        for canyon_id, days in self.grid_cells().items():
+            if any(rank >= HIGH_RANK for rank in days.values()):
+                page = self._page(canyon_id)
+                if page is not None and "messageDays" not in page:
+                    known = {day for day, _ in page["reports"]}
+                    if any(rank >= HIGH_RANK and day not in known for day, rank in days.items()):
+                        found.append(canyon_id)
+        return sorted(found)
 
     def history(self, canyon_id: int, shipped: list[tuple[int, int]]) -> list[tuple[int, int]]:
         """The canyon's reports (its page, else those shipped in the lookups), completed by the grid
-        cells of the days they lack (DebitFeatureBuilder.canyonHistory)."""
-        reports = self.page(canyon_id)
+        cells of the days they lack (DebitFeatureBuilder.canyonHistory), messages left out."""
+        page = self._page(canyon_id) or {}
+        reports = [tuple(r) for r in page.get("reports", ())]
         base = reports if reports else shipped
-        known = {day for day, _ in base}
+        known = {day for day, _ in base} | set(page.get("messageDays", ()))
         extra = [(day, rank) for day, rank in self.grid_cells().get(canyon_id, {}).items() if day not in known]
         return sorted(base) + sorted(extra)
 
@@ -125,17 +151,19 @@ def recent_cells(cells: list[tuple[int, int, int]], today: date) -> list[tuple[i
     return [c for c in cells if c[1] >= first]
 
 
-def parse_debit_page(pipeline_lib, label_quality, features, canyon_id: int, html: str) -> list[tuple[int, int]]:
+def parse_debit_page(pipeline_lib, label_quality, features, canyon_id: int, html: str) -> tuple[list[tuple[int, int]], list[int]]:
     """The reports of a debit page as (epoch day, rank), without the message-only high reports
-    (fire closures, works...), like the app."""
+    (fire closures, works...), like the app, and the days that only have such messages."""
     reports = pipeline_lib.parse_canyon_debit_page(canyon_id=canyon_id, canyon_name=None, html=html, source_url=DEBIT_PAGE_URL.format(id=canyon_id))
-    output = []
+    output, messages = [], set()
     for report in reports:
         level = report.get("niveau")
         if not report.get("date") or level not in features.RANK_BY_LEVEL:
             continue
         rank = features.RANK_BY_LEVEL[level]
+        day = epoch_day(date.fromisoformat(report["date"][:10]))
         if label_quality.is_message_only_high_report(rank, report.get("isDescended"), report.get("comment")):
+            messages.add(day)
             continue
-        output.append((epoch_day(date.fromisoformat(report["date"][:10])), rank))
-    return output
+        output.append((day, rank))
+    return output, sorted(messages - {day for day, _ in output})

@@ -360,8 +360,13 @@ private fun AppNavGraph(navController: NavHostController, topLevelContentPadding
                 decisionRequest = entry.toRoute<Screen.OutingPlan>().decisionRequest,
                 onBackClick = dropUnlessResumed { navController.popBackStack() },
                 onOpenEmergency = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.Emergency(canyonId)) },
-                onReportFlow = dropUnlessResumedWith { canyonId: Int ->
-                    if (!AppCanyons.isAppCanyon(canyonId)) navController.navigateSingleTop(Screen.DebitForm(canyonId))
+                onReportFlow = { canyonId, date ->
+                    if (!AppCanyons.isAppCanyon(
+                            canyonId,
+                        )
+                    ) {
+                        navController.navigateSingleTop(Screen.DebitForm(canyonId, date = date.toString()))
+                    }
                 },
                 // Over the plan, even when it was opened from that page: back is the plan as it was left.
                 onOpenCanyon = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.CanyonDetail(canyonId)) },
@@ -415,6 +420,7 @@ private fun AppNavGraph(navController: NavHostController, topLevelContentPadding
                 onOpenOutingSettings = dropUnlessResumed { navController.navigateSingleTop(Screen.OutingSettings) },
                 onOpenLogbook = dropUnlessResumed { navController.navigateSingleTop(Screen.Logbook()) },
                 onOpenLogbookFigures = dropUnlessResumed { navController.navigateSingleTop(Screen.Logbook(LogbookTab.BILAN.ordinal)) },
+                onReportFlow = { canyonId, date -> navController.navigateSingleTop(Screen.DebitForm(canyonId, date = date.toString())) },
                 contentPadding = topLevelContentPadding,
             )
         }
