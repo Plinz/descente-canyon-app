@@ -284,9 +284,8 @@ class AppServerRepositoryImplTest {
 
     private fun vigilanceFile(issuedAt: String, warnings: String) = gzip(
         """{"schema":1,"issuedAt":${java.time.Instant.parse(issuedAt).epochSecond},"from":1795600800,"until":1795730400,
-           "departments":{"74":{"name":"Haute-Savoie","url":"https://vigilance.meteofrance.fr/fr/haute-savoie","warnings":$warnings},
-                          "974":{"name":"La Réunion","url":"https://meteofrance.re/fr/vigilance"}},
-           "canyons":{"2146":["74"],"23000":["974"]}}""",
+           "departments":{"74":{"name":"Haute-Savoie","url":"https://vigilance.meteofrance.fr/fr/haute-savoie","warnings":$warnings}},
+           "canyons":{"2146":["74"]}}""",
     )
 
     private fun enqueueVigilance(file: ByteArray, sequence: Int, features: String = "{}"): String {
@@ -319,9 +318,7 @@ class AppServerRepositoryImplTest {
         assertEquals(sha, vigilanceStore.installedSha256())
         assertEquals("Haute-Savoie", warning?.department)
         assertEquals(fr.descentecanyon.app.domain.model.VigilanceLevel.YELLOW, warning?.level)
-        // Overseas: the official page only. Abroad: nothing.
-        assertEquals(null, vigilanceStore.vigilance(listOf(23000))?.bulletin)
-        assertEquals("La Réunion", vigilanceStore.vigilance(listOf(23000))?.departments?.single()?.name)
+        // Overseas and abroad: nothing.
         assertEquals(null, vigilanceStore.vigilance(listOf(1)))
 
         // The network fails, then a file this app cannot read whole: the last bulletin stays.

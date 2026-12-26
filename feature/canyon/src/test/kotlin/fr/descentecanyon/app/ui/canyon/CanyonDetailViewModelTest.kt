@@ -602,7 +602,7 @@ class CanyonDetailViewModelTest {
         coEvery { canyonRepository.getCanyonPreview(42) } returns Result.success(detail())
         coEvery { canyonRepository.getCanyonDetail(42) } returns Result.success(detail())
         val department = VigilanceDepartment("Haute-Savoie", "https://vigilance.meteofrance.fr/fr/haute-savoie")
-        vigilance.value = CanyonVigilance(listOf(department), bulletin = null)
+        vigilance.value = CanyonVigilance(listOf(department), VigilanceBulletin(Instant.MIN, Instant.MIN, Instant.MIN, emptyList()))
         val viewModel = createViewModel()
         advanceUntilIdle()
         assertEquals(vigilance.value, viewModel.uiState.value.vigilance)

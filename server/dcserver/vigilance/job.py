@@ -8,11 +8,10 @@ and only what can raise a torrent is kept: storms, rain, floods.
 The published file (the manifest's ``vigilance``), gzipped:
 
     {"schema": 1, "issuedAt": epoch s, "from": epoch s, "until": epoch s,
-     "departments": {"74": {"name": "Haute-Savoie", "url": "https://...", "warnings": [["STORM", 2, from, until]]},
-                     "974": {"name": "La Réunion", "url": "https://..."}},
+     "departments": {"74": {"name": "Haute-Savoie", "url": "https://...", "warnings": [["STORM", 2, from, until]]}},
      "canyons": {"2146": ["74"]}}
 
-A department without ``warnings`` is not in the bulletin (overseas); an empty list is green. Levels: 2
+Canyons overseas are left out: no bulletin a program can read. An empty list is green. Levels: 2
 yellow, 3 orange, 4 red. The app judges by ``issuedAt`` whether a later bulletin should have come since,
 so a stopped job, a stopped bucket and a phone without network all show the same way.
 
@@ -137,12 +136,7 @@ def parse(bulletin: dict[str, Any]) -> dict[str, Any]:
 
 def payload(parsed: dict[str, Any], canyons: dict[int, list[str]]) -> dict[str, Any]:
     used = sorted({code for codes in canyons.values() for code in codes})
-    described: dict[str, Any] = {}
-    for code in used:
-        if code in D.OVERSEAS:
-            described[code] = {"name": D.OVERSEAS[code][0], "url": D.page_url(code)}
-        else:
-            described[code] = {"name": D.MAINLAND[code], "url": D.page_url(code), "warnings": parsed["warnings"][code]}
+    described = {code: {"name": D.MAINLAND[code], "url": D.page_url(code), "warnings": parsed["warnings"][code]} for code in used}
     return {
         "schema": SCHEMA,
         "issuedAt": parsed["issuedAt"],

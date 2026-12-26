@@ -26,7 +26,6 @@ import fr.descentecanyon.app.domain.model.Place
 import fr.descentecanyon.app.domain.model.PlannedOuting
 import fr.descentecanyon.app.domain.model.SeasonCheck
 import fr.descentecanyon.app.domain.model.Stay
-import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.domain.model.gearChecklist
 import java.time.Clock
 import java.time.Instant
@@ -215,7 +214,7 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
 
 /**
  * What the [vigilance] says of the outing of [date], from [walkStart] to [latestBack] (the whole day when
- * its times are unknown). Null when over, and before the bulletin covers it: nothing is known then.
+ * its times are unknown). Null when over, and when no recent bulletin covers it.
  */
 internal fun outingVigilance(
     vigilance: CanyonVigilance?,
@@ -225,12 +224,10 @@ internal fun outingVigilance(
     zone: ZoneId,
     now: Instant,
 ): OutingVigilance? {
-    val bulletin = vigilance?.bulletin ?: return null
+    if (vigilance == null) return null
     val start = (walkStart ?: date.atStartOfDay()).atZone(zone).toInstant()
     val end = (latestBack ?: date.plusDays(1).atStartOfDay()).atZone(zone).toInstant()
-    // A bulletin covers today and tomorrow: later, an old one says nothing wrong yet.
-    if (!end.isAfter(now) || date.isAfter(now.atZone(zone).toLocalDate().plusDays(1))) return null
+    if (!end.isAfter(now)) return null
     val status = vigilance.statusDuring(maxOf(start, now), end, now) ?: return null
-    if (status == VigilanceStatus.NotYet) return null
-    return OutingVigilance(status, vigilance.departments.joinToString { it.name }, bulletin.issuedAt, now)
+    return OutingVigilance(status, vigilance.departments.joinToString { it.name }, vigilance.bulletin.issuedAt, now)
 }

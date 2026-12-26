@@ -1,17 +1,12 @@
 package fr.descentecanyon.app.ui.canyon
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.WaterDrop
@@ -24,149 +19,68 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.VigilancePhenomenon
-import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.ui.common.openUrl
 import fr.descentecanyon.app.ui.components.color
 import fr.descentecanyon.app.ui.components.onColor
 import fr.descentecanyon.app.ui.components.vigilanceHours
 import fr.descentecanyon.app.ui.components.vigilanceIssuedAt
 import fr.descentecanyon.app.ui.components.vigilanceLabel
-import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.Instant
 
 /**
- * Météo-France's vigilance: filled with its colour above green, nothing in green, a quiet line when the
- * bulletin is too old to tell or can only be read on the official page. Always with the time of the bulletin.
+ * Météo-France's vigilance above green, filled with its colour, with the time of the bulletin. Nothing in
+ * green nor without a recent bulletin (the user's choice, 2026-12-26).
  */
 @Composable
-internal fun VigilanceBanner(
-    vigilance: CanyonVigilance,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = RectangleShape,
-) {
-    val context = LocalContext.current
+internal fun VigilanceBanner(vigilance: CanyonVigilance, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
-    val colors = LocalDcColors.current
     val now = rememberNow(CanyonVigilance.ZONE).atZone(CanyonVigilance.ZONE).toInstant()
-    val bulletin = vigilance.bulletin
-    val place = vigilance.departments.joinToString { it.name }
-    if (bulletin == null) {
-        // Overseas, only the official page tells.
-        VigilanceLine(
-            title = stringResource(R.string.vigilance_overseas, place),
-            note = null,
-            modifier = modifier,
-            shape = shape,
-            onClick = { vigilance.departments.firstOrNull()?.let { context.openUrl(it.officialUrl) } },
-            isLink = true,
-        )
-        return
-    }
-    val issued = vigilanceIssuedAt(resources, bulletin.issuedAt, now)
-    when (val status = vigilance.statusAt(now)) {
-        is VigilanceStatus.Warned -> {
-            val worst = status.worst
-            Surface(
-                onClick = onClick,
-                modifier = modifier.fillMaxWidth().testTag(TestTags.DETAIL_VIGILANCE),
-                shape = shape,
-                color = worst.level.color,
-                contentColor = worst.level.onColor,
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(worst.phenomenon.icon, contentDescription = null, modifier = Modifier.size(28.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(vigilanceLabel(resources, worst), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            vigilanceHours(resources, worst, now).replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(R.string.vigilance_source, worst.department, issued),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (!status.isCurrent) {
-                            Text(
-                                stringResource(R.string.vigilance_older),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Nothing on a green day (the user's choice, 2026-12-26).
-        VigilanceStatus.Green -> Unit
-
-        else -> VigilanceLine(
-            title = stringResource(R.string.vigilance_outdated),
-            note = stringResource(R.string.vigilance_outdated_note, issued),
-            modifier = modifier,
-            shape = shape,
-            onClick = onClick,
-            dot = colors.stale,
-        )
-    }
-}
-
-@Composable
-private fun VigilanceLine(
-    title: String,
-    note: String?,
-    modifier: Modifier,
-    shape: Shape,
-    onClick: () -> Unit,
-    dot: Color? = null,
-    isLink: Boolean = false,
-) {
-    val colors = LocalDcColors.current
+    val warned = vigilance.warnedAt(now) ?: return
+    val worst = warned.worst
+    val issued = vigilanceIssuedAt(resources, vigilance.bulletin.issuedAt, now)
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().testTag(TestTags.DETAIL_VIGILANCE),
-        shape = shape,
-        color = colors.surfaceRaised,
-        contentColor = colors.textPrimary,
+        color = worst.level.color,
+        contentColor = worst.level.onColor,
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 48.dp).padding(start = 16.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            dot?.let { Surface(Modifier.size(12.dp), shape = CircleShape, color = it, border = BorderStroke(1.dp, colors.textMuted)) {} }
+            Icon(worst.phenomenon.icon, contentDescription = null, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary) }
+                Text(vigilanceLabel(resources, worst), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    vigilanceHours(resources, worst, now).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    stringResource(R.string.vigilance_source, worst.department, issued),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!warned.isCurrent) {
+                    Text(
+                        stringResource(R.string.vigilance_older),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
-            Icon(
-                if (isLink) Icons.AutoMirrored.Filled.OpenInNew else Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = colors.textMuted,
-                modifier = Modifier.size(if (isLink) 18.dp else 24.dp),
-            )
+            Icon(Icons.Default.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -181,7 +95,7 @@ private val VigilancePhenomenon.icon: ImageVector
 /** Every warning of the bulletin, today and tomorrow, what the colours mean, and the official pages. */
 @Composable
 internal fun CanyonVigilanceDetails(vigilance: CanyonVigilance) {
-    val bulletin = vigilance.bulletin ?: return
+    val bulletin = vigilance.bulletin
     val context = LocalContext.current
     val resources = LocalResources.current
     val now: Instant = rememberNow(CanyonVigilance.ZONE).atZone(CanyonVigilance.ZONE).toInstant()

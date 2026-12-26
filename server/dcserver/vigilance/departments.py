@@ -115,22 +115,12 @@ MAINLAND: dict[str, str] = dict(line.split(" ", 1) for line in """\
 94 Val-de-Marne
 95 Val-d'Oise""".splitlines())
 
-# Their bulletins are PDF files, without a colour a program can read: only the official page is given.
-# (Martinique has no page of its own that answers: the map of France, which links to it.)
-OVERSEAS: dict[str, tuple[str, str]] = {
-    "971": ("Guadeloupe", f"{OFFICIAL_URL}/guadeloupe"),
-    "972": ("Martinique", OFFICIAL_URL),
-    "974": ("La Réunion", f"{OFFICIAL_URL}/la-reunion"),
-    "976": ("Mayotte", f"{OFFICIAL_URL}/mayotte"),
-}
-
-_CODES = {name: code for code, name in MAINLAND.items()} | {name: code for code, (name, _) in OVERSEAS.items()}
+# Mainland only: overseas, the bulletins are PDF files, without a colour a program can read.
+_CODES = {name: code for code, name in MAINLAND.items()}
 
 
 def page_url(code: str) -> str:
     """The official page of a department."""
-    if code in OVERSEAS:
-        return OVERSEAS[code][1]
     if code == "90":
         # The only one without a page at its name.
         return OFFICIAL_URL

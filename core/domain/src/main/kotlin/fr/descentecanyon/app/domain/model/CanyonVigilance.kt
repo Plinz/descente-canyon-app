@@ -62,46 +62,33 @@ sealed interface VigilanceStatus {
     }
 
     data object Green : VigilanceStatus
-
-    /** The last bulletin read is too old to say that all is green. */
-    data object Outdated : VigilanceStatus
-
-    /** The bulletin does not go that far (it covers today and tomorrow). */
-    data object NotYet : VigilanceStatus
 }
 
 /**
  * Météo-France's vigilance for a canyon: the departments its catchment reaches, and the last bulletin
- * read. No [bulletin] overseas, where it can only be read on the official page.
+ * read. When the bulletin says nothing (too old, or the hours are beyond tomorrow), nothing is shown: the
+ * app gives information, not the lack of it (the user's choice, 2026-12-26).
  */
-data class CanyonVigilance(val departments: List<VigilanceDepartment>, val bulletin: VigilanceBulletin?) {
+data class CanyonVigilance(val departments: List<VigilanceDepartment>, val bulletin: VigilanceBulletin) {
 
-    /** From [now] on: what is left of today first, else tomorrow. Null without a bulletin. */
-    fun statusAt(now: Instant): VigilanceStatus? {
-        val bulletin = bulletin ?: return null
+    /** From [now] on: the warnings left today first, else tomorrow's. Null when green or not known. */
+    fun warnedAt(now: Instant): VigilanceStatus.Warned? {
         val midnight = now.atZone(PARIS).toLocalDate().plusDays(1).atStartOfDay(PARIS).toInstant()
         val toCome = bulletin.warnings.filter { it.until.isAfter(now) }
         val shown = toCome.filter { it.from.isBefore(midnight) }.ifEmpty { toCome }
-        return when {
-            shown.isNotEmpty() -> VigilanceStatus.Warned(shown.sortedWith(WORST_FIRST), bulletin.isCurrent(now))
-            bulletin.isCurrent(now) && bulletin.until.isAfter(now) -> VigilanceStatus.Green
-            else -> VigilanceStatus.Outdated
-        }
+        return if (shown.isEmpty()) null else VigilanceStatus.Warned(shown.sortedWith(WORST_FIRST), bulletin.isCurrent(now))
     }
 
-    /** During [start]..[end], as known at [now]. Null without a bulletin. */
+    /** During [start]..[end], as known at [now]. Null when not known. */
     fun statusDuring(start: Instant, end: Instant, now: Instant): VigilanceStatus? {
-        val bulletin = bulletin ?: return null
         val during = bulletin.warnings.filter { it.overlaps(start, end) }
         return when {
             during.isNotEmpty() -> VigilanceStatus.Warned(during.sortedWith(WORST_FIRST), bulletin.isCurrent(now))
 
-            !bulletin.isCurrent(now) -> VigilanceStatus.Outdated
+            // Green only from a current bulletin, for hours it covers to the end.
+            bulletin.isCurrent(now) && !bulletin.until.isBefore(end) -> VigilanceStatus.Green
 
-            // Green only for hours the bulletin covers to the end.
-            bulletin.until.isBefore(end) -> VigilanceStatus.NotYet
-
-            else -> VigilanceStatus.Green
+            else -> null
         }
     }
 

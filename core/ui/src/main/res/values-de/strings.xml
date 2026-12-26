@@ -2116,9 +2116,6 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="vigilance_yesterday">gestern %1$s</string>
     <string name="vigilance_source">%1$s · Météo-France, Bericht von %2$s</string>
     <string name="vigilance_older">Alter Bericht: wahrscheinlich gibt es einen neueren.</string>
-    <string name="vigilance_outdated">Kein aktueller Warnbericht</string>
-    <string name="vigilance_outdated_note">Zuletzt gelesen: %1$s. Bitte auf der Website von Météo-France prüfen.</string>
-    <string name="vigilance_overseas">Wetterwarnungen %1$s: auf der Website von Météo-France lesen</string>
     <string name="vigilance_sheet_title">Warnungen von Météo-France</string>
     <string name="vigilance_sheet_body">Farbe je Département, für Gewitter, Starkregen und Hochwasser, über das ganze Einzugsgebiet des Canyons.\n\nAn einem gelben Tag trifft es die meisten Canyons nicht, aber ein Gewitter über dem Einzugsgebiet reicht für eine Sturzflut. Auch bei Grün bleibt ein örtliches Gewitter möglich. Ohne Netz erhält die App keine neuen Berichte.</string>
     <string name="vigilance_sheet_link">Warnungen ansehen: %1$s</string>

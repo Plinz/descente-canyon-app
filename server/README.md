@@ -450,7 +450,7 @@ moyennes journalières, que le modèle lit, restent aux passages complets. Le ra
 **Vigilance Météo-France** (`vigilance`, toutes les dix minutes, `vigilance/job.py`) : le bulletin de
 l'Hexagone est lu dans le dépôt ouvert de Météo-France (sans clé, Licence Ouverte 2.0) et publié quand
 il change (`vigilance` du manifeste, 7 Ko) : orages, pluie-inondation et crues, par département, avec
-les départements que touche le bassin de chaque canyon. Outre-mer, seul le lien officiel est donné. Un
+les départements que touche le bassin de chaque canyon. Rien outre-mer. Un
 bulletin illisible laisse le dernier en place ; l'app juge à son heure s'il est périmé (il en sort un à
 6 h et un à 16 h). Le rapport : `reports/vigilance-latest.json`. Après un changement de bassins, relancer
 `tools/canyon_departments.py` (demande shapely).

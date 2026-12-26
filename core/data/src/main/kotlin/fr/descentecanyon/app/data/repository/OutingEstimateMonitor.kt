@@ -204,14 +204,13 @@ class OutingEstimateMonitor @Inject constructor(
             val before = told[outing.id.toString()]?.takeIf { it.day == day.toString() }
             if (before != null) kept[outing.id.toString()] = before
             val vigilance = vigilanceRepository.get(outing.canyonIds.distinct()) ?: continue
-            val issuedAt = vigilance.bulletin?.issuedAt ?: continue
             val status = vigilance.statusDuring(maxOf(outing.start, now), outing.latestBack, now)
             val warning = (status as? VigilanceStatus.Warned)?.worst ?: continue
             if (before != null && warning.level <= before.level) continue
             val fromForecast = weatherTold[outing.id]?.let { it.day == day.toString() && it.canyonIds.isNotEmpty() } == true
             if (warning.level == VigilanceLevel.YELLOW && fromForecast) continue
             val horizon = ChronoUnit.DAYS.between(LocalDate.now(clock.withZone(CanyonVigilance.ZONE)), day).toInt().coerceAtLeast(0)
-            if (canTell(outing) && publish(OutingVigilanceAlert(outing, warning, issuedAt, horizon))) {
+            if (canTell(outing) && publish(OutingVigilanceAlert(outing, warning, vigilance.bulletin.issuedAt, horizon))) {
                 kept[outing.id.toString()] = StoredVigilance(day.toString(), warning.level)
             }
         }

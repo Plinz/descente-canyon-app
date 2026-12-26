@@ -2166,9 +2166,6 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="vigilance_yesterday">ayer %1$s</string>
     <string name="vigilance_source">%1$s · Météo-France, boletín de %2$s</string>
     <string name="vigilance_older">Boletín antiguo: seguramente hay uno más reciente.</string>
-    <string name="vigilance_outdated">Sin boletín de avisos reciente</string>
-    <string name="vigilance_outdated_note">Último leído: %1$s. Compruébelo en la web de Météo-France.</string>
-    <string name="vigilance_overseas">Avisos en %1$s: consúltelos en la web de Météo-France</string>
     <string name="vigilance_sheet_title">Avisos de Météo-France</string>
     <string name="vigilance_sheet_body">Color dado por departamento, para tormentas, lluvia e inundación y crecidas, según toda la cuenca del cañón.\n\nUn día amarillo la mayoría de los cañones no reciben nada, pero la tormenta que cae en la cuenca basta para una crecida súbita. En verde, una tormenta local sigue siendo posible. Sin red, la app no recibe los boletines nuevos.</string>
     <string name="vigilance_sheet_link">Ver los avisos: %1$s</string>

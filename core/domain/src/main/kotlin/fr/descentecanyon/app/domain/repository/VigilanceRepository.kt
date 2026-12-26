@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface VigilanceRepository {
     /**
      * The vigilance of the departments the catchments of [canyonIds] reach, given again when a newer
-     * bulletin is read. Null outside France, and until a first bulletin is read.
+     * bulletin is read. Null outside mainland France, and until a first bulletin is read.
      */
     fun observe(canyonIds: Collection<Int>): Flow<CanyonVigilance?>
 

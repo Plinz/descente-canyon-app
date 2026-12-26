@@ -328,10 +328,6 @@ data class VigilanceFileDto(
     val canyons: Map<String, List<String>> = emptyMap(),
 )
 
-/** [warnings]: `[phenomenon, level, from, until]`, empty when green, null when the bulletin does not cover the department. */
+/** [warnings]: `[phenomenon, level, from, until]`, empty when green. */
 @Serializable
-data class VigilanceDepartmentDto(
-    val name: String,
-    val url: String,
-    val warnings: List<List<kotlinx.serialization.json.JsonPrimitive>>? = null,
-)
+data class VigilanceDepartmentDto(val name: String, val url: String, val warnings: List<List<kotlinx.serialization.json.JsonPrimitive>>)

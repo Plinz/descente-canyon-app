@@ -104,7 +104,7 @@ data class OutingPlanUiState(
     /** Forecast of the chosen day, when the forecast covers it. */
     val dayWeather: DailyWeather? = null,
     val estimate: DailyDebitPrediction? = null,
-    /** Météo-France's vigilance during the outing; null outside France and before the bulletin covers the day. */
+    /** Météo-France's vigilance during the outing; null when no recent bulletin covers it. */
     val vigilance: OutingVigilance? = null,
     val lastReport: Debit? = null,
     val emergencyNumbers: List<EmergencyNumber> = listOf(EmergencyNumbers.EUROPEAN),

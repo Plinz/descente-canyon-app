@@ -305,12 +305,6 @@ private fun VigilanceSignal(vigilance: OutingVigilance) {
             title = stringResource(R.string.outing_vigilance_green)
             note = stringResource(R.string.outing_vigilance_green_note, vigilance.departments, issued)
         }
-
-        VigilanceStatus.Outdated, VigilanceStatus.NotYet -> {
-            dot = colors.stale
-            title = stringResource(R.string.vigilance_outdated)
-            note = stringResource(R.string.vigilance_outdated_note, issued)
-        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag(TestTags.OUTING_VIGILANCE)) {
         Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {

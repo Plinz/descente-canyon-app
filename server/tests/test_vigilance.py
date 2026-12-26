@@ -92,9 +92,9 @@ def test_the_storm_of_the_vogealle_is_published(settings, catalog, public_key):
         "name": "Haute-Savoie", "url": "https://vigilance.meteofrance.fr/fr/haute-savoie",
         "warnings": [["STORM", 2, at("2026-08-14T11:00:00"), at("2026-08-14T18:00:00")]],
     }
-    # The catchment of 2361 also reaches Savoie; no colour overseas; nothing abroad nor in the Pacific.
-    assert file["canyons"] == {"1": ["06", "83"], "2": ["974"], "6": ["21"], "2146": ["74"], "2361": ["73", "74"]}
-    assert file["departments"]["974"] == {"name": "La Réunion", "url": "https://vigilance.meteofrance.fr/fr/la-reunion"}
+    # The catchment of 2361 also reaches Savoie; nothing overseas nor abroad.
+    assert file["canyons"] == {"1": ["06", "83"], "6": ["21"], "2146": ["74"], "2361": ["73", "74"]}
+    assert "974" not in file["departments"]
     assert file["departments"]["21"]["url"].endswith("/cote-d-or")
     entry = manifest.load_state(settings)["vigilance"]
     assert entry["schemaVersion"] == V.SCHEMA and entry["dataVersion"] == "2026-08-14T04:00:00Z"

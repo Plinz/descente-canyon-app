@@ -2116,9 +2116,6 @@ Search for a canyon and add it to your favorites.</string>
     <string name="vigilance_yesterday">yesterday %1$s</string>
     <string name="vigilance_source">%1$s · Météo-France, bulletin of %2$s</string>
     <string name="vigilance_older">Old bulletin: a newer one has probably been issued.</string>
-    <string name="vigilance_outdated">No recent warning bulletin</string>
-    <string name="vigilance_outdated_note">Last one read: %1$s. Check the Météo-France website.</string>
-    <string name="vigilance_overseas">Weather warnings, %1$s: read them on the Météo-France website</string>
     <string name="vigilance_sheet_title">Météo-France warnings</string>
     <string name="vigilance_sheet_body">Colour given by department, for thunderstorms, rain and flooding and river floods, over the whole catchment of the canyon.\n\nOn a yellow day most canyons get nothing, but the storm that falls on the catchment is enough for a flash flood. On a green day a local storm is still possible. Without network, the app does not get new bulletins.</string>
     <string name="vigilance_sheet_link">See the warnings: %1$s</string>

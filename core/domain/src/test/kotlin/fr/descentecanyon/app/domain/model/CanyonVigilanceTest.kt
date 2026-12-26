@@ -28,13 +28,13 @@ class CanyonVigilanceTest {
 
     @Test
     fun `a bulletin is current until the next one should have come`() {
-        val morning = vigilance().bulletin!!
+        val morning = vigilance().bulletin
         assertTrue(morning.isCurrent(at(14, 15, 59)))
         // The 16:00 one may come late.
         assertTrue(morning.isCurrent(at(14, 16, 59)))
         assertFalse(morning.isCurrent(at(14, 17, 1)))
 
-        val evening = vigilance(issuedAt = at(14, 15, 50)).bulletin!!
+        val evening = vigilance(issuedAt = at(14, 15, 50)).bulletin
         assertTrue(evening.isCurrent(at(15, 6, 30)))
         assertFalse(evening.isCurrent(at(15, 7, 1)))
     }
@@ -44,25 +44,25 @@ class CanyonVigilanceTest {
         val tomorrow = warning(VigilanceLevel.ORANGE, at(15, 14), at(15, 22))
         val vigilance = vigilance(storm, tomorrow, issuedAt = at(14, 16))
 
-        assertEquals(listOf(storm), warned(vigilance.statusAt(at(14, 16, 30))).warnings)
-        assertEquals(tomorrow, warned(vigilance.statusAt(at(14, 20))).worst)
+        assertEquals(listOf(storm), warned(vigilance.warnedAt(at(14, 16, 30))).warnings)
+        assertEquals(tomorrow, warned(vigilance.warnedAt(at(14, 20))).worst)
     }
 
     @Test
     fun `the worst colour comes first`() {
         val orange = warning(VigilanceLevel.ORANGE, at(14, 17), at(14, 19))
-        assertEquals(orange, warned(vigilance(storm, orange).statusAt(at(14, 9))).worst)
+        assertEquals(orange, warned(vigilance(storm, orange).warnedAt(at(14, 9))).worst)
     }
 
     @Test
     fun `an old bulletin never says green, but its warning still running stays`() {
         val now = at(14, 18)
-        assertEquals(VigilanceStatus.Outdated, vigilance().statusAt(now))
-        assertEquals(VigilanceStatus.Outdated, vigilance().statusDuring(at(14, 18), at(14, 21), now))
+        assertNull(vigilance().warnedAt(now))
+        assertNull(vigilance().statusDuring(at(14, 18), at(14, 21), now))
 
-        val warned = warned(vigilance(storm).statusAt(now))
+        val warned = warned(vigilance(storm).warnedAt(now))
         assertFalse(warned.isCurrent)
-        assertEquals(VigilanceStatus.Outdated, vigilance(storm).statusAt(at(14, 20)))
+        assertNull(vigilance(storm).warnedAt(at(14, 20)))
     }
 
     @Test
@@ -72,13 +72,6 @@ class CanyonVigilanceTest {
         warned(vigilance.statusDuring(at(14, 9), at(14, 13, 1), now))
         // Back just when it starts: outside.
         assertEquals(VigilanceStatus.Green, vigilance.statusDuring(at(14, 9), at(14, 13), now))
-        assertEquals(VigilanceStatus.NotYet, vigilance.statusDuring(at(15, 9), at(16, 2), now))
-    }
-
-    @Test
-    fun `overseas has no colour`() {
-        val overseas = CanyonVigilance(listOf(VigilanceDepartment("La Réunion", "https://meteofrance.re/fr/vigilance")), bulletin = null)
-        assertNull(overseas.statusAt(at(14, 9)))
-        assertNull(overseas.statusDuring(at(14, 9), at(14, 12), at(14, 8)))
+        assertNull(vigilance.statusDuring(at(15, 9), at(16, 2), now))
     }
 }

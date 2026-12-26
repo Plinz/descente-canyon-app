@@ -71,24 +71,19 @@ class VigilanceStore internal constructor(private val directory: File, private v
         _revision.update { it + 1 }
     }
 
-    /** The vigilance of the departments [canyonIds] reach; null for canyons outside France or without any file. */
+    /** The vigilance of the departments [canyonIds] reach; null for canyons outside mainland France or without any file. */
     fun vigilance(canyonIds: Collection<Int>): CanyonVigilance? {
         val file = file() ?: return null
         val reached = canyonIds.flatMap { file.canyons[it.toString()].orEmpty() }.distinct().mapNotNull { file.departments[it] }
         if (reached.isEmpty()) return null
-        val covered = reached.filter { it.warnings != null }
         return CanyonVigilance(
-            departments = covered.ifEmpty { reached }.map { VigilanceDepartment(it.name, it.url) },
-            bulletin = if (covered.isEmpty()) {
-                null
-            } else {
-                VigilanceBulletin(
-                    issuedAt = Instant.ofEpochSecond(file.issuedAt),
-                    from = Instant.ofEpochSecond(file.from),
-                    until = Instant.ofEpochSecond(file.until),
-                    warnings = covered.flatMap(::warningsOf),
-                )
-            },
+            departments = reached.map { VigilanceDepartment(it.name, it.url) },
+            bulletin = VigilanceBulletin(
+                issuedAt = Instant.ofEpochSecond(file.issuedAt),
+                from = Instant.ofEpochSecond(file.from),
+                until = Instant.ofEpochSecond(file.until),
+                warnings = reached.flatMap(::warningsOf),
+            ),
         )
     }
 
@@ -114,7 +109,7 @@ class VigilanceStore internal constructor(private val directory: File, private v
         return parsed
     }
 
-    private fun warningsOf(department: VigilanceDepartmentDto): List<VigilanceWarning> = department.warnings.orEmpty().map { row ->
+    private fun warningsOf(department: VigilanceDepartmentDto): List<VigilanceWarning> = department.warnings.map { row ->
         VigilanceWarning(
             phenomenon = VigilancePhenomenon.valueOf(row[0].content),
             level = when (row[1].int) {

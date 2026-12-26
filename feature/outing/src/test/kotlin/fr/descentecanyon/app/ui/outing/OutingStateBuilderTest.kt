@@ -149,7 +149,7 @@ class OutingStateBuilderTest {
         // Without network since the morning: the warning stays, with its time; green is no longer said.
         val evening = at(day.atTime(18, 0))
         assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = false), status(day, 17, 19, evening))
-        assertEquals(VigilanceStatus.Outdated, status(day.plusDays(1), 9, 15, evening))
+        assertEquals(null, status(day.plusDays(1), 9, 15, evening))
         // Times unknown: the whole day. Abroad: nothing.
         assertEquals(
             VigilanceStatus.Warned(listOf(storm), isCurrent = true),
