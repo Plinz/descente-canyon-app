@@ -50,6 +50,7 @@ from . import gauges as G
 from . import health as H
 from . import live_rivers as LR
 from . import reports as RP
+from . import review as RV
 from . import river_gauges as RGS
 from . import saih as SAIH
 from . import rain_store as RS
@@ -372,11 +373,12 @@ def _read_reports(context: _Context, today_utc: date) -> None:
     never_read = [
         canyon_id for canyon_id in _shipped_order(context) if store.page(canyon_id) is None and canyon_id not in fresh
     ]
-    to_read = (fresh + never_read)[: context.settings.debit_pages_per_run]
+    to_check = [canyon_id for canyon_id in store.pages_to_check() if canyon_id not in fresh and canyon_id in context.catalog]
+    to_read = (fresh + to_check + never_read)[: context.settings.debit_pages_per_run]
     read, failures = _read_pages(context.settings, context.sources, store, to_read)
     context.report["debitPages"] = {
         "newReports": len(fresh), "read": read, "failures": failures[:20],
-        "neverRead": max(len(never_read) - max(len(to_read) - len(fresh), 0), 0),
+        "neverRead": max(len(never_read) - max(len(to_read) - len(fresh) - len(to_check), 0), 0),
     }
 
 
@@ -403,11 +405,11 @@ def _read_pages(settings: Settings, sources: Sources, store: RP.ReportStore, to_
         try:
             html = sources.fetch_text(RP.DEBIT_PAGE_URL.format(id=canyon_id))
             read_at = datetime.fromtimestamp(sources.clock(), timezone.utc).isoformat()
-            reports = RP.parse_debit_page(*modules, canyon_id, html)
-            if not reports and store.page(canyon_id):
+            reports, message_days = RP.parse_debit_page(*modules, canyon_id, html)
+            if not reports and not message_days and store.page(canyon_id):
                 # A maintenance page or a changed format also parses to nothing: keep what was read before.
                 raise ValueError("no report on the page, the stored page is kept")
-            store.save_page(canyon_id, reports, read_at)
+            store.save_page(canyon_id, reports, read_at, message_days)
             read += 1
         except Exception as error:  # noqa: BLE001 - one page never stops the run
             failures.append({"id": canyon_id, "error": repr(error)[:200]})
@@ -757,6 +759,7 @@ def _estimate_and_publish(context: _Context, journal: Journal | None, today_utc:
             context.report["journal"] = journal.summary(today_utc)
         except Exception as error:  # noqa: BLE001
             context.report["journalError"] = repr(error)[:300]
+        _write_review(context, journal, today_utc, now)
     context.report["liveCheck"] = live_check
     if entries and publish and not context.partial and context.arrived is not None:
         count, coverage = context.arrived
@@ -766,6 +769,19 @@ def _estimate_and_publish(context: _Context, journal: Journal | None, today_utc:
     if entries and publish:
         _publish(context.settings, context.runner, entries, live_check, now, context.report)
     return entries
+
+
+def _write_review(context: _Context, journal: Journal, today_utc: date, now: float) -> None:
+    """The monthly review the admin shows (``review.py``); without it the estimates go out all the same."""
+
+    def name_of(canyon_id: int) -> str:
+        found = context.catalog.get(canyon_id)
+        return (found.canyon.get("nom") if found else None) or f"Canyon {canyon_id}"
+
+    try:
+        RV.write(context.settings.data_dir / "predictions", RV.build(journal, today_utc, name_of), iso_utc(now), context.runner.version)
+    except Exception as error:  # noqa: BLE001
+        context.report["reviewError"] = repr(error)[:300]
 
 
 @dataclass
@@ -815,7 +831,7 @@ def _estimate(context: _Context, journal: Journal | None, today_utc: date, now: 
     runner, store, report = context.runner, context.store, context.report
     values = values or _gauge_values(context, today_utc)
     ready, stations, daily_rain, automatic = values.ready, values.stations, values.daily_rain, values.automatic
-    grid = RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1))
+    grid = context.reports.without_messages(RP.recent_cells(context.reports.latest_grid(), today_utc + timedelta(days=1)))
     entries: dict[str, Any] = {}
     failures = 0
     errors: list[dict[str, Any]] = []  # the first failures, for the report
