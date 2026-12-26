@@ -164,7 +164,13 @@ object TestTags {
     const val OUTING_MENU = "outing_menu"
     const val OUTING_OPEN_SHEET = "outing_open_sheet"
     const val OUTING_DEPART_NOW = "outing_depart_now"
-    const val OUTING_DETAIL = "outing_detail"
+    const val OUTING_WARNINGS = "outing_warnings"
+    const val OUTING_ALERT_CHANGED = "outing_alert_changed"
+    const val OUTING_CONDITIONS_SHEET = "outing_conditions_sheet"
+    const val OUTING_DECISION = "outing_decision"
+    const val DECISION_SHEET = "decision_sheet"
+    const val DECISION_GIVE_UP = "decision_give_up"
+    const val DECISION_EASIER = "decision_easier"
     const val OUTING_BAG = "outing_bag"
     const val OUTINGS_NEW_STAY = "outings_new_stay"
     const val OUTINGS_NEW_OUTING = "outings_new_outing"
@@ -224,6 +230,8 @@ object TestTags {
 
     fun stayOutingMenu(id: Long): String = "stay_outing_menu_$id"
 
+    fun decisionDoubt(doubt: String) = "decision_doubt_$doubt"
+    fun decisionMoment(moment: String) = "decision_moment_$moment"
     fun outingCanyonCandidate(canyonId: Int): String = "outing_canyon_candidate_$canyonId"
 
     fun outingNextCanyon(index: Int): String = "outing_next_canyon_$index"

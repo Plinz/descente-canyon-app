@@ -7,6 +7,7 @@ import fr.descentecanyon.app.domain.model.CanyonDuration
 import fr.descentecanyon.app.domain.model.CanyonSeasonality
 import fr.descentecanyon.app.domain.model.CanyonVigilance
 import fr.descentecanyon.app.domain.model.CanyonWeather
+import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.DaylightCheck
 import fr.descentecanyon.app.domain.model.Debit
 import fr.descentecanyon.app.domain.model.EmergencyNumbers
@@ -41,6 +42,7 @@ internal data class OutingSources(
     val zone: ZoneId? = null,
     val isLoading: Boolean = true,
     val weather: CanyonWeather? = null,
+    val isWeatherLoading: Boolean = false,
     val predictions: CanyonDebitPredictions? = null,
     /** Of every canyon of the outing. */
     val vigilance: CanyonVigilance? = null,
@@ -66,6 +68,8 @@ internal data class OutingSources(
     val drive: DriveState? = null,
     /** The sheets of the canyons after the first one, by id; null when one could not be read. */
     val nextDetails: Map<Int, CanyonDetail?> = emptyMap(),
+    /** The flows estimated for the canyons after the first one, on the day of the outing, by id. */
+    val nextEstimates: Map<Int, DailyDebitPrediction> = emptyMap(),
     /** What the topos say of going on from each canyon of the outing, by the canyon it starts from. */
     val chains: Map<Int, List<CanyonChain>> = emptyMap(),
     val gearList: GearListSettings = GearListSettings(),
@@ -100,7 +104,13 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
     val approach = CanyonDuration.parse(canyon?.tempsApproche)
     val descent = CanyonDuration.parse(canyon?.tempsDescente)
     val back = CanyonDuration.parse(canyon?.tempsRetour)
-    val nextCanyons = nextCanyonStates(detail, canyonId, current.nextCanyons, sources.nextDetails, sources.chains)
+    val nextCanyons = nextCanyonStates(detail, canyonId, current.nextCanyons, sources.nextDetails, sources.chains).map { next ->
+        // Nor for a forbidden canyon, like the first one.
+        next.copy(
+            estimate = sources.nextEstimates[next.canyon.canyonId]
+                ?.takeIf { it.date == current.date && next.detail?.canyon?.isForbidden != true },
+        )
+    }
     val nextLoaded = current.nextCanyons.all { it.canyonId in sources.nextDetails }
     val lastDetail = nextCanyons.lastOrNull()?.detail ?: detail
     val sheetShuttle = dayShuttle(listOf(canyon) + nextCanyons.map { it.detail?.canyon })
@@ -146,6 +156,7 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
     val saved = sources.saved
     return OutingPlanUiState(
         canyon = detail,
+        isWeatherLoading = sources.isWeatherLoading,
         isLoading = sources.isLoading || choices == null || !sources.savedResolved,
         choices = current,
         today = today,
@@ -167,8 +178,10 @@ internal fun buildOutingState(canyonId: Int, choices: OutingChoices?, sources: O
         sunset = sunset,
         daylight = schedule?.let { DaylightCheck.of(it, sunset) } ?: DaylightCheck.Unknown,
         dayWeather = dayWeather,
+        forecastAt = sources.weather?.fetchedAt?.takeIf { dayWeather != null },
         // None for a forbidden canyon, on the plan nor in the message shared.
         estimate = sources.predictions?.predictions?.takeUnless { canyon?.isForbidden == true }?.firstOrNull { it.date == current.date },
+        estimateAt = sources.predictions?.computedAt,
         vigilance = outingVigilance(sources.vigilance, current.date, schedule?.walkStart, latestBack, zone, clock.instant()),
         lastReport = sources.lastReport,
         emergencyNumbers = canyon?.pays?.let(EmergencyNumbers::forCountries) ?: listOf(EmergencyNumbers.EUROPEAN),

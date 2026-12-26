@@ -12,9 +12,23 @@ import fr.descentecanyon.app.domain.model.MessageAudience
 import fr.descentecanyon.app.domain.model.MessageSection
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.design.DcDatePickerDialog
+import java.time.LocalDateTime
 
 /** What opens over the plan: one sheet or dialog at a time. */
-internal enum class PlanOverlay { CANYONS, DAY, DEPARTURE, GROUP, ALERT_MARGIN, NOTIFY, BAG, DELETE, SHARE_LINK }
+internal enum class PlanOverlay {
+    CANYONS,
+    DAY,
+    DEPARTURE,
+    GROUP,
+    ALERT_MARGIN,
+    NOTIFY,
+    BAG,
+    DELETE,
+    SHARE_LINK,
+    TIMES,
+    CONDITIONS,
+    DECISION,
+}
 
 /**
  * The sheet or dialog of the plan that [overlay] names, if any; [onDismiss] closes it. The choices go to
@@ -31,6 +45,13 @@ internal fun PlanOverlays(
     onDismiss: () -> Unit,
     onOpenCanyon: (canyonId: Int) -> Unit,
     onManagePlaces: () -> Unit,
+    moment: OutingMoment,
+    now: LocalDateTime,
+    doubts: Set<DecisionDoubt>,
+    onToggleDoubt: (DecisionDoubt) -> Unit,
+    onOpenOverlay: (PlanOverlay) -> Unit,
+    onGiveUp: () -> Unit,
+    onOpenEmergency: () -> Unit,
 ) {
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
@@ -130,6 +151,34 @@ internal fun PlanOverlays(
                 }) { Text(stringResource(R.string.outing_delete_action)) }
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+
+        PlanOverlay.TIMES -> TimesSheet(
+            state = state,
+            // Now is a mark of the day once in it.
+            now = now.takeIf { moment != OutingMoment.PREPARATION },
+            onOpen = onOpenOverlay,
+            onAdjust = viewModel::adjustPhase,
+            onDismiss = onDismiss,
+        )
+
+        PlanOverlay.CONDITIONS -> ConditionsSheet(state = state, onDismiss = onDismiss)
+
+        PlanOverlay.DECISION -> DecisionSheet(
+            state = state,
+            initialMoment = moment,
+            doubts = doubts,
+            onToggle = onToggleDoubt,
+            onOpenCanyon = { canyonId ->
+                onDismiss()
+                onOpenCanyon(canyonId)
+            },
+            onGiveUp = onGiveUp,
+            onEmergency = {
+                onDismiss()
+                onOpenEmergency()
+            },
+            onDismiss = onDismiss,
         )
 
         null -> Unit

@@ -106,6 +106,8 @@ sealed interface Screen {
         val sharedCode: String? = null,
         val sharedVersion: Int = 0,
         val sharedPlan: Boolean = false,
+        /** When the decision sheet was asked for, from the notification of the outing under way; 0: not asked. */
+        val decisionRequest: Long = 0,
     ) : Screen
 
     /** A link someone shared: by its short [code], or an outing the link carries whole ([payload]). */

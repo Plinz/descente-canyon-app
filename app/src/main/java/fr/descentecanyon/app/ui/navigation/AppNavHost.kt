@@ -355,8 +355,9 @@ private fun AppNavGraph(navController: NavHostController, topLevelContentPadding
             FeedbackScreen(onBackClick = dropUnlessResumed { navController.popBackStack() })
         }
 
-        composable<Screen.OutingPlan> {
+        composable<Screen.OutingPlan> { entry ->
             OutingPlanScreen(
+                decisionRequest = entry.toRoute<Screen.OutingPlan>().decisionRequest,
                 onBackClick = dropUnlessResumed { navController.popBackStack() },
                 onOpenEmergency = dropUnlessResumedWith { canyonId: Int -> navController.navigateSingleTop(Screen.Emergency(canyonId)) },
                 onReportFlow = { canyonId, date ->

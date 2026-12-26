@@ -34,8 +34,11 @@ sealed interface AppLaunchTarget {
     /** "I'm back" from an outing notification: the outing ends, then the flow seen is reported. */
     data class OutingBack(val outingId: Long, val canyonId: Int, val date: String? = null) : AppLaunchTarget
 
-    /** The plan of a saved outing, to push its alert back or end it (notification before the alert). */
-    data class OutingPlan(val outingId: Long, val canyonId: Int) : AppLaunchTarget
+    /**
+     * The plan of a saved outing, to push its alert back or end it (notification before the alert), or
+     * on its decision sheet ([openDecision], from the notification of the outing under way).
+     */
+    data class OutingPlan(val outingId: Long, val canyonId: Int, val openDecision: Boolean = false) : AppLaunchTarget
 
     /** A screen without arguments, opened from a notification or a launcher shortcut. */
     data class Section(val section: LaunchSection, val clearBackStack: Boolean = true) : AppLaunchTarget
@@ -77,6 +80,7 @@ fun Intent.putLaunchTarget(target: AppLaunchTarget): Intent = when (target) {
     is AppLaunchTarget.OutingPlan -> putExtra(EXTRA_LAUNCH_TARGET_KIND, TARGET_OUTING_PLAN)
         .putExtra(EXTRA_CANYON_ID, target.canyonId)
         .putExtra(EXTRA_OUTING_ID, target.outingId)
+        .putExtra(EXTRA_OPEN_DECISION, target.openDecision)
 
     is AppLaunchTarget.Section -> putExtra(EXTRA_LAUNCH_TARGET_KIND, TARGET_SECTION)
         .putExtra(EXTRA_SECTION, target.section.name)
@@ -113,7 +117,9 @@ fun consumeLaunchTarget(intent: Intent?, appLinks: AppLinks = AppLinks.NONE): Ap
             AppLaunchTarget.OutingBack(outingId, canyonId, intent.getStringExtra(EXTRA_DATE))
         }
 
-        TARGET_OUTING_PLAN -> outingTarget(intent, AppLaunchTarget::OutingPlan)
+        TARGET_OUTING_PLAN -> outingTarget(intent) { outingId, canyonId ->
+            AppLaunchTarget.OutingPlan(outingId, canyonId, openDecision = intent.getBooleanExtra(EXTRA_OPEN_DECISION, false))
+        }
 
         TARGET_SECTION -> LaunchSection.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SECTION) }
             ?.let { section ->
@@ -130,6 +136,7 @@ fun consumeLaunchTarget(intent: Intent?, appLinks: AppLinks = AppLinks.NONE): Ap
     intent.removeExtra(EXTRA_CLEAR_BACKSTACK)
     intent.removeExtra(EXTRA_SECTION)
     intent.removeExtra(EXTRA_OUTING_ID)
+    intent.removeExtra(EXTRA_OPEN_DECISION)
     return target
 }
 
@@ -168,6 +175,7 @@ private const val EXTRA_OPEN_DEBITS_TAB = "launch_target_open_debits_tab"
 private const val EXTRA_CLEAR_BACKSTACK = "launch_target_clear_backstack"
 private const val EXTRA_SECTION = "launch_target_section"
 private const val EXTRA_OUTING_ID = "launch_target_outing_id"
+private const val EXTRA_OPEN_DECISION = "launch_target_open_decision"
 private const val TARGET_NOTIFICATIONS = "notifications"
 private const val TARGET_CANYON_DETAIL = "canyon_detail"
 private const val TARGET_SECTION = "section"

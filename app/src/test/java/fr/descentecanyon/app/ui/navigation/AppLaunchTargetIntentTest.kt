@@ -48,7 +48,12 @@ class AppLaunchTargetIntentTest {
 
     @Test
     fun `notification targets of an outing survive the intent round trip`() {
-        listOf(AppLaunchTarget.OutingBack(7, 42), AppLaunchTarget.OutingPlan(7, 42), AppLaunchTarget.DebitForm(42)).forEach { target ->
+        listOf(
+            AppLaunchTarget.OutingBack(7, 42),
+            AppLaunchTarget.OutingPlan(7, 42),
+            AppLaunchTarget.OutingPlan(7, 42, openDecision = true),
+            AppLaunchTarget.DebitForm(42),
+        ).forEach { target ->
             assertEquals(target, consumeLaunchTarget(Intent().putLaunchTarget(target)))
         }
         assertEquals(AppLaunchTarget.None, consumeLaunchTarget(Intent().putLaunchTarget(AppLaunchTarget.OutingBack(0, 42))))

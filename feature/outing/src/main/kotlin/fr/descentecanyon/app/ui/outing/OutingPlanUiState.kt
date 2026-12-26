@@ -45,6 +45,8 @@ data class NextCanyonState(
     val drive: DriveTime? = null,
     /** What the topos say of going from the canyon before to this one, when reviewed. */
     val chain: CanyonChain? = null,
+    /** The flow estimated for the day of the outing. */
+    val estimate: DailyDebitPrediction? = null,
 )
 
 /**
@@ -68,12 +70,39 @@ enum class OutingStage {
     UNDERWAY,
 }
 
+/** Where the group stands in its day: what the screen puts first, and what there is to decide. */
+enum class OutingMoment {
+    /** Before the day, or not planned yet: go or give up. */
+    PREPARATION,
+
+    /** At the car park, before the canyon: go or give up. */
+    ARRIVAL,
+
+    /** From the start of the descent: go on or get out. */
+    DESCENT,
+}
+
+/** The moment of the outing at [now], in the canyon's hours. */
+internal fun OutingPlanUiState.momentAt(now: LocalDateTime): OutingMoment {
+    val schedule = schedule ?: return OutingMoment.PREPARATION
+    // An outing planned for later, or over, is prepared; between the car park and the start on foot it is not under way yet.
+    val onSite = savedOuting != null && !now.isBefore(schedule.arriveParking) &&
+        (stage == OutingStage.UNDERWAY || now.isBefore(schedule.walkStart))
+    return when {
+        !onSite -> OutingMoment.PREPARATION
+        now.isBefore(schedule.descentStart?.estimate ?: schedule.walkStart) -> OutingMoment.ARRIVAL
+        else -> OutingMoment.DESCENT
+    }
+}
+
 /** What the last bulletin, issued at [issuedAt], says of the hours of the outing. */
 data class OutingVigilance(val status: VigilanceStatus, val departments: String, val issuedAt: Instant, val readAt: Instant)
 
 data class OutingPlanUiState(
     val canyon: CanyonDetail? = null,
     val isLoading: Boolean = true,
+    /** The forecast is being read: without one yet, nothing says there is none. */
+    val isWeatherLoading: Boolean = false,
     val choices: OutingChoices,
     val today: LocalDate,
     /**
@@ -103,7 +132,11 @@ data class OutingPlanUiState(
     val daylight: DaylightCheck = DaylightCheck.Unknown,
     /** Forecast of the chosen day, when the forecast covers it. */
     val dayWeather: DailyWeather? = null,
+    /** When the forecast of [dayWeather] was downloaded. */
+    val forecastAt: Instant? = null,
     val estimate: DailyDebitPrediction? = null,
+    /** When [estimate] was computed. */
+    val estimateAt: Instant? = null,
     /** Météo-France's vigilance during the outing; null when no recent bulletin covers it. */
     val vigilance: OutingVigilance? = null,
     val lastReport: Debit? = null,

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -91,7 +92,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
 
     /**
      * During an outing: a silent notification that opens the emergency screen, over the lock screen
-     * too, and ends the outing. The lock screen hides the canyon name when content is hidden there.
+     * too, or the decision to go on or get out, and ends the outing. The lock screen hides the canyon name when content is hidden there.
      */
     fun publishOutingOngoing(outing: PlannedOuting): Boolean {
         if (!canPostNotifications(OUTINGS_CHANNEL_ID)) return false
@@ -119,7 +120,9 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
             .setPublicVersion(publicVersion)
             .setContentIntent(emergency)
             .addAction(emergencyAction(emergency))
-            .addAction(outingBackAction(outing))
+            .addAction(outingDecisionAction(outing))
+            // Third of three: the short label, else it is cut with large text.
+            .addAction(outingBackAction(outing, R.string.outing_end_short))
             .build()
         notifySafely(outingNotificationId(OUTING_ONGOING_NOTIFICATION_BASE, outing.id), notification)
         return true
@@ -665,8 +668,26 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         intent,
     ).build()
 
+    /** "Go on or get out?": the plan of the outing, on what to look at together. */
+    private fun outingDecisionAction(outing: PlannedOuting): NotificationCompat.Action {
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putLaunchTarget(AppLaunchTarget.OutingPlan(outing.id, outing.canyonId, openDecision = true))
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            OUTING_DECISION_REQUEST_CODE_BASE + outing.id.toInt() % OUTING_ID_RANGE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Action.Builder(
+            fr.descentecanyon.app.R.drawable.ic_launcher_foreground,
+            context.getString(R.string.decision_continue_short),
+            pendingIntent,
+        ).build()
+    }
+
     /** "I'm back": ends the outing and opens the flow report form. */
-    private fun outingBackAction(outing: PlannedOuting): NotificationCompat.Action {
+    private fun outingBackAction(outing: PlannedOuting, @StringRes label: Int = R.string.outing_end_action): NotificationCompat.Action {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putLaunchTarget(AppLaunchTarget.OutingBack(outing.id, outing.canyonId, outing.dayIn(ZoneId.systemDefault()).toString()))
@@ -678,7 +699,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         )
         return NotificationCompat.Action.Builder(
             fr.descentecanyon.app.R.drawable.ic_launcher_foreground,
-            context.getString(R.string.outing_end_action),
+            context.getString(label),
             pendingIntent,
         ).build()
     }
@@ -779,6 +800,7 @@ class AppNotificationPublisher @Inject constructor(@param:ApplicationContext pri
         const val OUTING_DAM_REQUEST_CODE_BASE = 70_000_000
         const val OUTING_WEATHER_REQUEST_CODE_BASE = 80_000_000
         const val OUTING_VIGILANCE_REQUEST_CODE_BASE = 90_000_000
+        const val OUTING_DECISION_REQUEST_CODE_BASE = 100_000_000
 
         fun outingNotificationId(base: Int, outingId: Long): Int = base + (outingId % OUTING_ID_RANGE).toInt()
 

@@ -54,6 +54,7 @@ import fr.descentecanyon.app.domain.model.MeasuredRiverFlow
 import fr.descentecanyon.app.domain.model.NearbyCanyon
 import fr.descentecanyon.app.domain.model.isAddedInApp
 import fr.descentecanyon.app.ui.components.debitRangeWord
+import fr.descentecanyon.app.ui.components.rememberNow
 import fr.descentecanyon.app.ui.design.LocalDcColors
 import fr.descentecanyon.app.ui.test.TestTags
 import java.time.Duration
