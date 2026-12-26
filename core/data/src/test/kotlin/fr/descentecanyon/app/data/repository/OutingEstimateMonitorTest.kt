@@ -35,10 +35,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -46,6 +42,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class OutingEstimateMonitorTest {
 
@@ -285,7 +285,8 @@ class OutingEstimateMonitorTest {
     @Test
     fun `an outing moved to another day is told again, and one abroad has no vigilance`() = runTest {
         assertEquals(1, toldNow().size)
-        outings.value = listOf(outing.copy(start = outing.start.minusSeconds(80_000), expectedBack = outing.expectedBack.minusSeconds(80_000)))
+        outings.value =
+            listOf(outing.copy(start = outing.start.minusSeconds(80_000), expectedBack = outing.expectedBack.minusSeconds(80_000)))
         warnings = listOf(storm.copy(from = Instant.parse("2026-07-14T16:00:00Z")))
         assertEquals(0, toldNow().single().horizonDays)
 

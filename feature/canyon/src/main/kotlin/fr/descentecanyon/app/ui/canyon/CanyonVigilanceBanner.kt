@@ -108,7 +108,11 @@ internal fun VigilanceBanner(
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (!status.isCurrent) {
-                            Text(stringResource(R.string.vigilance_older), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.vigilance_older),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
@@ -220,7 +224,11 @@ internal fun CanyonVigilanceDetails(vigilance: CanyonVigilance) {
         } else if (toCome.isEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(14.dp), shape = CircleShape, color = VigilanceGreen) {}
-                Text(stringResource(R.string.vigilance_sheet_green), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.vigilance_sheet_green),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
         Text(stringResource(R.string.vigilance_sheet_body), style = MaterialTheme.typography.bodyMedium)

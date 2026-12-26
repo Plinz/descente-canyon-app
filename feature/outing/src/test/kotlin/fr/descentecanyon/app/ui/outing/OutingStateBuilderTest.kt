@@ -18,12 +18,6 @@ import fr.descentecanyon.app.domain.model.VigilanceStatus
 import fr.descentecanyon.app.domain.model.VigilanceWarning
 import fr.descentecanyon.app.domain.model.WeatherLocationSource
 import fr.descentecanyon.app.domain.model.WeatherTarget
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -31,6 +25,12 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class OutingStateBuilderTest {
 
@@ -151,7 +151,10 @@ class OutingStateBuilderTest {
         assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = false), status(day, 17, 19, evening))
         assertEquals(VigilanceStatus.Outdated, status(day.plusDays(1), 9, 15, evening))
         // Times unknown: the whole day. Abroad: nothing.
-        assertEquals(VigilanceStatus.Warned(listOf(storm), isCurrent = true), outingVigilance(vigilance, day, null, null, paris, now)?.status)
+        assertEquals(
+            VigilanceStatus.Warned(listOf(storm), isCurrent = true),
+            outingVigilance(vigilance, day, null, null, paris, now)?.status,
+        )
         assertEquals(null, outingVigilance(null, day, null, null, paris, now))
     }
 }

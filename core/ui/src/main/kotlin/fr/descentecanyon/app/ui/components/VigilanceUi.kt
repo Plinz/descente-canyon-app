@@ -42,8 +42,11 @@ private fun phenomenonRes(phenomenon: VigilancePhenomenon): Int = when (phenomen
 }
 
 /** "Vigilance jaune orages". */
-fun vigilanceLabel(resources: Resources, warning: VigilanceWarning): String =
-    resources.getString(R.string.vigilance_label, resources.getString(levelRes(warning.level)), resources.getString(phenomenonRes(warning.phenomenon)))
+fun vigilanceLabel(resources: Resources, warning: VigilanceWarning): String = resources.getString(
+    R.string.vigilance_label,
+    resources.getString(levelRes(warning.level)),
+    resources.getString(phenomenonRes(warning.phenomenon)),
+)
 
 /**
  * "de 13:00 à 20:00", "jusqu'à 20:00" once started, "demain de 14:00 à minuit": the hours of [warning]

@@ -37,8 +37,12 @@ class OutingEstimateWorker(appContext: Context, params: WorkerParameters) : Coro
         val weatherAlerts = runCatching { monitor.refreshWeatherAlerts() }.getOrDefault(emptyList())
         val publisher = entryPoint.appNotificationPublisher()
         alerts.filter { OutingQuietHours.canTell(it.outing) }.forEach { if (publisher.publishOutingFlowAlert(it)) monitor.markAlerted(it) }
-        damAlerts.filter { OutingQuietHours.canTell(it.outing) }.forEach { if (publisher.publishOutingDamAlert(it)) monitor.markDamAlerted(it) }
-        weatherAlerts.filter { OutingQuietHours.canTell(it.outing) }.forEach { if (publisher.publishOutingWeatherAlert(it)) monitor.markWeatherAlerted(it) }
+        damAlerts.filter {
+            OutingQuietHours.canTell(it.outing)
+        }.forEach { if (publisher.publishOutingDamAlert(it)) monitor.markDamAlerted(it) }
+        weatherAlerts.filter {
+            OutingQuietHours.canTell(it.outing)
+        }.forEach { if (publisher.publishOutingWeatherAlert(it)) monitor.markWeatherAlerted(it) }
         // After the forecast: a storm it told already is not said again in yellow.
         runCatching { entryPoint.outingVigilanceCheck().run() }
         return Result.success()

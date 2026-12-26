@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.net.toUri
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,13 +101,16 @@ class OutingReminderScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (!context.needsExactAlarmPermission()) {
+        if (canScheduleExactAlarms(alarmManager)) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         } else {
             // Inexact, but it still fires while the phone sleeps, within a window after the time asked.
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, inexactTriggerAt(triggerAt, now.toEpochMilli()), pendingIntent)
         }
     }
+
+    private fun canScheduleExactAlarms(alarmManager: AlarmManager): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     private companion object {
         const val LEGACY_WORK_TAG = "outing"

@@ -175,6 +175,24 @@ Règles d'affichage pour tous les lots :
 - un bulletin qui ne couvre plus l'heure demandée ne montre plus de couleur ;
 - aucune alerte à un proche.
 
+## 6. Lot 1 : choix et réalisation (26/12/2026)
+
+Choix : sortie avec une ligne (version A), notification N3 (jaune sans son, une fois par sortie ; orange et rouge
+avec son), fiche avec une ligne fixe plus voyante (variante à choisir). Les avertissements n'existent que si
+« Alarmes et rappels » est autorisé : sans elle, la relecture arriverait n'importe quand, elle est donc coupée.
+L'affichage, lui, reste.
+
+Précisions trouvées en codant :
+
+- **L'heure du bulletin suffit pour le dire périmé.** Sur 1 484 jours, il en est sorti un vers 6 h et un vers 16 h
+  dans plus de 99,5 % des cas. Un bulletin est périmé si celui de 6 h ou de 16 h, plus une heure, aurait dû le
+  remplacer. Le fichier ne porte donc pas d'heure de lecture, et un serveur arrêté, une source arrêtée ou un
+  téléphone sans réseau se voient de la même façon.
+- **Une alerte encore en cours reste affichée** même si le bulletin est périmé, avec son heure. Seul le vert disparaît.
+- **571 des 1 874 bassins français** ont été corrigés depuis les contours du rejeu (recouvrement sous la moitié). Sans
+  eux, le résultat tient : jaune 28,0 % des jours, 94,4 % des averses vues, 6,3 suivies pour 100.
+- **Trois relectures** par sortie, à l'heure exacte : 2 h avant le départ, au départ, au début de la marche.
+
 ## Sources
 
 - [Vigilance, data.gouv.fr](https://www.data.gouv.fr/datasets/vigilance-meteorologique)
