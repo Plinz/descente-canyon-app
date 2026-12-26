@@ -2029,7 +2029,7 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_whats_new">Nouveautés</string>
     <string name="settings_whats_new_hint">Ce qui a changé dans l\'app</string>
     <string name="outing_permissions_title">Pour vous suivre pendant la sortie</string>
-    <string name="outing_permissions_body">Une notification « Sortie en cours » garde les secours à portée, même écran verrouillé, et un rappel vient à l\'heure du retour, même téléphone en veille. Android va demander de les autoriser.</string>
+    <string name="outing_permissions_body">Une notification « Sortie en cours » garde les secours à portée, même écran verrouillé, et un rappel vient à l\'heure du retour, même téléphone en veille. La vigilance de Météo-France est relue avant votre départ. Android va demander de les autoriser.</string>
     <string name="outing_permissions_continue">Continuer</string>
     <string name="outing_permissions_later">Plus tard</string>
     <string name="settings_section_help">Aide</string>

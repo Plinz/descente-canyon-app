@@ -2029,7 +2029,7 @@ Busca un barranco y añádelo a tus favoritos.</string>
     <string name="settings_whats_new">Novedades</string>
     <string name="settings_whats_new_hint">Lo que ha cambiado en la app</string>
     <string name="outing_permissions_title">Para acompañarle durante la salida</string>
-    <string name="outing_permissions_body">Una notificación «Salida en curso» mantiene el rescate al alcance, incluso con la pantalla bloqueada, y un recordatorio llega a la hora del regreso, incluso en reposo. Android le pedirá que lo permita.</string>
+    <string name="outing_permissions_body">Una notificación «Salida en curso» mantiene el rescate al alcance, incluso con la pantalla bloqueada, y un recordatorio llega a la hora del regreso, incluso en reposo. Los avisos de Météo-France se releen antes de salir. Android le pedirá que lo permita.</string>
     <string name="outing_permissions_continue">Continuar</string>
     <string name="outing_permissions_later">Más tarde</string>
     <string name="settings_section_help">Ayuda</string>

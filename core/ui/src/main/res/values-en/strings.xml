@@ -1984,7 +1984,7 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_whats_new">What\'s new</string>
     <string name="settings_whats_new_hint">What has changed in the app</string>
     <string name="outing_permissions_title">To follow you during the outing</string>
-    <string name="outing_permissions_body">An “Outing under way” notification keeps help within reach, even on the lock screen, and a reminder comes at the return time, even when the phone sleeps. Android will ask you to allow them.</string>
+    <string name="outing_permissions_body">An “Outing under way” notification keeps help within reach, even on the lock screen, and a reminder comes at the return time, even when the phone sleeps. The Météo-France warnings are read again before you leave. Android will ask you to allow them.</string>
     <string name="outing_permissions_continue">Continue</string>
     <string name="outing_permissions_later">Later</string>
     <string name="settings_section_help">Help</string>

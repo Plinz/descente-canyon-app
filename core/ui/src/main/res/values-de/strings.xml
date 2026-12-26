@@ -1984,7 +1984,7 @@ Suche nach einem Canyon und füge ihn deinen Favoriten hinzu.</string>
     <string name="settings_whats_new">Neuigkeiten</string>
     <string name="settings_whats_new_hint">Was sich in der App geändert hat</string>
     <string name="outing_permissions_title">Damit Sie während der Tour begleitet werden</string>
-    <string name="outing_permissions_body">Eine Benachrichtigung „Tour läuft“ hält die Rettung griffbereit, auch auf dem Sperrbildschirm, und eine Erinnerung kommt zur Rückkehrzeit, auch im Ruhezustand. Android fragt nach der Erlaubnis.</string>
+    <string name="outing_permissions_body">Eine Benachrichtigung „Tour läuft“ hält die Rettung griffbereit, auch auf dem Sperrbildschirm, und eine Erinnerung kommt zur Rückkehrzeit, auch im Ruhezustand. Die Warnungen von Météo-France werden vor der Abfahrt neu gelesen. Android fragt nach der Erlaubnis.</string>
     <string name="outing_permissions_continue">Weiter</string>
     <string name="outing_permissions_later">Später</string>
     <string name="settings_section_help">Hilfe</string>

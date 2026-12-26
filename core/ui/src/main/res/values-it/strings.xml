@@ -2029,7 +2029,7 @@ Cerca un canyon e aggiungilo ai tuoi preferiti.</string>
     <string name="settings_whats_new">Novità</string>
     <string name="settings_whats_new_hint">Cosa è cambiato nell\'app</string>
     <string name="outing_permissions_title">Per seguirti durante l\'uscita</string>
-    <string name="outing_permissions_body">Una notifica «Uscita in corso» tiene i soccorsi a portata di mano, anche a schermo bloccato, e un promemoria arriva all\'ora del rientro, anche in standby. Android ti chiederà di consentirlo.</string>
+    <string name="outing_permissions_body">Una notifica «Uscita in corso» tiene i soccorsi a portata di mano, anche a schermo bloccato, e un promemoria arriva all\'ora del rientro, anche in standby. L\'allerta di Météo-France è riletta prima della partenza. Android ti chiederà di consentirlo.</string>
     <string name="outing_permissions_continue">Continua</string>
     <string name="outing_permissions_later">Più tardi</string>
     <string name="settings_section_help">Aiuto</string>
