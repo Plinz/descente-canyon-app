@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -75,7 +76,7 @@ class OutingPlanE2ETest : BaseE2eTest() {
         waitForTag(TestTags.OUTING_SUMMARY)
         composeRule.onNodeWithTag(TestTags.OUTING_GROUP_ROW).performClick()
         waitForTag(TestTags.OUTING_GROUP_SIZE)
-        composeRule.onNodeWithText(plural(R.plurals.outing_group_size, 4)).assertExists()
+        composeRule.onNodeWithTag(TestTags.OUTING_GROUP_SIZE).assertTextEquals(plural(R.plurals.outing_group_size, 4))
         composeRule.onNodeWithContentDescription(string(R.string.outing_group_more)).performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(
@@ -232,11 +233,8 @@ class OutingPlanE2ETest : BaseE2eTest() {
         }
         relaunchWith {}
 
-        waitForTag(TestTags.HOME_UPCOMING_OUTINGS)
-        composeRule.onNodeWithText(string(R.string.home_all_outings)).performClick()
-        val id = runBlocking { outingRepository.observeAll().first().single().id }
-        waitForTag(TestTags.outingRow(id))
-        composeRule.onNodeWithTag(TestTags.outingRow(id), useUnmergedTree = true).performClick()
+        waitForTag(TestTags.HOME_ACTIVE_OUTING)
+        composeRule.onNodeWithTag(TestTags.HOME_ACTIVE_OUTING).performSemanticsAction(SemanticsActions.OnClick)
 
         waitForTag(TestTags.OUTING_DECISION)
         composeRule.onNodeWithTag(TestTags.OUTING_DECISION).performSemanticsAction(SemanticsActions.OnClick)

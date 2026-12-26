@@ -94,12 +94,14 @@ import fr.descentecanyon.app.ui.test.TestTags
 import fr.descentecanyon.app.ui.theme.DescenteCanyonTheme
 import fr.descentecanyon.app.ui.welcome.OnboardingTourScreen
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -114,7 +116,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appServerRepository: AppServerRepository
 
-    private val incomingLaunchTargets = MutableSharedFlow<AppLaunchTarget>(extraBufferCapacity = 1)
+    /**
+     * What a notification or a link asks for while the app is open. Kept until the screens read it: an
+     * activity made again at that moment (dark theme come with the evening) is not listening yet.
+     */
+    private val launchTargetQueue = Channel<AppLaunchTarget>(Channel.BUFFERED)
+    private val incomingLaunchTargets = launchTargetQueue.receiveAsFlow()
 
     /** The link a shared page gave Google Play: opened once the screens are there (after the welcome). */
     private val installLinkTarget = MutableStateFlow<AppLaunchTarget?>(null)
@@ -181,7 +188,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         val launchTarget = resolveLaunchTarget(intent)
         if (launchTarget != AppLaunchTarget.None) {
-            incomingLaunchTargets.tryEmit(launchTarget)
+            launchTargetQueue.trySend(launchTarget)
         }
     }
 
@@ -204,7 +211,7 @@ class MainActivity : ComponentActivity() {
 private fun AppStartupScreen(
     appStartupCoordinator: AppStartupCoordinator,
     initialLaunchTarget: AppLaunchTarget,
-    incomingLaunchTargets: MutableSharedFlow<AppLaunchTarget>,
+    incomingLaunchTargets: Flow<AppLaunchTarget>,
     installLinkTarget: MutableStateFlow<AppLaunchTarget?>,
 ) {
     val retryVersion = remember { mutableIntStateOf(0) }
@@ -329,7 +336,7 @@ private const val DARK_NAVIGATION_SCRIM = 0x801B1B1B.toInt()
 @Composable
 private fun MainScreen(
     initialLaunchTarget: AppLaunchTarget,
-    incomingLaunchTargets: MutableSharedFlow<AppLaunchTarget>,
+    incomingLaunchTargets: Flow<AppLaunchTarget>,
     installLinkTarget: MutableStateFlow<AppLaunchTarget?>,
 ) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
