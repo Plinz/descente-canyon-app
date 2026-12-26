@@ -21,7 +21,7 @@ for path in "$DIR"/*; do
     job="$(basename "$path")"
     rm -f -- "$path"
     case "$job" in
-        catalog|predictions|reports|app-canyons|tiles|backup) ;;
+        catalog|predictions|reports|app-canyons|vigilance|tiles|backup) ;;
         *) echo "request ignored: $job" >&2; continue ;;
     esac
     unit="dc-$job.service"

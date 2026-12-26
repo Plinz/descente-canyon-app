@@ -29,7 +29,6 @@ import math
 import os
 import sqlite3
 import sys
-import tempfile
 import time
 import urllib.error
 from collections import Counter
@@ -43,7 +42,7 @@ from zoneinfo import ZoneInfo
 from .. import manifest
 from ..canyons.content import FIRST_APP_CANYON_ID
 from ..config import Settings
-from ..publish import atomic_write_bytes, prune_files, publication_lock, publish_file
+from ..publish import atomic_write_bytes
 from ..util import exclusive_file_lock, iso_utc
 from . import bafu as BAFU
 from . import catch_up as CU
@@ -465,7 +464,7 @@ def _publish_rivers(settings: Settings, gauges: RGS.RiverGauges, now: float, rep
     payload = LR.payload(gauges, now)
     if payload["gauges"]:
         report["gauges"] = len(payload["gauges"])
-        _publish_file(settings, "rivers", LR.SCHEMA, _gzipped(payload), now)
+        manifest.publish_entry(settings, "rivers", LR.SCHEMA, _gzipped(payload), iso_utc(now))
 
 
 def _reports_locked(settings: Settings, sources: Sources) -> dict[str, Any]:
@@ -1005,29 +1004,9 @@ def _publish(settings: Settings, runner: ModelRunner, entries: dict[str, Any], l
 
 
 def _publish_bytes(settings: Settings, data: bytes, now: float, report: dict) -> None:
-    published = _publish_file(settings, "predictions", SCHEMA, data, now)
+    published, _ = manifest.publish_entry(settings, "predictions", SCHEMA, data, iso_utc(now))
     report.update({"published": True, "file": published["path"], "size": published["size"]})
     report["publications"] = report.get("publications", 0) + 1
-
-
-def _publish_file(settings: Settings, name: str, schema: int, data: bytes, now: float) -> dict[str, Any]:
-    """Publishes a gzipped JSON as the manifest's entry [name]."""
-    with tempfile.TemporaryDirectory(prefix="dc-predictions-", dir=settings.data_dir) as tmp:
-        source = Path(tmp) / f"{name}.json.gz"
-        source.write_bytes(data)
-        with publication_lock(settings.lock_path):
-            published = publish_file(settings.v1_dir, source, ".json.gz")
-            state = manifest.load_state(settings)
-            state[name] = {
-                "schemaVersion": schema,
-                "dataVersion": iso_utc(now),
-                "path": published["path"],
-                "sha256": published["sha256"],
-                "size": published["size"],
-            }
-            manifest.publish(settings, state)
-            prune_files(settings.v1_dir, manifest.referenced_files(state))
-    return published
 
 
 def payload_bytes(runner: ModelRunner, entries: dict[str, Any], live_check: dict | None, now: float) -> bytes:

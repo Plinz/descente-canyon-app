@@ -447,6 +447,14 @@ Lombardie) sont relus et le dernier débit de chaque station est publié à part
 quelques Ko). L'app le met à la place de celui des estimations quand il est plus récent. Les
 moyennes journalières, que le modèle lit, restent aux passages complets. Le rapport : `rivers`.
 
+**Vigilance Météo-France** (`vigilance`, toutes les dix minutes, `vigilance/job.py`) : le bulletin de
+l'Hexagone est lu dans le dépôt ouvert de Météo-France (sans clé, Licence Ouverte 2.0) et publié quand
+il change (`vigilance` du manifeste, 7 Ko) : orages, pluie-inondation et crues, par département, avec
+les départements que touche le bassin de chaque canyon. Outre-mer, seul le lien officiel est donné. Un
+bulletin illisible laisse le dernier en place ; l'app juge à son heure s'il est périmé (il en sort un à
+6 h et un à 16 h). Le rapport : `reports/vigilance-latest.json`. Après un changement de bassins, relancer
+`tools/canyon_departments.py` (demande shapely).
+
 Les réseaux de stations sont lus côte à côte (`parallel.py`, six à la fois au plus) ; le rapport donne
 la durée de chacun (`seconds`).
 
@@ -496,7 +504,7 @@ du nouveau jour. Interrupteur : `manifest feature serverPredictions off`.
 5. **Démarrage** : `cd /srv/dc/repo/server/deploy && docker compose up -d --build`, puis une première
    tâche : `docker compose run --rm --no-deps jobs job catalog`. Vérifier
    `curl https://<domaine>/v1/health` et `curl https://<domaine>/v1/manifest.json`.
-6. **Timers** : `sudo systemctl enable --now dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-backup.timer`
+6. **Timers** : `sudo systemctl enable --now dc-catalog.timer dc-predictions.timer dc-reports.timer dc-app-canyons.timer dc-vigilance.timer dc-backup.timer`
    (après l'étape 7 pour le dernier). La tâche des estimations attend le premier catalogue
    (`data/catalog/current.db`). Pour l'outil d'admin, voir « Outil d'admin ».
 7. **Sauvegarde** : créer un dépôt restic chez un autre fournisseur (Storage Box en SFTP, ou un bucket
