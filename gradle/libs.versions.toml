@@ -27,7 +27,7 @@ jsoup = "1.24.1"
 kotlinxSerialization = "1.13.0"
 
 # Maps
-maplibre = "13.8.0"
+maplibre = "13.8.1"
 playServicesLocation = "21.4.0"
 
 # Coroutines
